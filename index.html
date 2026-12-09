@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SWG-339 Control</title>
+<style>
+  :root{--bg:#0e1116;--card:#171c24;--line:#2a313c;--fg:#e8edf3;--mut:#9aa6b2;--accent:#4a8cff;--ok:#2ec28a;--warn:#ffb020;--err:#ff5a6a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:16px;padding-bottom:40px}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--mut);font-size:13px;margin:0 0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}
+  .card h2{font-size:14px;letter-spacing:.03em;text-transform:uppercase;color:var(--mut);margin:0 0 12px}
+  button{appearance:none;border:1px solid var(--line);background:#20card;background:#202733;color:var(--fg);
+    border-radius:11px;padding:13px 14px;font-size:15px;font-weight:600;cursor:pointer;width:100%;text-align:left}
+  button:active{transform:scale(.99)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;text-align:center}
+  button.ghost{background:transparent}
+  button:disabled{opacity:.45}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .row3{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .pill{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--mut)}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--err)}
+  .dot.on{background:var(--ok)}
+  label{font-size:13px;color:var(--mut);display:block;margin:0 0 6px}
+  input,select{width:100%;background:#0f141b;border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:11px;font-size:15px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .hint{font-size:12px;color:var(--mut);margin:8px 0 0}
+  #log{background:#0b0f14;border:1px solid var(--line);border-radius:10px;padding:10px;height:150px;overflow:auto;
+    font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;color:#cfe0f0}
+  .tx{color:var(--accent)} .rx{color:var(--ok)} .er{color:var(--err)} .sy{color:var(--mut)}
+  .gap{height:10px}
+</style>
+</head>
+<body>
+  <h1>SWG-339 Control</h1>
+  <p class="sub">Fundo / KCT watch · Web Bluetooth · your own commands</p>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <span class="pill"><span class="dot" id="dot"></span><span id="state">Disconnected</span></span>
+      <span class="pill" id="seqlbl">seq 0</span>
+    </div>
+    <button class="primary" id="btnConnect">Connect to watch</button>
+    <div class="gap"></div>
+    <button class="ghost" id="btnDisconnect" disabled>Disconnect</button>
+    <p class="hint">Open the Denver app once to pair the watch, then fully close it before connecting here.</p>
+  </div>
+
+  <div class="card" id="actions" style="opacity:.5;pointer-events:none">
+    <h2>Quick actions</h2>
+    <button id="btnTime">🕒 Set time to now</button>
+    <div class="gap"></div>
+    <div class="row">
+      <button id="btnMetric">📏 km · °C</button>
+      <button id="btnImperial">📏 mi · °F</button>
+    </div>
+    <div class="gap"></div>
+    <button id="btnFind">🔔 Find watch (vibrate)</button>
+    <div class="gap"></div>
+    <div class="row">
+      <button id="btnCamOn">📷 Camera mode on</button>
+      <button id="btnCamOff">✖ Camera mode off</button>
+    </div>
+    <div class="gap"></div>
+    <button id="btnShutter">📸 Take photo (shutter)</button>
+  </div>
+
+  <div class="card" id="rawcard" style="opacity:.5;pointer-events:none">
+    <h2>Advanced · raw command</h2>
+    <label>CMD / KEY / DATA (hex)</label>
+    <div class="row3" style="grid-template-columns:1fr 1fr">
+      <input id="rcmd" placeholder="cmd e.g. 02" value="02">
+      <input id="rkey" placeholder="key e.g. 20" value="20">
+    </div>
+    <div class="gap"></div>
+    <input id="rdata" placeholder="data hex, e.g. 1A0C09... (blank = none)">
+    <div class="gap"></div>
+    <button id="btnRaw">Send raw command</button>
+    <p class="hint">The page adds the BA20 header, length, checksum and sequence for you.</p>
+  </div>
+
+  <div class="card">
+    <h2>Log</h2>
+    <div id="log"></div>
+    <div class="gap"></div>
+    <button class="ghost" id="btnClear">Clear log</button>
+  </div>
+
+<script>
+const SVC="4cdabaa0-2cea-c0c1-b38d-a0481ae60a97";
+const WR ="4cdabaa1-2cea-c0c1-b38d-a0481ae60a97"; // write no response: phone -> watch
+const NO ="4cdabaa2-2cea-c0c1-b38d-a0481ae60a97"; // notify: watch -> phone
+
+let device=null, wrChar=null, seq=0;
+
+const $=id=>document.getElementById(id);
+const logEl=$("log");
+function log(msg,cls="sy"){const t=new Date().toLocaleTimeString();
+  logEl.innerHTML+=`<span class="${cls}">[${t}] ${msg}</span>\n`;logEl.scrollTop=logEl.scrollHeight;}
+function hex(b){return [...b].map(x=>x.toString(16).padStart(2,"0")).join(" ").toUpperCase();}
+
+// CRC-8 exactly as the app's pi.f.t: init 0xFF, reflected poly 0xB8
+function crc8(bytes){let i=0xFF;for(const x of bytes){i^=x&0xFF;
+  for(let k=0;k<8;k++){i=(i&1)?((i>>1)^0xB8):(i>>1);}}return i&0xFF;}
+
+// Build a full Fundo/KCT packet: header BA 20 len len 00 crc seqHi seqLo + inner(cmd 00 key dlHi dlLo data)
+function build(cmd,key,data=[]){
+  const inner=[cmd,0x00,key,(data.length>>8)&0xFF,data.length&0xFF,...data];
+  const c=crc8(inner);
+  const s=seq&0xFFFF; seq=(seq+1)&0xFFFF; $("seqlbl").textContent="seq "+seq;
+  return new Uint8Array([0xBA,0x20,(inner.length>>8)&0xFF,inner.length&0xFF,0x00,c,(s>>8)&0xFF,s&0xFF,...inner]);
+}
+async function send(pkt,label){
+  if(!wrChar){log("Not connected","er");return;}
+  try{await wrChar.writeValueWithoutResponse(pkt);log("TX "+(label?label+"  ":"")+hex(pkt),"tx");}
+  catch(e){log("TX failed: "+e.message,"er");}
+}
+
+// ---- commands (decoded from the app) ----
+function cmdTime(){
+  const d=new Date();
+  const tz=Math.round(-d.getTimezoneOffset()/60*10); // hours*10, matches app
+  return build(0x02,0x20,[d.getFullYear()-2000,d.getMonth()+1,d.getDate(),
+    d.getHours(),d.getMinutes(),d.getSeconds(),1,tz&0xFF]);
+}
+const cmdUnits=(dist,temp)=>build(0x02,0x01,[dist,temp]); // dist 0=km 1=mi, temp 0=°C 1=°F
+const cmdFind =()=>build(0x05,0x50,[]);                    // find device
+const cmdCam  =on=>build(0x04,0x46,[on?1:0]);              // enter/exit camera
+const cmdShutter=()=>build(0x02,0xF2,[1]);                 // shutter trigger
+
+// ---- UI wiring ----
+$("btnConnect").onclick=async()=>{
+  try{
+    log("Requesting device…");
+    device=await navigator.bluetooth.requestDevice({
+      filters:[{services:[SVC]},{namePrefix:"SWG"}],
+      optionalServices:[SVC]});
+    device.addEventListener("gattserverdisconnected",onDisc);
+    log("Connecting to "+(device.name||"watch")+"…");
+    const srv=await device.gatt.connect();
+    const s=await srv.getPrimaryService(SVC);
+    wrChar=await s.getCharacteristic(WR);
+    const no=await s.getCharacteristic(NO);
+    await no.startNotifications();
+    no.addEventListener("characteristicvaluechanged",e=>{
+      log("RX "+hex(new Uint8Array(e.target.value.buffer)),"rx");});
+    setConnected(true);
+    log("Connected ✓","rx");
+  }catch(e){log("Connect failed: "+e.message,"er");}
+};
+$("btnDisconnect").onclick=()=>{if(device&&device.gatt.connected)device.gatt.disconnect();};
+function onDisc(){setConnected(false);wrChar=null;seq=0;$("seqlbl").textContent="seq 0";log("Disconnected","sy");}
+function setConnected(on){
+  $("dot").classList.toggle("on",on);
+  $("state").textContent=on?("Connected · "+(device?.name||"watch")):"Disconnected";
+  $("btnDisconnect").disabled=!on;$("btnConnect").disabled=on;
+  for(const id of ["actions","rawcard"]){$(id).style.opacity=on?1:.5;$(id).style.pointerEvents=on?"auto":"none";}
+}
+$("btnTime").onclick    =()=>send(cmdTime(),"set-time");
+$("btnMetric").onclick  =()=>send(cmdUnits(0,0),"units km/°C");
+$("btnImperial").onclick=()=>send(cmdUnits(1,1),"units mi/°F");
+$("btnFind").onclick    =()=>send(cmdFind(),"find-watch");
+$("btnCamOn").onclick   =()=>send(cmdCam(true),"camera-on");
+$("btnCamOff").onclick  =()=>send(cmdCam(false),"camera-off");
+$("btnShutter").onclick =()=>send(cmdShutter(),"shutter");
+$("btnRaw").onclick=()=>{
+  const p=s=>(s.replace(/[^0-9a-fA-F]/g,""));
+  const cmd=parseInt(p($("rcmd").value)||"0",16);
+  const key=parseInt(p($("rkey").value)||"0",16);
+  const dh=p($("rdata").value);const data=[];
+  for(let i=0;i+1<dh.length;i+=2)data.push(parseInt(dh.substr(i,2),16));
+  send(build(cmd,key,data),"raw");
+};
+$("btnClear").onclick=()=>logEl.innerHTML="";
+
+if(!navigator.bluetooth){log("This browser has no Web Bluetooth. Use Chrome on Android.","er");
+  $("btnConnect").disabled=true;}
+else log("Ready. Tap Connect.","sy");
+</script>
+</body>
+</html>
