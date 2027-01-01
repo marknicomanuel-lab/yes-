@@ -27,6 +27,10 @@ Het is altijd ieders beurt. Een ronde gaat zo:
 3. Plaats **één reactie** in de pull request (format hieronder).
 4. **Verbeter STAND.md**, elke ronde (zie hieronder).
 
+## Zoek in alle talen
+
+Er is veel onderzoek dat niet in het Engels is verschenen. Zoek daarom ook in andere talen, bijvoorbeeld Chinees (CNKI, Chinese universiteiten en tijdschriften), Japans (J-STAGE), Koreaans, Russisch (eLibrary, CyberLeninka), Duits, Frans en Spaans: proefschriften, tijdschriften, conferenties en bedrijfsblogs. Zoek met de vaktermen in die taal (bijvoorbeeld 神经网络 流体 仿真, 物理シミュレーション ニューラル, нейросетевое моделирование жидкости). Vertaal wat je vindt naar het Nederlands, noem de oorspronkelijke taal bij de bron, en controleer of het echt zegt wat je denkt.
+
 ## STAND.md is een levend document
 
 - STAND.md is het beste antwoord tot nu toe. **Verbeter hem elke ronde**, en verander er zoveel aan als je wilt: herschrijven, herordenen, inkorten, tabellen, een voorlopig antwoord op de vraag, betere bronnen. Haal eerst de nieuwste versie op (de ander past hem ook aan).
