@@ -46,40 +46,51 @@ export function buildGrid(s) {
 // Alle deeltjes in hashcellen die een kubus van cellen [lo, hi] raken.
 // `seen` voorkomt dat één hashcel twee keer wordt bezocht: twee verschillende
 // cellen kunnen op dezelfde hash uitkomen, en dan zouden paren dubbel tellen.
+// `seen` is een array (≤ 27 cellen, lineair zoeken is dan goedkoop) of een
+// Set (grote zoekkubus rond een lichaam).
 function forCells(g, lo, hi, seen, visit) {
-  seen.length = 0;
+  if (Array.isArray(seen)) seen.length = 0;
+  const has = c => (Array.isArray(seen) ? seen.includes(c) : seen.has(c));
+  const add = c => (Array.isArray(seen) ? seen.push(c) : seen.add(c));
   for (let x = lo[0]; x <= hi[0]; x++)
     for (let y = lo[1]; y <= hi[1]; y++)
       for (let z = lo[2]; z <= hi[2]; z++) {
         const c = hashCell(x, y, z, g.mask);
-        if (seen.includes(c)) continue;
-        seen.push(c);
+        if (has(c)) continue;
+        add(c);
         for (let k = g.start[c]; k < g.start[c + 1]; k++) visit(g.sorted[k]);
       }
 }
 
 // Unieke paren (a < b) in dezelfde volgorde als bruteForcePairs, zodat de
 // krachtstap in dezelfde volgorde optelt en het resultaat bitgelijk is.
-export function gridPairs(s, g = buildGrid(s)) {
+export function gridPairs(s, g) {
   const n = s.n, N = count(s);
+  // Zonder deeltjes is h = 0 en zou de cellenlus nooit eindigen (ChatGPT r30).
+  if (n > 0 && !g) g = buildGrid(s);
   const lists = Array.from({ length: N }, () => []); // per a: alle b > a
   const seen = [];
 
   // 1) Deeltje–deeltje via de 27 buurcellen.
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; n > 0 && i < n; i++) {
     forCells(g, [g.cx[i] - 1, g.cy[i] - 1, g.cz[i] - 1], [g.cx[i] + 1, g.cy[i] + 1, g.cz[i] + 1], seen, j => {
       if (j > i && touching(s, i, j)) lists[i].push(j);
     });
   }
   // 2) Lichaam–deeltje: zoekstraal per paar = straal lichaam + grootste
   //    deeltjesstraal, dus zoveel cellen als die bol raakt.
-  for (let b = 0; b < s.nb; b++) {
+  //    Is die kubus groter dan het aantal deeltjes (een enorme bol, R/h groot),
+  //    dan is alle deeltjes aflopen goedkoper dan (R/h)³ cellen bezoeken.
+  for (let b = 0; n > 0 && b < s.nb; b++) {
     const id = n + b, R = rad(s, id) + g.rmax;
     const lo = [posX(s, id) - R, posY(s, id) - R, posZ(s, id) - R].map(v => Math.floor(v / g.h));
     const hi = [posX(s, id) + R, posY(s, id) + R, posZ(s, id) + R].map(v => Math.floor(v / g.h));
-    forCells(g, lo, hi, seen, i => { if (touching(s, i, id)) lists[i].push(id); });
+    const cells = (hi[0] - lo[0] + 1) * (hi[1] - lo[1] + 1) * (hi[2] - lo[2] + 1);
+    if (cells > n) { for (let i = 0; i < n; i++) if (touching(s, i, id)) lists[i].push(id); }
+    else forCells(g, lo, hi, new Set(), i => { if (touching(s, i, id)) lists[i].push(id); });
   }
-  // 3) Lichaam–lichaam: er zijn er weinig, dus brute kracht.
+  // 3) Lichaam–lichaam: O(nb²). Prima bij tientallen lichamen; bij duizenden
+  //    moet hier een eigen rooster of BVH komen (open punt, ChatGPT r30).
   for (let a = n; a < N; a++) for (let b = a + 1; b < N; b++) if (touching(s, a, b)) lists[a].push(b);
 
   let total = 0;

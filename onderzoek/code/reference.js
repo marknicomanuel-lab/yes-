@@ -25,10 +25,20 @@ const velZ = (s, id) => P(s, id) ? s.vz[id] : s.bvz[id - s.n];
 const massOf = (s, id) => P(s, id) ? s.mass[id] : s.bmass[id - s.n];
 
 // --- invoercontrole (ChatGPT r29, punt 4) --------------------------------
-export function validate(s) {
+// Massa en straal moeten eindig en > 0 zijn: Infinity passeert "> 0" wel,
+// maar een oneindige massa hoort later een expliciet vast object te zijn
+// (inverse massa 0), niet een getal dat toevallig door de toets komt.
+const okPos = v => Number.isFinite(v) && v > 0;
+export function validate(s, dt, params) {
+  const lens = [['x', s.n], ['vx', s.n], ['mass', s.n], ['radius', s.n], ['material', s.n], ['bx', s.nb], ['bmass', s.nb], ['bradius', s.nb]];
+  for (const [k, len] of lens) if (s[k].length !== len) throw new Error(`${k}: lengte ${s[k].length}, verwacht ${len}`);
+  for (let i = 0; i < s.n; i++) if (s.material[i] > 2) throw new Error(`deeltje ${i}: onbekend materiaal ${s.material[i]}`);
+  if (dt !== undefined && !okPos(dt)) throw new Error('dt moet eindig en > 0 zijn');
+  if (params && !(okPos(params.k) && Number.isFinite(params.c) && params.c >= 0 && Number.isFinite(params.gravity)))
+    throw new Error('k > 0, c ≥ 0 en eindige zwaartekracht vereist');
   for (let id = 0; id < count(s); id++) {
     const m = massOf(s, id), r = rad(s, id);
-    if (!(m > 0) || !(r > 0)) throw new Error(`id ${id}: massa en straal moeten > 0 zijn`);
+    if (!okPos(m) || !okPos(r)) throw new Error(`id ${id}: massa en straal moeten eindig en > 0 zijn`);
     for (const v of [posX(s, id), posY(s, id), posZ(s, id), velX(s, id), velY(s, id), velZ(s, id)])
       if (!Number.isFinite(v)) throw new Error(`id ${id}: niet-eindige invoer`);
   }
@@ -147,5 +157,5 @@ export function potentialEnergy(s, k, pairs = bruteForcePairs(s)) {
 }
 
 // Alle arrays die de toestand bepalen, voor NaN- en determinismetoetsen.
-export const STATE_ARRAYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'mass', 'radius',
+export const STATE_ARRAYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'mass', 'radius', 'material',
   'bx', 'by', 'bz', 'bvx', 'bvy', 'bvz', 'bmass', 'bradius'];

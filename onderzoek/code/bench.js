@@ -30,7 +30,8 @@ function time(fn, reps, warm = 3) {
 console.log('n       | brute kracht p95 | hashgrid mediaan | hashgrid p95 | contacten');
 for (const n of [1000, 5000, 20000]) {
   const s = scene(n, 7);
-  const g = time(() => gridPairs(s), 20);
-  const bf = n <= 5000 ? time(() => bruteForcePairs(s), 5, 1).p95.toFixed(1) + ' ms' : 'overgeslagen';
+  // Gelijke aantallen runs voor beide methoden (ChatGPT r30).
+  const g = time(() => gridPairs(s), 10, 2);
+  const bf = n <= 5000 ? time(() => bruteForcePairs(s), 10, 2).p95.toFixed(1) + ' ms' : 'overgeslagen';
   console.log(`${String(n).padEnd(7)} | ${bf.padEnd(16)} | ${g.med.toFixed(2).padStart(8)} ms      | ${g.p95.toFixed(2).padStart(8)} ms  | ${gridPairs(s).length / 2}`);
 }

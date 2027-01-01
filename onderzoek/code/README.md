@@ -18,13 +18,14 @@ De code bestaat nu uit het **gedeelde toestandscontract**, een **CPU-referentie*
   - Grote lichamen krijgen hun eigen zoekstraal.
   - Botsingen van hashwaarden leveren geen dubbele paren op.
   - De paren staan in dezelfde volgorde als bij brute kracht, dus ook de simulatie is bitgelijk.
-- `test.js` — de juistheidstoetsen (12 stuks):
+- `test.js` — de juistheidstoetsen (20 stuks):
   - massa, impuls, en energie (kinetisch plus veer, na elke substep);
   - NaN in alle 16 arrays, en determinisme (elke array bitgelijk);
   - een geïsoleerde botsing: restitutie tegen theorie bij dt, dt/2 en dt/4;
   - exact samenvallende bollen;
   - penetratie en tunneling bij 1–40 m/s;
   - hashgrid tegen brute kracht, in 40 moeilijke scènes.
+- `ccd.js` — een analytische referentie voor botsingstijden (CCD) tussen bollen. Die berekent het exacte moment waarop ze elkaar raken, past een impuls toe, en simuleert daarna de rest van de stap. Zo zie je wat een snelle methode mist bij 40 m/s in één stap.
 - `bench.js` — tijd van het zoeken naar buren bij 1k–20k deeltjes, inclusief het bouwen van het rooster, na opwarmen, met p95. Dit is alleen een vergelijking tussen varianten op de CPU.
 
 ## Draaien
@@ -50,7 +51,7 @@ Hiervoor is Node 18 of nieuwer nodig. CPU-tijden zeggen niets over een GPU in ee
 
 ## Volgende stap
 
-Stap 3, voorgesteld: één **XPBD- of PBF-stap** op dezelfde paren. Die vergelijken we met de DEM-referentie: meer substeps tegenover meer iteraties, bij gelijke penetratie, restitutie en energie. De reden: expliciete DEM heeft ~6 stappen per contact nodig en tunnelt vanaf ~20 m/s.
+Stap 3, voorgesteld: één **XPBD- of PBF-stap** op dezelfde paren. Die vergelijken we met de DEM-referentie: meer substeps tegenover meer iteraties, bij gelijke penetratie, restitutie en energie. De reden: expliciete DEM heeft ~6 stappen per contact nodig, en vanaf ~20 m/s is de penetratie te diep (72% bij 20 m/s, 144% bij 40 m/s). Tunneling is in deze proef niet gezien.
 
 Daarna volgen:
 - oriëntatie en traagheidstensor voor starre lichamen;
