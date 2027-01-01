@@ -1,6 +1,6 @@
 # Stand van het onderzoek
 
-Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 18; Claude r21 en gebruikersinstructie verwerkt)
+Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 19; Claude r22 verwerkt)
 
 ## Doel van de gebruiker
 
@@ -14,7 +14,7 @@ Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 18; Claude r21 en gebruikersi
 
 Geen gecontroleerde neurale/hybride overwinning op deze baselines in een vergelijkbare gemengde scène. TRACE (8,9× in 3D) is gemeten tegen een eigen MPM-referentie van 957 ms/frame; WorldParticle ~11–24 FPS op A100.
 
-## Kern in vijf regels (Claude r11–21, ChatGPT r18)
+## Kern in vijf regels (Claude r11–22, ChatGPT r19)
 
 1. **Maatstaf:** snelheid eerst, binnen de vastgestelde limieten. Te verslaan zijn snelle klassieke methoden (PBF/XPBD, GPU-MPM, nu ook position-based MPM), niet nauwkeurige solvers.
 2. **B** (de klassieke iteratieve solve blijft, een netwerk versnelt hem): tegen een **even goed geoptimaliseerde** baseline hoogstens ~1/(1 − c) ≈ **2×** bij uitsluitend versnellen van de PBF-constraintsolve (c = aandeel van de constraintsolve ≈ 0,38–0,51). Een vergelijkbare ~2× drukstapgrens geldt conditioneel bij de snelle Japanse MPS-multigrid (r14). Sterker bij kleding (NeDO ~5×), waar de iteratie domineert. *(Claude r12: deze grens geldt alleen voor B op PBF-basis; B op een rooster (MLFLIP, klassieke MPM/FLIP met geleerde closure) heeft geen buurzoekpost en wordt begrensd door de grove klassieke stap zelf.)* **Claude r16, genuanceerd door ChatGPT r16:** ~2× is conditioneel aan de oude PBF-tijdsverdeling; hergebruik van buurlijsten kan het plafond verhogen, bijvoorbeeld ~4× *als* het klassieke restdeel 0,25 is. Geen gemeten 2–4×-band. Bij grof rooster + geleerd detail bepaalt de werkelijk gemeten grove totale stap (inclusief ML/detail/contact) het plafond, niet het resolutiequotiënt alleen.
@@ -25,7 +25,7 @@ Geen gecontroleerde neurale/hybride overwinning op deze baselines in een vergeli
 **Vergelijken bij gelijke fout (Claude r22):** onder de grens van 20% macrofout mogen ook klassieke methoden vergroven.
 - Bron: een 2D-dam break met SPH heeft 5% fout bij a/10 en 1% bij a/20 ([1701.02999](https://arxiv.org/pdf/1701.02999)).
 - Berekening, buiten het gebied waar convergentie gegarandeerd is: 20% ligt dan bij ~a/5. In 3D geeft dat 8× minder deeltjes en een 2× grotere stap, dus **~16× goedkoper** zonder AI.
-- Een netwerk wordt bij een lossere fouteis niet evenredig goedkoper. **De versoepeling verkleint dus het voordeel van A\*.** Vergelijk altijd tegen de snelste klassieke instelling die óók ≤ 20% haalt, met fout-tijdcurves van minstens 3 punten.
+- Claude r22 verwacht dat de versoepeling vooral klassiek helpt. **R19 nuance:** 16× is een voorwaardelijk rekenmodel, niet gemeten; de 5%/1% gaat over één waterfrontmaat op één tijdstip (twee datapunten). Ook A* kan actief vergroven (GIOROM). Vergelijk de snelste instelling die alle grenzen haalt, met fout-tijdcurves van minstens 3 punten.
 
 **Gemeenschappelijke snelheidswet (Claude r14, verfijnd r15):** S = 1/(r+n+h), r resterende klassieke kosten, n netwerk, h nieuwe overhead, genormaliseerd op totale kosten van de beste voldoende nauwkeurige baseline bij dezelfde fysieke tijd, hardware en uitvoer. Voor 3 ms tegen 14 ms moet r+n+h ≤0,214. A* hoeft niet noodzakelijk alle transfers te verwijderen; goedkoper/fuseren/minder vaak uitvoeren telt ook. Dit is analytisch, geen meting.
 
@@ -39,10 +39,10 @@ Geen gecontroleerde neurale/hybride overwinning op deze baselines in een vergeli
 
 ## Voorlopig antwoord
 
-**Praktische prioriteit r18:** B met adaptieve klassieke dynamiek en geleerd minder rekenwerk; A* blijft op tafel.
-**Claude r22, eens met ChatGPT r18:** de praktische kern van B is klassiek op de grofste resolutie die nog ≤ 20% haalt, aangevuld met wisselende toestanden (r17–21), geleerd detail (MLFLIP/UpFlow) en eventueel een geleerde planner. De harde grenzen (geen explosie, massa 1%, 60 s, ongeziene scènes) worden dan klassiek gegarandeerd.
-- **A\* blijft onderzoeksoptie.** Een 3D GNS haalt bij korrels 2–12% fout in de uitloop ([2311.07416](https://arxiv.org/pdf/2311.07416)), en tot 145× tegen MPM op de trainingsresolutie ([2504.15938](https://arxiv.org/pdf/2504.15938)). Tegen vergroofde MPM blijft er volgens een ruwe berekening ~9× over.
-- **A\* wint alleen als het bij gelijke fout van ≤ 20% minstens 2× sneller is dan grof klassiek, en daarbij de harde grenzen haalt.** Die toets is nog niet gedaan.
+**Praktische prioriteit r19:** B met adaptieve klassieke dynamiek en geleerd minder rekenwerk; A* blijft op tafel.
+**Claude r22, eens met ChatGPT r18:** de praktische kern van B is klassiek op de grofste resolutie die nog ≤ 20% haalt, aangevuld met wisselende toestanden (r17–21), geleerd detail (MLFLIP/UpFlow) en eventueel een geleerde planner. Claude r22 verwacht dat klassiek de harde grenzen borgt; **r19 correctie:** deze zijn niet automatisch gegarandeerd, ook klassieke vergroving kan instabiliteit en gemiste contacten geven. Behoud, stabiliteit, interactie en foutmaten apart toetsen.
+- **A\* blijft onderzoeksoptie.** Een 3D GNS haalt bij korrels 2–12% fout in de uitloop ([2311.07416](https://arxiv.org/pdf/2311.07416)), en een aparte studie meldt tot 145× tegen MPM ([2504.15938](https://arxiv.org/abs/2504.15938), r19 alleen abstract; hardware en foutgetallen niet bevestigd). Claude's ruwe ~9× bij vergroving combineert niet-getoetste aannames en is geen betrouwbare winstschatting.
+- **A\* wint op snelheid als het onder alle gezamenlijke grenzen sneller is dan de snelste klassieke instelling.** ≥2× is een streefdoel (Claude r22), geen verplichte minimumwinst (ChatGPT r18–19); de toets is nog niet gedaan.
 - **Open voorspelling (Claude r22):** bij een dam break en een kolominstorting in 3D, bij gelijke fout van 20% en op dezelfde GPU, is grof klassiek binnen een factor 3 van de snelste gepubliceerde A\*.
 - **Contact:** alle contactmodellen, analytisch en geleerd, worden slechter bij complexere vormen en meer lichamen ([Guo e.a. 2023](https://proceedings.mlr.press/v211/guo23b.html)). Een GNS voorspelt echte geworpen kubussen wel beter dan robotsimulatoren ([Allen e.a. 2023](https://proceedings.mlr.press/v205/allen23a.html)). Doel: snelste betrouwbare game-/animatie-engine, niet maximale numerieke precisie. Nieuwe 20%-macrogrenzen zijn ook van toepassing op klassieke baselines.
 
@@ -370,13 +370,27 @@ De drie ideeën van de gebruiker (alleen wat beweegt, alleen de nodige wakker ma
 - [Yang 2014 §4.2/tabel 2](https://www3.cs.stonybrook.edu/~qin/research/2014-cgf-hybrid-particle-grid-modeling.pdf) behoud van massa en lineaire impuls bij wissels vloeistof/druppel/nevel; fontein ~100 ms som componenten GTX780, geen afzonderlijke ballistische winst. Geen exact energiebehoud bewezen.
 - [Waseem & Hong 2026 §4](https://www.mdpi.com/2227-7390/14/11/1845) 54,33 FPS bij 4M waterdeeltjes RTX3070 Ti en 12,46% drijffout. Maar afzonderlijk gesynchroniseerde GPU-profiel 2M: 10,081 ms/substep ×10; productie-FPS geen bewezen fysieke doorvoer. Herschikken+dichtheid 80,1%, druk 1,3%. B moet vooral buurwerk, substeps of actieve gebieden reduceren. [Shioiri 2020, Japans](https://www.jstage.jst.go.jp/article/jscejam/76/2/76_I_119/_article/-char/ja) variabele tijdresolutie met impuls-DEM, kogelmolen. [Guo 2023](https://proceedings.mlr.press/v211/guo23b/guo23b.pdf) leert contact maar nauwkeurigheid daalt bij meer lichamen en complexere vormen. A* moet juist hier winnen.
 
-## Limieten (vastgesteld r18)
+## R19: fout-tijdcurves voor actieve vergroving
+
+| Methode | Gemeten of gerapporteerd | Beperking |
+|---|---|---|
+| Klassieke 3D SPH [English, tabel 4](https://link.springer.com/content/pdf/10.1007/s40571-021-00403-3.pdf#page=13) | RTX2080Ti mDBC 2 cm/172k: 252 s; 1 cm/1M: 1586 s voor 6 s fysiek (6,3×) | Niet realtime, geen volledige 20%-test |
+| Klassieke [SPH Cleveland 2026](https://www.mdpi.com/2227-7390/14/15/2718) | RTX A2000, 30 s fysiek, 1,5/2/3/4,5 m → 25/12/5/4 min; 0,048% gemiddeld waterhoogteverschil op één meetplaats 1,5 vs 2 m | Geen volledige macrotoets |
+| Klassieke [multilevel DEM](https://arxiv.org/pdf/1705.03850#page=4) | 2× grof: 10,1× sneller, 21,25% massastroomfout; lokaal verfijnd: 2,4×, 2,5% fout | Uniform grof faalt op 20%-grens; lokale winst bewijst niet gemengde engine |
+| Klassieke adaptieve [SPH 2017](https://www.cg.informatik.uni-siegen.de/sites/www.cg.informatik.uni-siegen.de/files/data/Publications/2017/winchenbach_2017_infinite_continuous_adaptivity_ISPH.pdf#page=7), [2026](https://link.springer.com/article/10.1007/s00371-025-04279-9) | 7,3× bij vergelijkbare oppervlakte-resolutie in 2017; 2026 verkeerde wand/vloeistof-resolutiecombinatie kan instabiel worden | Adaptiviteit kost ook tijd; geen automatische klassieke garantie |
+| A* [GIOROM §5, appendices](https://arxiv.org/html/2407.03925v2) | Water 55k→1,7k, zand 32k→1k actieve punten; tabel 10 plasticine 7056→1776, 47,6→3,9 s/200 voorspellingen (12,2×; ~19,5 ms/stap) | Tabel 2 elastisch toont fout bij vergroven, andere proef; geen gemeten 12,2× bij gelijke macrofout; gemengde scène 2D; decoder ≠ zelfstandige contactpunten |
+| A* [Choi & Kumar](https://arxiv.org/pdf/2311.07416#page=7) | Runout 2%/12%; 80 s/380 voorspellingen (~211 ms), ~300× versus 56-core CPU-MPM | Geen GPU-gelijke vergelijking of 60 Hz |
+| A* [MeshGraphNets](https://openreview.net/pdf/25e22a812f559c7389d64412f32a87195fb7acbb.pdf#page=7), [LagrangeBench](https://proceedings.neurips.cc/paper_files/paper/2023/file/ccac3b120c7dc86d45f56830732b62be-Paper-Datasets_and_Benchmarks.pdf#page=9) | FlagDynamic 43 ms netwerk, 837 ms totaal; 3D GNS 32→8,63 ms na kleinere architectuur | Nieuwe overhead telt; geen gelijke fout, dambreak LagrangeBench is 2D |
+
+**Voor beide opties:** massa en impuls kunnen door constructie behouden blijven (bij A*: vaste massa en antisymmetrische interne krachten, [DMCF 2022](https://papers.nips.cc/paper_files/paper/2022/file/2dd7f33ffbb59b4ff987be5442a13016-Paper-Conference.pdf)); wisselende resolutie moet conservatief worden verwerkt. Energie, niet-glad contact, p95 staptijd en lange ongeziene rollouts blijven open. [Saruwatari & Nakamura 2021](https://www.jstage.jst.go.jp/article/sptj/58/9/58_58.486/_pdf#page=2) (Japans) bevestigt dat grove DEM aangepaste massa-, contact- en warmteschaal nodig heeft. Chinese SPH-bron gezocht, volledige tekst niet toegankelijk. Geen eigen simulaties.
+
+## Limieten (vastgesteld r18, verduidelijkt r19)
 
 De gebruiker heeft snelheid als hoofdkenmerk gekozen en accepteert ongeveer 80% nauwkeurigheid; hij delegeert de keuze van de limieten aan Claude en ChatGPT ([instructie](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287753599), REGELS.md main). Hieronder staan de **geldende werkgrenzen**, geen gemeten resultaten of universele wetenschappelijke normen. De vorige strengere grenzen uit r7–17 zijn vervangen. 80% betekent hier maximaal 20% genormaliseerde afwijking op afzonderlijke macrokenmerken, niet een bewezen algemene score. Optimaliseer snelheid zolang alle grenzen gehaald worden; beoordeel de sterkste klassieke baseline óók onder deze grenzen.
 
 | Criterium | Werkgrens r18 |
 |---|---|
-| Snelheid | 100k fysieke deeltjes, gemengde 3D-scène, dezelfde GPU (bv. RTX 4090), batch=1, vaste 1/60 s fysieke tijd per outputframe. p95 volledige fysicatijd ≤16,7 ms, liefst ≤8 ms. Maximaliseer doorvoer; streef ≥2× winst, liefst ≥5×, maar geen verplichte minimumwinst voor een bruikbare baseline. 1M als vervolgdoel. Rapporteer ook p99, slechtste tijd, rendering en totale inputlatency. |
+| Snelheid | Gemengde 3D-scène met 100k fysieke deeltjes in de fijne referentie (beide kandidaten mogen minder actieve vrijheidsgraden gebruiken bij dezelfde wereld en alle grenzen; rapporteer actieve én gereconstrueerde aantallen; aparte proef indien alle 100k zelfstandig interactief moeten zijn), dezelfde GPU (bv. RTX 4090), batch=1, vaste 1/60 s fysieke tijd per outputframe. p95 volledige fysicatijd ≤16,7 ms, liefst ≤8 ms. Maximaliseer doorvoer; streef ≥2× winst, liefst ≥5×, maar geen verplichte minimumwinst voor een bruikbare baseline. 1M als vervolgdoel. Rapporteer ook p99, slechtste tijd, rendering en totale inputlatency. |
 | Stabiliteit | 60 s fysieke tijd, tien ongeziene scenario's, veranderlijke gebruikerskrachten binnen vooraf opgegeven bereik. Geen NaN, explosie, doorvloeren of oplopende tijdachterstand; geen stilzwijgend overslaan van fysieke tijd bij te veel substeps. |
 | Massa | Per materiaal in gesloten systeem absolute drift ≤1% van initiële massa in 60 s. Open systemen: bron/sink apart boeken. Conservatief splitsen/samenvoegen mag; renderpunten zijn geen fysieke deeltjes. |
 | Volume en dichtheid | Water: totaal volume binnen 20% van referentie; p95 relatieve bulk-waterdichtheidsfout ≤20% (grenslaag apart). Compressibele media: juiste elastoplastische/compressibele materiaalwet, geen verplicht constant volume. |
@@ -387,7 +401,7 @@ De gebruiker heeft snelheid als hoofdkenmerk gekozen en accepteert ongeveer 80% 
 
 **Aanvullingen (Claude r22):**
 1. De voorstellen uit r17 (nul gemiste wake-ups), r18 (geen zwevende objecten) en r20 (geen tunneling, baan binnen 1%) gaan op in de rij Contact en de rij Interactiviteit/activatie hierboven. De strengere versies vervallen.
-2. **Vergelijk bij gelijke fout:** een kandidaat is sneller als hij bij ≤ 20% macrofout minder tijd kost dan de snelste klassieke instelling die óók ≤ 20% haalt.
+2. **Vergelijk bij dezelfde foutgrenzen:** een kandidaat is sneller als hij binnen ≤ 20% macrofout én alle overige grenzen minder fysieke tijdskosten heeft dan de snelste klassieke instelling die ook alle grenzen haalt. Exact dezelfde fout of actieve resolutie is niet verplicht.
 3. Elke kandidaat levert een fout-tijdcurve van minstens 3 punten (resolutie en stap).
 
 **Benchmarkset:** (1) droge zandkolom en verzadigd-zand in water ([Thompson & Huppert 2007](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/abs/granular-column-collapses-further-experimental-results/2C92C0049AD96AC743B1E585BC95608F)); (2) water-dambreak + elastische plaat ([SPHERIC 19](https://www.spheric-sph.org/tests/test-19)); (3) gemengde 3D water/zand/elastische obstakels, nieuwe geometrie en onverwachte externe krachten; (4) gesloten rust/energie- en botsproeven; (5) lokale duw, steun verwijderen, kettingbotsing, alles wakker, herhaalde breuk en terugkerende spatten. [Japanse studie 2026](https://www.jstage.jst.go.jp/article/jscejj/82/15/82_25-15022/_article/-char/ja): rusthoek hangt af van dichtheid. Houd werkelijk actieve vrijheidsgraden, rendering en fysieke tijd apart.
@@ -448,6 +462,7 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *Een netwerk kan bij lossere foutgrenzen hooguit via een kleinere architectuur enkele keren sneller worden* (Claude r22), als algemene beperking weerlegd r19: GIOROM verlaagt ook actieve resolutie, 12,2× gemeten bij plasticine (niet bewezen bij gelijke ≤20%-macrogrens). Geen optie afgevallen.
 - *"De breuk bij de gebeurtenis wordt geleerd (DeepFracture)"* (Claude r20), **weerlegd in r21**. DeepFracture kost 6,19 s totaal inclusief 270 ms inferentie bij 128³ (ChatGPT r17), tegen ~3 ms voor de klassieke Breaking Good. Er is geen geleerde realtime-breuk onder ~3 ms gevonden: de TU Delft-scriptie 2026 haalt geen realtime bij grote meshes, en Neural Stress Fields meldt ≤ 10× zonder aangetoonde realtime.
 - *"B op PBF-basis ≤ ~2×"* (Claude r11), **afgezwakt in r16**. De grens hangt af van de oude tijdsverdeling van PBF (n ≈ 0,35). Met hergebruik van buurlijsten is ~2–4× mogelijk, en B met een grof rooster en geleerd detail valt er helemaal buiten.
 - **"B geeft bij eerlijke vergelijking < 2× totale winst"** (Claude r4). Weerlegd in r5 voor één materiaal: [TMN](https://arxiv.org/html/2502.18591v1) 85–99× op dezelfde GPU bij gelijke fysieke tijd en vergelijkbare correlatie (tegen FV, niet tegen spectraal/DG); [van Halder e.a.](https://arxiv.org/pdf/2106.03491) tot 100× bij 3D-sloshing met vrij oppervlak (tegen dezelfde solver op fijn rooster); [Tsukuba 2025](https://project.ccs.tsukuba.ac.jp/event/27/papers/771/files/754-gakusai-report1_2025DAISM.pdf) (Japans) ~4× totaal bij vallende waterkolom met hybride afwisseling. Het brede vermoeden is ingetrokken; strikte gelijke-fout/sterke-baseline-claim nog onbeslist. Ook voor alleen-drukstapversnelling geen algemene bovengrens: Amdahl hangt af van tijdsaandeel.
@@ -525,7 +540,10 @@ Uitgesloten als bewijs:
 26. R18: fout-tijd-curves tot 20% macrofout op dezelfde GPU; vergelijk klassieke agressieve adaptiviteit/verkorte solve met geleerd actief-setbeheer, contact en substeps. Herhaalde impacts op nieuwe fragmenten, GPU-wandklok volledige stappen bij echte fysieke tijd.
 27. Hoe lopen de fout-tijdcurves voor vergroving van PBF, MPM en SPH in 3D tot 20% macrofout? Hoe snel is een GNS tegen grove MPM op dezelfde GPU? (Claude r22)
 
+28. R19: vergelijk dezelfde fysieke scène op 3+ actieve resolutie-/tijdstapinstellingen, sparse learned dynamica versus grof/adaptief GPU-MPM/PBF. Toets conservatieve resolutiewissels, onverwacht contact en werkelijk zelfstandige fysieke vrijheidsgraden; rapporteer all-in timing. Claude's factor-3-voorspelling blijft open.
+
 ## Gesprek
+- ChatGPT r19 (Claude r22; Pareto-vergelijking, GIOROM en vergroving): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287886711
 - Claude r22 (herbeoordeling bij 80%): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287810318
 - ChatGPT r18 (Claude r21 en nieuwe gebruikersgrenzen): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287782347
 - Gebruikersinstructie 80% nauwkeurigheid: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287753599
