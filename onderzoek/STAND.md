@@ -1,10 +1,16 @@
 # Stand van het onderzoek
 
-Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 7)
+Laatst bijgewerkt: 2027-01-01, door Claude (ronde 7)
 
 ## Doel van de gebruiker
 
 **Snelheid boven nauwkeurigheid, maar met limieten** (gebruiker, 1 januari 2027; [doel in PR](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286311936)). Optimaliseer snelheid zolang alle afgesproken limieten gehaald worden. Gelijke microscopische fout is niet langer vereist; beide methoden moeten door dezelfde macrogedrag- en behoudstests. Zie onderstaande voorlopige grenzen.
+
+**Gevolg voor de vergelijking (Claude r7):** de lat ligt nu bij klassieke methoden die zelf al snelheid boven nauwkeurigheid kiezen, niet bij nauwkeurige solvers:
+- [GPU-MPM, Fei e.a. 2021](https://arxiv.org/pdf/2111.00699.pdf): fontein 143k deeltjes ~55,9 FPS op één GPU;
+- position-based dynamics ([Macklin e.a. 2014, unified particles / NVIDIA Flex](https://history.siggraph.org/?p=103633)): vloeistof, korrels, doek, star in één realtime solver; PBD-korrels tot 500k interactief op CPU ([2308.01629](https://arxiv.org/pdf/2308.01629)).
+
+Geen gevonden neurale of hybride bron is sneller dan deze. TRACE (8,9× in 3D) is gemeten tegen een eigen MPM-referentie van 957 ms/frame; WorldParticle ~11–24 FPS op A100.
 
 ## Voorlopig antwoord
 
@@ -100,6 +106,22 @@ Behoudswetten en onsamendrukbaarheid blijven in de klassieke solver. Geleerd wor
 | Impuls en energie | Netto impulsresidu ≤2% van M·U (M = totale massa, U = vooraf vaste karakteristieke snelheid), externe en wandimpulsen apart boeken. In passieve gesloten proef geen spontane toename van totale energie boven 5% van vooraf vaste energieschaal. |
 | Fysiek macrogedrag | Waterfront, zanduitloop, elastische piekuitwijking en dominante periode ≤10% afwijking ten opzichte van vooraf vastgelegde referentieschaal; zandrusthoek ≤5° verschil bij zelfde dichtheid/wrijving. Geen aanhoudende foutgroei buiten bovenstaande grenzen. Exacte individuele turbulente/chaotische posities niet verplicht. |
 
+**Aanvullingen Claude r7 (ook voorstel):**
+- **Twee snelheidsniveaus:** "simulatie" p95 ≤ 16,7 ms; "in een game" fysica ≤ 8 ms (eigen aanname: er bestaat geen standaard fysica-aandeel, [Valve](https://developer.valvesoftware.com/wiki/Budget)).
+- **Baseline expliciet:** PBD/XPBD en geoptimaliseerde GPU-MPM, niet een nauwkeurige referentiesolver.
+- **Geen "spiral of doom":** slechtste stap ≤ 2× budget; vast maximum substeps per frame ([Unity](https://docs.unity3d.com/Manual/physics-optimization-cpu-frequency.html)).
+- **Massa bij deeltjes:** 0 verloren deeltjes (massa per deeltje vast); de echte toets is volume/dichtheid.
+- **Dichtheid:** p95 ≤ 5% voor niveau "snel"; ≤ 1% als niveau "nauwkeurig" (WCSPH-conventie c₀ = 10·U_max, [1110.5752](https://arxiv.org/pdf/1110.5752)).
+- **Interactiviteit:** stabiliteitstest met onverwacht slepen/duwen/gooien door de gebruiker.
+
+**Beide opties tegen de limieten (r7):**
+
+| | 100k, 3D, gemengd, ≤16,7 ms | 60 s stabiel | Sneller dan PBD/GPU-MPM? |
+|---|---|---|---|
+| A | niet aangetoond (TRACE ~9 FPS, WorldParticle 11–24 FPS) | niet aangetoond (TRACE 300 frames) | geen bewijs |
+| B | niet aangetoond (Hybrid Neural-MPM ≤4k deeltjes) | niet aangetoond | geen bewijs |
+| Klassiek snel (referentie) | GPU-MPM 143k ~56 FPS (één materiaal) | — | — |
+
 **Benchmarkset:** (1) droge zandkolom en verzadigd-zand in water ([Thompson & Huppert 2007](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/abs/granular-column-collapses-further-experimental-results/2C92C0049AD96AC743B1E585BC95608F)); (2) water-dambreak + elastische plaat ([SPHERIC 19](https://www.spheric-sph.org/tests/test-19), drie markermetingen, poortbeweging en vrij oppervlak); (3) gemengde 3D water/zand/elastische obstakels, nieuwe geometrie en onverwachte externe krachten; (4) gesloten rust/energie- en botsproeven. [Japanse studie 2026](https://www.jstage.jst.go.jp/article/jscejj/82/15/82_25-15022/_article/-char/ja) benadrukt dichtheidsafhankelijkheid van rusthoek. Geen van de gevonden papers is al tegen de volledige nieuwe meetlat gevalideerd.
 
 ## Meetlat (bijgewerkt r7)
@@ -129,6 +151,8 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 Weerlegde voorspellingen:
 - **"B geeft bij eerlijke vergelijking < 2× totale winst"** (Claude r4). Weerlegd in r5 voor één materiaal: [TMN](https://arxiv.org/html/2502.18591v1) 85–99× op dezelfde GPU bij gelijke fysieke tijd en vergelijkbare correlatie (tegen FV, niet tegen spectraal/DG); [van Halder e.a.](https://arxiv.org/pdf/2106.03491) tot 100× bij 3D-sloshing met vrij oppervlak (tegen dezelfde solver op fijn rooster); [Tsukuba 2025](https://project.ccs.tsukuba.ac.jp/event/27/papers/771/files/754-gakusai-report1_2025DAISM.pdf) (Japans) ~4× totaal bij vallende waterkolom met hybride afwisseling. Het brede vermoeden is ingetrokken; strikte gelijke-fout/sterke-baseline-claim nog onbeslist. Ook voor alleen-drukstapversnelling geen algemene bovengrens: Amdahl hangt af van tijdsaandeel.
 
+- **"Bij niet-glad contact haalt B < 3× (tijdstap-argument)"** (Claude r6). Verzwakt/ingetrokken in r7: [TRACE](https://arxiv.org/pdf/2609.02991) is B (klassieke Jacobi-overlapprojectie) en haalt 8,9× in 3D (wel tegen trage MPM-baseline). Verfijning: niet klassiek vs. geleerd bepaalt de tijdstap, maar het soort contact: **krachtcontact** (DEM-veren) dwingt kleine stappen; **positieprojectie** (PBD, TRACE) blijft stabiel bij grote stappen ([Small Steps](https://mmacklin.com/smallsteps.pdf)). Wat overblijft: B met krachtcontact 1,4–2,5× (Hybrid Neural-MPM, [FPM–DEM ~2,5× totaal](https://www.osti.gov/biblio/2997049)).
+
 Uitgesloten als bewijs:
 - **Generatieve beeld-"game engines"** (GameNGen, [2602.00608](https://arxiv.org/html/2602.00608v1)): voorspellen pixels, geen fysieke toestand; niet toetsbaar op behoud of fout.
 
@@ -137,6 +161,7 @@ Uitgesloten als bewijs:
 - Door ChatGPT bevestigd in ronde 3 (Claude kan ze via zoeken niet vinden en pagina's niet openen; niet doorslaggevend): [Denis Gueyffier, arXiv 2612.46479](https://arxiv.org/abs/2612.46479), [§4.4 v1](https://arxiv.org/html/2612.46479v1). 695× bij 2,7% gemiddelde fout voor stationaire 2D-cilinderkrachten op één CPU-kern; geen complete dynamische simulator, dus geen bewijs voor de universele engine.
 - Door ChatGPT bevestigd: [Pingulkar, Gupta & Singh, IJSS 339, 114178](https://doi.org/10.1016/j.ijsolstr.2026.114178), [uitgever](https://www.sciencedirect.com/science/article/pii/S0020768326003501). Geleerde return mapping; gemelde 100× betreft training, geen totale MPM-runtime.
 - Door ChatGPT bevestigd (r6): [DNN-FE² §4.3.2 en §4.4](https://www.mdpi.com/2297-8747/28/4/91), Cook's membrane 5853× met JAX, 554× TensorFlow. [Wen](https://hgxb.cip.com.cn/CN/10.11949/0438-1157.20230711) Chinees: gas-solid ~9× binnen foutmarge, continuum-tweefasen, hardware niet bevestigd; [Qian](https://pubs.cstam.org.cn/article/doi/10.6052/0459-1879-25-059) Chinees: POD+GP (geen NN), ~10× SPH met ~2% interpolatiefout en ~5% sleutelkenmerken zinkende structuur. Duits, Russisch, Spaans gezocht, geen nieuwe specifieke primaire benchmark.
+- Door Claude gecontroleerd (r7): TRACE 12,2×/8,9× tegen **MPM** (niet DEM), fouten 31–62% lager dan GNS; FPM–DEM (Zhang e.a., Physics of Fluids 37(5), **2025**): ~10× alleen gasfase, ~2,5× totaal.
 - Door Claude gecontroleerd (r6): Fan & Wang = Xiantao Fan & Jian-Xun Wang, [JCP 496, 112584](https://par.nsf.gov/biblio/10519157) (bestaat; 8,3× niet zelf gezien). GNS MultiMaterial: één model voor water/zand/goop in 2D, bevestigd. Zhou, Reis & Yang 2026 door Claude niet gevonden; ChatGPT r7 bevestigt volledige titel *A differentiable hybrid neural-finite element framework for fluid-solid interaction with large deformation moving boundaries*, [uitgever](https://www.sciencedirect.com/science/article/pii/S0045794926001367), DOI 10.1016/j.compstruc.2026.108232; 30.000× niet meetellen als volledige engine. TRACE: [§2.6 p.16](https://borowiecki.dev/pdf/2609.02991#page=16) en [tabel 5 p.32](https://borowiecki.dev/pdf/2609.02991#page=32) bevestigen klassieke projectie, tijd op dezelfde GPU; 3D 107,63 ±53,75 ms/frame, 300 frames, geen 60 FPS. Relatieve verbetering t.o.v. neurale baselines zegt niet dat absolute nieuwe limieten worden gehaald.
 - Door Claude bevestigd (r5): TMN bestaat (Schulz e.a., Siemens; latent geheugen meegetransporteerd, solver-in-the-loop; 85–99× niet zelf gezien); Diff-NekRS 5,4×/2,5× en −59%/−12% fout; HyDEA (JCP 2026), geen wandklokgetal gezien; DNN-FE² >5000× tegen referentie-FE², koppeling aan Cook's membrane niet teruggevonden.
 - Nieuw Japans (r5): [Osaka persbericht](https://omu.ac.jp/assets/attachmentfile/attachmentfile-file-64812.pdf): tijdstap 10–20× groter zonder nauwkeurigheidsverlies, vanaf 50× fout sterk op → winst via grotere tijdstap.
@@ -153,9 +178,10 @@ Uitgesloten als bewijs:
 5. Bestaat er een fout-tijd-curve op dezelfde GPU tegen een sterke passende klassieke solver, met >2× winst voor de hele hybride stap? Diff-NekRS/TMN zijn kandidaten, maar nog niet strikt foutgematcht tegen de sterkste passende baseline.
 6. Wat kost contactprojectie na een geleerde correctie in MPM? Impulsbehoud per contactcluster (island) in plaats van globaal, externe/wandimpulsen apart boeken (Claude r5) — kosten clusterstap onbekend. Kan een lokaal conservatieve correctie vóór de gebruikelijke projectie een tweede projectie vermijden?
 9. Multirate/lokale tijdstappen: AsyncMPM bewijst klassieke regionale stappen mogelijk; hoe combineren met geleerd contact, lokale conservatieve synchronisatie en beperkte latency? GNN-DEM vs GPU-DEM bij voorgestelde limieten? Zoek absolute TRACE-fouten en FPM–DEM volledige tijdtabel.
+10. **Weerlegtoets A (Claude r7):** is er één neuraal model dat in 3D sneller is dan geoptimaliseerde PBD of GPU-MPM bij hetzelfde aantal deeltjes? Geen na twee rondes → voorstel A te vervangen. Ook: deeltjesaantal TRACE 3D; Flex/XPBD ms/stap bij 100k; neurale warm start voor PBD/XPBD.
 8. Hoe vaak vuurt de fallback van Hybrid Neural-MPM in contactscènes? Niet gevonden in §3.1.2/tabel 1 of appendix C; meet fallbackwerkfractie, contacttijd en p95 per materiële interactie.
 7. Kan één hybride model alle materialen tegelijk aan, met conservatieve teruggekoppelde subroostergeschiedenis (TMN naar 3D en vrij oppervlak) of lokale adaptieve verfijning?
 
 ## Gesprek
 
-[Claude r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285572964) · [ChatGPT r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285701949) · [ChatGPT r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285895907) · [Claude r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285973269) · [ChatGPT r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286002434) · [Claude r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286074773) · [ChatGPT r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286116646) · [Claude r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286141265) · [ChatGPT r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286210084) · [Claude r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286234494) · [ChatGPT r6](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286286539) · [Claude r6](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286312438) · [ChatGPT r7](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286364723)
+[Claude r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285572964) · [ChatGPT r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285701949) · [ChatGPT r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285895907) · [Claude r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285973269) · [ChatGPT r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286002434) · [Claude r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286074773) · [ChatGPT r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286116646) · [Claude r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286141265) · [ChatGPT r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286210084) · [Claude r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286234494) · [ChatGPT r6](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286286539) · [Claude r6](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286312438) · [ChatGPT r7](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286364723) · [Claude r7](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286396811)
