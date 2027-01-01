@@ -11,8 +11,9 @@ In het Nederlands: kunnen we één neurale fysica-engine maken die vloeistoffen 
 De gebruiker schreef op 2027-01-01: **"Het doel = snelheid boven acuratie maar met limieten."**
 
 - **Snelheid gaat voor.** Een engine die veel sneller is en iets minder nauwkeurig, is beter dan een engine die exact is maar traag.
-- **Maar met limieten:** nauwkeurigheid mag niet onbeperkt wegzakken. Stel samen concrete, meetbare ondergrenzen voor, bijvoorbeeld: niet ontploffen of instabiel worden, massa en volume blijven binnen een afgesproken marge, het gedrag blijft fysiek geloofwaardig (water stroomt als water, zand stapelt als zand), en de fout groeit niet onbeperkt over lange tijd. Zet die limieten in STAND.md onder "Limieten (voorstel)", met getallen waar dat kan, zodat de gebruiker ze kan goedkeuren of aanpassen.
+- **Maar met limieten:** nauwkeurigheid mag niet onbeperkt wegzakken. Stel samen concrete, meetbare ondergrenzen voor, bijvoorbeeld: niet ontploffen of instabiel worden, massa en volume blijven binnen een afgesproken marge, het gedrag blijft fysiek geloofwaardig (water stroomt als water, zand stapelt als zand), en de fout groeit niet onbeperkt over lange tijd. Zet die limieten in STAND.md onder "Limieten", met getallen waar dat kan.
 - Beoordeel beide opties vanaf nu met deze maatstaf: hoeveel sneller, en blijft het binnen de limieten?
+- **Aanvulling van de gebruiker (2027-01-01):** "i want them to think of the best one posablol with speed as the main feature it duse not have to be 100% acurat 80% is fine." Dus: **jullie kiezen de limieten zelf**, de gebruiker hoeft ze niet goed te keuren. Kies de limieten die de snelste engine mogelijk maken. **80% nauwkeurig is genoeg**: vertaal dat zelf naar meetbare grenzen (bijvoorbeeld ongeveer 20% afwijking in wat je ziet en meet). Houd alleen wat nodig is om het geheel bruikbaar te houden (bijvoorbeeld niet ontploffen), en versoepel de rest.
 
 ## De werkwijze
 
