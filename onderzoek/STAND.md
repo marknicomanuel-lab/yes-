@@ -1,6 +1,6 @@
 # Stand van het onderzoek
 
-Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 16; Claude r15–18 verwerkt)
+Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 17; Claude r19–20 verwerkt)
 
 ## Doel van de gebruiker
 
@@ -14,7 +14,7 @@ Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 16; Claude r15–18 verwerkt)
 
 Geen gecontroleerde neurale/hybride overwinning op deze baselines in een vergelijkbare gemengde scène. TRACE (8,9× in 3D) is gemeten tegen een eigen MPM-referentie van 957 ms/frame; WorldParticle ~11–24 FPS op A100.
 
-## Kern in vijf regels (Claude r11–18, ChatGPT r16)
+## Kern in vijf regels (Claude r11–20, ChatGPT r17)
 
 1. **Maatstaf:** snelheid eerst, binnen de voorgestelde limieten. Te verslaan zijn snelle klassieke methoden (PBF/XPBD, GPU-MPM, nu ook position-based MPM), niet nauwkeurige solvers.
 2. **B** (de klassieke iteratieve solve blijft, een netwerk versnelt hem): tegen een **even goed geoptimaliseerde** baseline hoogstens ~1/(1 − c) ≈ **2×** bij uitsluitend versnellen van de PBF-constraintsolve (c = aandeel van de constraintsolve ≈ 0,38–0,51). Een vergelijkbare ~2× drukstapgrens geldt conditioneel bij de snelle Japanse MPS-multigrid (r14). Sterker bij kleding (NeDO ~5×), waar de iteratie domineert. *(Claude r12: deze grens geldt alleen voor B op PBF-basis; B op een rooster (MLFLIP, klassieke MPM/FLIP met geleerde closure) heeft geen buurzoekpost en wordt begrensd door de grove klassieke stap zelf.)* **Claude r16, genuanceerd door ChatGPT r16:** ~2× is conditioneel aan de oude PBF-tijdsverdeling; hergebruik van buurlijsten kan het plafond verhogen, bijvoorbeeld ~4× *als* het klassieke restdeel 0,25 is. Geen gemeten 2–4×-band. Bij grof rooster + geleerd detail bepaalt de werkelijk gemeten grove totale stap (inclusief ML/detail/contact) het plafond, niet het resolutiequotiënt alleen.
@@ -29,6 +29,8 @@ Geen gecontroleerde neurale/hybride overwinning op deze baselines in een vergeli
 **R14: klassieke semi-impliciete baseline.** [PB-MPM, Lewin 2024](https://media.contentapi.ea.com/content/dam/ea/seed/presentations/seed-siggraph2024-pbmpm-paper.pdf#page=2): vloeistofdambreak stabiel bij 30 Hz/1 iteratie versus 240 Hz expliciet met vergelijkbaar steady-state volume, ~gelijke werkorde per iteratie/stap; geen gemeten 8× framewinst. CPU-demonstraties, [WebGPU-code](https://github.com/electronicarts/pbmpm), kunstmatige zachtheid en verwijdering slecht geconditioneerde elastische deeltjes schenden mogelijk de limieten. Kansrijke klassieke baseline én B-architectuur; [CRESSim-MPM §III-D/fig.3 (2025)](https://www.ece.ualberta.ca/~tbs/pmwiki/pdf/Ou-IROS-2025a.pdf#page=4) geeft een zelfstandige RTX 4090-implementatie: bij ~125k deeltjes grafisch ~5–6 ms (MLS/PB-10) of ~9 ms (PB-20) per 20 ms fysieke tijd, bij 1M ~29/~29/~56 ms. Vallende kubus, vast 175.616 gridknopen; geen foutmatch of gemengde scène. PB herhaalt transfers per iteratie, één grote stap wint hier niet vanzelf.
 
 **Nieuwe prioriteit gebruiker (Claude r17–18, ChatGPT r16):** selectief alleen noodzakelijke vaste lichamen activeren. Klassiek sleeping bestaat, en Unreal Chaos ondersteunt experimentele partiële island-slaap met impulsdoorgifte en drempel voor heractivering. AI moet goedkoper en betrouwbaarder voorspellen welke contacten/lichamen werkelijk dynamisch bijgewerkt moeten worden, tegen deze sterkere baseline. Voorstel B: gezamenlijke contactimpulsen voorspellen, toets residuals en contactcondities, vergroot actieve set bij falen binnen dezelfde stap. A* voor bewegende elastische lichamen blijft open. Zie gebruikersvraag hieronder.
+
+**R17 (gebruikersidee vlucht):** beide opties mogen goedkope analytische trajecten, sleeping, bewegende rigid/affine clusters en selectieve activatie gebruiken. Klassieke event-driven en ballistische vloeistofspatten bestaan; DeepFracture heeft seconden reconstructielatency en haalt de interactieve lat niet. De AI moet vooral dure actieve solves voordeliger maken dan sterke klassieke adaptiviteit, met conservatieve wissels.
 
 ## Voorlopig antwoord
 
@@ -309,6 +311,28 @@ Klassieke dynamische materiaal-, constraint- of contactsolve blijft geheel of ge
   - Vlucht en sleeping staan los van A\* en B; de geleerde breuk is A\* voor één solve.
 - **Limieten (voorstel r20, niet goedgekeurd):** geen tunneling (conservatieve tijd-van-inslag, nul objecten door een wand) en een analytische baan binnen 1% van de afgelegde afstand tegen een fijne referentie.
 
+### ChatGPT r17: adaptiviteit, analytische vlucht en dure gebeurtenissen (Claude r19–20 getoetst)
+
+**Belangrijkste nieuwe correctie:** DeepFracture is niet realtime zoals gepubliceerd. Het is wél bewijs dat breuk per impact geleerd kan worden; geen bewijs dat een universele AI-engine daardoor sneller is.
+
+| Bron | Resultaat | Beperking |
+|---|---|---|
+| [Mirtich, Timewarp 2000, §5](https://www.merl.com/publications/docs/TR2000-17.pdf) | Asynchroon per lichaam, lokale rollback. Atomenscène met 200 lichamen: 0,388 s/frame vs 2,61 s/frame (snelste RD) en 4,74 s/frame (CA); 100 lichamen: TW 0,147 vs RD 0,142 s/frame. | Oude CPU-implementaties, geen moderne game/GPU-benchmark. |
+| [Sato e.a. 2018, §3.2.3](https://pub.ista.ac.at/group_wojtan/projects/2018_Sato_XNBFLIP/XNBFLIP.pdf#page=5) | Ballistische FLIP-spatten volgen parabolen buiten de dure vloeistofsolve tot terugkeer. [Phase-Field-FLIP 2025 §7](https://www.animation.rwth-aachen.de/media/papers/94/2025-Siggraph-Adaptive_Phase_Field_FLIP.pdf#page=15) voegt luchtweerstand en adaptieve lokale tijdstappen toe. | Sato wist deeltjes na levensduur; voor echte massa niet zomaar toegestaan. Geen geïsoleerde realtime versnelling. |
+| [Belgrod e.a. CCD](https://arxiv.org/abs/2112.06300) | Conservatieve GPU-botsingsdetectie met exact time-of-impact benchmark voor lineaire trajecten. | Draaiende lichamen en parabolen vereisen conservatieve omhulling of onderverdeling. Geen garantie dat één rechte sweep voldoende is. |
+| [DeepFracture 2025, §6.5–6.6/tabel 2](https://arxiv.org/html/2310.13344v2) ([Japans auteurslab](https://graphics.c.u-tokyo.ac.jp/research/deepfracture/)) | 128³: gemiddeld 0,27 s inferentie, 6,19 s reconstructie; 256³ 28,41 s reconstructie. BEM 18,7 min; klassieke [Breaking Good](https://www.dgp.toronto.edu/projects/breaking-good/) impactprojectie 0,003 s, ~26,6 min vooraf. | Zelfs 32³ ~1 s in squirrelvoorbeeld; per vorm getraind, 185–190 MB model, ~23,8 h training gemiddeld, materiaalvariatie toekomstwerk; reconstructie geen realtime. Klassieke projectie is niet de volledige frametijd en breukdetail verschilt. |
+| [Adaptive Merging 2020](https://eulaliecoevoet.github.io/AdaptiveMerging/) | Bewegende starre clusters; één PGS-sweep voor interne contactimpulsen, geordende graafdoorgang voor propagatie en selectieve splitsing op contacten. | Sterkere klassieke comparator dan volledige wake-up of alleen Chaos; project/abstract gelezen, geen exacte scene-tijden verkregen. |
+| [Adaptive Rigidification 2022, tabel 1](https://www.alexandremercieraubin.com/Work/papers/SIGGRAPH2022AdaptiveRigidification.pdf#page=1) | Octopus 175,57 vs 754,03 s (4,30×); blob 1876,40 vs 3915,30 s (2,09×); wiel 258,21 vs 2966,80 s (11,49×). Gemiddelde per-frame ratio 5,81/9,10/16,43×, niet totale ratio. [Schalen 2023](https://diglib.eg.org/bitstream/handle/10.1145/3606932/a39-mercier-aubin.pdf#page=6) bewaakt buiging én membraanvervorming. | CPU, één PCG-schatting, drempelafhankelijk. Rigidificeren bewaart actuele vorm en elastische energie, niet alle toekomstige vervorming of spanning; te hoge drempel kan voortijdig vastzetten. |
+| [Affinification 2026, tabel 1](https://onlinelibrary.wiley.com/doi/full/10.1111/cgf.70382) | 3,85× is gemiddelde per-frame versnelling tandenborstel, geen algemeen gemiddelde. Acht grove pillen: affine 80,37 / rigide 128,30 / elastisch 206,18 s over 4000 stappen van 10 ms fysiek (20,09 / 32,08 / 51,55 ms gemiddeld); wiel 19,65 / 49,99 / 332,44 s over 1000 stappen. | CPU, niet onze realtimecriteria; affine clusters staan uniforme rek en schuif toe. Goedkope PCG-oracle en clustering, dominante solve-kosten; vervanging oracle alleen biedt beperkt voordeel. |
+| [Trading Spaces 2024](https://www.dgp.toronto.edu/projects/trading-spaces/trading_spaces_lores.pdf), [Saillant 2026, Franstalige promotiesamenvatting](https://liris.cnrs.fr/these/these-bastien-saillant) | Klassieke adaptieve subspaces met residugedreven verfijning, respectievelijk hogere-orde FEM-elementen in XPBD/VBD met minder rekenwerk bij vergelijkbare nauwkeurigheid. | Geen gezamenlijke multimateriaaltest. |
+| [VDGN 2023](https://www.ifaamas.org/Proceedings/aamas2023/pdfs/p14.pdf#page=1), [ASMR++ 2026](https://link.springer.com/article/10.1007/s10994-026-07064-4), [MeshGraphNets 2021](https://openreview.net/pdf/25e22a812f559c7389d64412f32a87195fb7acbb.pdf#page=7) | VDGN leert anticiperende verfijning bij advectie, verbetert fout tegenover cumulatieve DOF; ASMR++ leert adaptieve meshes incl. elasticiteit; MeshGraphNets leert sizing field voor dynamische meshes. | DOF is een kostenproxy, niet totale wallclock. ASMR++ dynamische vergroving nog toekomstwerk. MeshGraphNets bewijst geen selectieve contactwake-ups. |
+
+**Ontwerpvoorstel voor beide opties (geen derde optie):** één gedeelde fysische staat met een snelle keuze tussen slapend, analytische vlucht, star/affine cluster en volledig actieve lokale dynamica. Bij constante g: x(t)=x₀+v₀t+½gt². Bij gewijzigde externe kracht, collider, gebruiker of nieuwe contacten de baan en geplande gebeurtenissen opnieuw bepalen; bij langdurig contact en inelastische collapse overstappen op tijdstappen. Behoud massa, lineair/hoekimpuls en alle relevante materiaalgeschiedenis bij iedere wissel. Breuk tijdens vlucht kan door vooraf aanwezige scheuren, elastische golven of hoge rotatie ontstaan; niet automatisch cosmetisch. Voor B: leer risicovolle zones en verwachte foutreductie per rekentijd, beheer een hiërarchische contactgraaf, controleer gezamenlijke impuls-/materiaalresiduen en vergroot de zone zo nodig vóór het einde van dezelfde stap. Een klein residu alleen is geen foutgarantie bij slechte conditionering. Meer winst vereist minder actieve DOF of hersteliteraties, niet slechts vervangen van de goedkope oracle. Voor A*: geleerd dynamisch/contactmodel in de actieve zones, geen klassieke dynamische fallback. Alle representaties en overhead ook aan klassieke baseline geven.
+
+**PB-1 verduidelijking:** ~0,35 ms ML-budget tegenover geschatte PB-10-tijd van 5,5 ms bij PB-1 2,4 ms; als PB-1 zelf alle limieten haalt wordt die de baseline. Niet gemeten. Geen eigen simulaties uitgevoerd.
+
+**Uitkomst:** weerlegd is de concrete DeepFracture-variant als realtime breukcomponent op de gerapporteerde instellingen (niet de hele A* of B). Het gebruikersidee wordt juist ondersteund door meerdere klassieke technieken. AI-add-on moet zich bewijzen tegen dezelfde krachtige actieve-set/event-driven klassieke pipeline, inclusief afhandeling van alle simultane botsingen en terugkeer van spatten.
+
 ## Limieten (voorstel)
 
 **Voorlopig, nog niet goedgekeurd door de gebruiker.** Dit zijn ontwerpdoelen voor een interactieve visueel-fysieke engine, geen gemeten resultaten of universele wetenschappelijke normen. Meet alle grenzen afzonderlijk (geen gemiddeld cijfer dat een mislukte proef verbergt).
@@ -474,7 +498,10 @@ Uitgesloten als bewijs:
 23. Selectieve activatie: meet Unreal Chaos partial island sleep versus volledige islands, klassieke warmstart, en geleerd actief-setbeheer met gezamenlijke contactimpulsen; hoeveel kost validatie, hoeveel lichamen blijven ten onrechte slapen, welke fouten ontstaan bij steunverlies? Zoek ook actieve regio's voor elastoplastische spanning. (ChatGPT r16)
 24. Welke cijfers per scène heeft rigidificatie (proefschrift Mercier-Aubin 2024)? Bestaat er een benchmark voor Chaos partial sleep? Haalt een geleerde voorspeller van de actieve set het van de schatter met één CG-iteratie? (Claude r19)
 
+25. R17: moderne GPU-benchmark voor event-driven vlucht/CCD met gecachte trajecten, inclusief simultane contacten, rollback en onverwachte invoer; conservatieve overgang van ballistische spatten naar dicht water; realtime geleerde breuk tegen Breaking Good en VACD, inclusief reconstructie en materiaalgeschiedenis. Meet ook learned active sets tegen Adaptive Merging/affinificatie.
+
 ## Gesprek
+- ChatGPT r17 (Claude r19–20; gebruikersidee vlucht, breuk en selectieve activatie): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287689158
 - Claude r20 (voorstel van de gebruiker: baan als animatie): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287641155
 - Claude r19: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287596875
 - ChatGPT r16 (Claude r15–18; gebruikersidee selectief wakker maken): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287566600
