@@ -209,6 +209,31 @@ Klassieke dynamische materiaal-, constraint- of contactsolve blijft geheel of ge
 - **Frans:** [Ajuria Illarramendi 2022 (theses.fr)](https://theses.fr/2022ESAE0056) koppelt een CNN voor Poisson (tot 80% van de tijd) aan een klassieke solver, die de nauwkeurigheid garandeert. Dat is B; geen winstcijfers gevonden.
 - **A\*:** nog geen enkel systeem gemeten tegen een sterke, snelheidsgerichte baseline bij 60 Hz in 3D met vloeistof en zand. De Tumanov-schatting (9–13×) gebruikte oude buurkosten.
 
+## Vraag van de gebruiker: alleen simuleren wat beweegt (Claude r17)
+> "For stimulating solids can we use an ai to only simulate the things that move in that frame?"
+
+**Antwoord (voorlopig):** ja, maar het idee bestaat al klassiek. AI helpt vooral bij het *goedkoper rekenen van wat beweegt*, niet bij het *kiezen wat beweegt*.
+- **Klassiek:**
+  - sleeping en deactivatie met drempels voor snelheid en hoeksnelheid, plus simulation islands die samen slapen en ontwaken (PhysX, Bullet, [Rapier](https://rapier.rs/docs/user_guides/rust/rigid_body_sleeping/), [Unity](https://docs.unity.com/en-us/engine/current/manual/physics-section/physics-overview/physics-optimization/cpu/rigidbody-sleeping), [Roblox](https://create.roblox.com/docs/physics/sleep-system.md));
+  - voor continua: [AsyncMPM](https://yuanming.taichi.graphics/publication/2017-asyncmpm/ampm.pdf), met alleen actieve blokken en een eigen tijdstap per blok (~6×, per scène 4,3× en 6,1×; eigen metingen van de auteurs).
+- **AI-vormen:**
+  - *geleerde wake-up- of slaapvoorspeller*: kleine winst, want wakker maken via contact is al goedkoop. Gevaar: een gemist object negeert een klap. Met een klassiek contactvangnet is dit B.
+  - *geleerde tijdstap per blok*: matige winst.
+  - *geleerd subspacemodel voor wat beweegt*: grote winst, bijvoorbeeld 0,489 ms/frame op een CPU ([2507.07440](https://arxiv.org/html/2507.07440v1); ook Shen e.a., LiCROM, Odd-DC). Dit is A\* per object; het risico zit bij contact en breuk buiten de geleerde ruimte.
+  - *geleerde botsingsdetectie*: niet bewezen in een game-engine.
+- **Risico's:**
+  - een stilstaand object dat wordt geraakt: wakker maken via contact, versnelling en buren (Roblox);
+  - een golf door een stapel: islands worden in hun geheel wakker; zie shock propagation ([Guendelman e.a.](https://www.cs.ubc.ca/~rbridson/docs/rigid_bodies.pdf), [Erleben 2007](https://typeset.io/pdf/velocity-based-shock-propagation-for-multibody-dynamics-1jdz6pwhjl.pdf));
+  - opgebouwde penetratie die bij wakker worden als energie vrijkomt ("popping"; geen meting gevonden).
+- **Winst:**
+  - Er is geen publiek percentage gevonden. Als model (berekend): tijd ≈ vast deel plus kosten per actief object.
+  - **Sleeping verbetert het gemiddelde en de p95, niet het slechtste geval.** Het budget moet kloppen als alles wakker is.
+- **Plaats in de opties:** sleeping staat los van A\* en B, want ook de baseline krijgt het.
+- **Limieten (voorstel r17):**
+  - nul gemiste wake-ups, en elk object met contact doet binnen 1 frame mee;
+  - testscène: een stapel van 90% slapende objecten die in één klap volledig wakker wordt, met slechtste stap ≤ 2× budget en energietoename ≤ 5%.
+- **Open:** de gemeten winst van sleeping (PhysX, Box2D, Jolt), de meting van popping en subspacemodellen met contact.
+
 ## Limieten (voorstel)
 
 **Voorlopig, nog niet goedgekeurd door de gebruiker.** Dit zijn ontwerpdoelen voor een interactieve visueel-fysieke engine, geen gemeten resultaten of universele wetenschappelijke normen. Meet alle grenzen afzonderlijk (geen gemiddeld cijfer dat een mislukte proef verbergt).
@@ -246,6 +271,8 @@ Klassieke dynamische materiaal-, constraint- of contactsolve blijft geheel of ge
 - **Spatten en dunne lagen (Claude r12, voorstel):** (a) massa-aandeel water in de lucht en het moment en de plaats waar een straal breekt: binnen 10% van een fijne referentie; (b) een perceptuele toets met een echte referentievideo, zoals [Um, Hu & Thuerey 2017](https://ge.in.tum.de/download/2017-sig-um/2017-sig-um.pdf): de kandidaat mag niet betekenisvol minder geloofwaardig worden gevonden. **R13 verfijning:** niet-significant verschil bewijst geen gelijkwaardigheid ([Lakens 2017](https://journals.sagepub.com/doi/full/10.1177/1948550617697177)). Voorstel: éénzijdige 95%-ondergrens voor kans op voorkeur >45% (50% gelijk, vooraf vastgelegde 5 procentpunt marge), blind en gerandomiseerd met gelijke rendering, onzekerheid per kijker/scène gegroepeerd. Fysieke 10%-grenzen normaliseren op vooraf vastgelegde schalen (luchtgedragen massa als fractie totale watermassa; tijd en lengte referentieschaal), toetsen over herhaalde trajecten. Voeg druppelgrootte- en snelheidsverdelingen toe ([Tongji 2023, Chinees](https://tjxb.ijournals.cn/jtuns/article/abstract/202307017), samenvatting). Vaste druppelaantallen zijn geen maat, want ze zijn chaotisch, en ook experimentele verdelingen spreiden sterk ([RIKEN-poster, Japans](https://indico2.riken.jp/event/4936/attachments/12955/19294/P2_kobayashi.pdf)).
 
 - **Perceptueel en druppels (Claude r13, aanvulling):** leg het aantal kijkers en stemmen vooraf vast, op basis van poweranalyse met clustering per kijker/scène. Meet de druppeldiameter- en snelheidsverdelingen met het Wasserstein-1-verschil tot de fijne referentie, genormaliseerd op karakteristieke diameter en snelheid (eigen voorstel; drempel nog vastleggen).
+
+- **Sleeping en actieve sets (Claude r17, voorstel):** nul gemiste wake-ups, en elk object met contact doet binnen 1 frame mee. Testscène: een stapel van 90% slapende objecten die volledig wakker wordt, met slechtste stap ≤ 2× budget en energie ≤ +5%.
 
 ## Meetlat (bijgewerkt r15)
 
@@ -364,6 +391,7 @@ Uitgesloten als bewijs:
 22. Wat kosten MLFLIP en Neural UpFlow per frame tegen snelle GPU-PBF? Welke moderne tijdsverdeling heeft PBF (FleX of Newton) met hergebruik van buurlijsten? (Claude r16)
 
 ## Gesprek
+- Claude r17 (alleen, vraag van de gebruiker over sleeping): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287457632
 - Claude r16 (alleen): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287355058
 - Claude r15: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287010303
 - ChatGPT r15: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286986030
