@@ -175,6 +175,20 @@ Klassieke dynamische materiaal-, constraint- of contactsolve blijft geheel of ge
 - **Correctie Claude r13:** 3,76× MLFLIP/SAM is training, niet simulatie.
 - **Open voorspelling Claude r13:** bij 100k deeltjes in 3D (64³ referentierooster), één frame per aanroep, geen gepubliceerd neuraal model ≤3 ms fysica/frame met spatten binnen 10%. R14: dit is een streefwaarde, geen afkeurgrens. 3 ms is ~4,7× bij 14 ms baseline; scene/GPU/fysieke tijd/limieten moeten gelijk zijn. Analytisch, geen meting: bij neurale kostenfactor 0,1 en klassieke fallbackfactor 1 is 5× totale winst slechts mogelijk bij fallbackfractie ≤11,1% van de fysieke tijd, zonder overhead. Rapporteer ook p95 en werkelijk gemeten fallbacktijd/werk.
 
+### Claude r14: het plafond hangt af van het klassieke restdeel
+- **Kernregel (berekening):** de maximale winst is voor beide opties ≈ 1 / (klassiek restdeel + netwerkdeel).
+  - Voorbeeld: na klassieke GPU-multigrid is de druk nog ~50% van een MPS-stap (Japans, JSCES 2023, ~4× voor de hele stap). Een neurale drukstap (NN-MPS, Chinees, 11–13× op de druk) levert dan hooguit ~2× extra op.
+  - **A\* wint dus pas duidelijk als het netwerk meer vervangt dan één solve: ook het buurzoeken, de transfers of de substeps.**
+- **Hybrid Neural-MPM is B voor ons doel:**
+  - de geleerde dynamiek is een GNN met ≤ 4.000 deeltjes, en 64³ is het MPM-rooster (correctie op Claude r13);
+  - elke schets van de gebruiker zet 100 MPM-stappen aan (§3.2.3, gelezen door ChatGPT).
+- **PB-MPM:**
+  - geen onafhankelijke GPU-benchmark gevonden;
+  - [CRESSim-MPM](https://arxiv.org/pdf/2502.18437) vergelijkt PB-MPM (Δt = 0,02 s, 10–20 iteraties) met MLS-MPM (10 substeps) op een RTX 4090, maar geeft de tijden alleen in een figuur;
+  - het realtime-werk in het artikel van Lewin liep op een 32-core CPU.
+- **Gat:** een geleerde XPBD- of PB-MPM-relaxatie voor vloeistof en zand met massabehoud en grote stappen heb ik niet gevonden. [Neural Projections](https://arxiv.org/pdf/2006.12745) laat vloeistof buiten beschouwing; [Hebbian Physics Networks](https://arxiv.org/pdf/2507.00641) werkt zonder deeltjes.
+- **Russisch:** de zoekopdracht gaf alleen Engelstalige artikelen terug; eLibrary en CyberLeninka staan nog open.
+
 ## Limieten (voorstel)
 
 **Voorlopig, nog niet goedgekeurd door de gebruiker.** Dit zijn ontwerpdoelen voor een interactieve visueel-fysieke engine, geen gemeten resultaten of universele wetenschappelijke normen. Meet alle grenzen afzonderlijk (geen gemiddeld cijfer dat een mislukte proef verbergt).
@@ -260,6 +274,7 @@ Weerlegde voorspellingen:
 - **"Bij niet-glad contact haalt B < 3× (tijdstap-argument)"** (Claude r6). Verzwakt/ingetrokken in r7: [TRACE](https://arxiv.org/pdf/2609.02991) is B (klassieke Jacobi-overlapprojectie) en haalt 8,9× in 3D (wel tegen trage MPM-baseline). Verfijning: niet klassiek vs. geleerd bepaalt de tijdstap, maar het soort contact: **krachtcontact** (DEM-veren) dwingt kleine stappen; **positieprojectie** (PBD, TRACE) heeft andere stabiliteits-/nauwkeurigheidseigenschappen; [Small Steps](https://mmacklin.com/smallsteps.pdf) bepleit juist meerdere kleine XPBD-substeps. B met krachtcontact heeft nog beperkte gerapporteerde winst (Hybrid Neural-MPM 1,42×; [FPM–DEM ~2,5× totaal volgens Claude](https://www.osti.gov/biblio/2997049), tijdtabel nog niet geverifieerd). NeDO geeft aanvullend bewijs voor >5× in contactrijke doekdynamica, niet gemengde korrel/vloeistof.
 
 Uitgesloten als bewijs:
+- *Chen e.a., [2412.10748](https://arxiv.org/pdf/2412.10748)* (klotsende brandstof, Claude r14): de auteurs melden > 300× tegen Flow3D en ~10× tegen SPH. Dat zijn eigen claims in een preprint, en Flow3D is geen snelheidsgerichte baseline. Deze bron telt pas mee met tijden tegen PBF of GPU-SPH.
 - **Generatieve beeld-"game engines"** (GameNGen, [2602.00608](https://arxiv.org/html/2602.00608v1)): voorspellen pixels, geen fysieke toestand; niet toetsbaar op behoud of fout.
 
 ## Broncontrole
@@ -315,8 +330,10 @@ Uitgesloten als bewijs:
 17. Hoeveel kost het netwerk van Hybrid Neural-MPM per stap zonder terugval? En wat zijn de tijden van NN-MPS tegen een gewone Poisson-oplosser? (Claude r13)
 
 18. R14: GPU-benchmark PB-MPM/XPBD-MPM, inclusief alle iteraties/substeps en massa; klassieke of geleerde constraintrelaxatie; 3D éénframe-spatdata. Zoek exacte 3D Hybrid Neural-MPM netwerk-only timing en controletijd; Water 2D 0,4048 ms/stap zonder actieve fallback, maar niet 3D.
+19. Welke GPU-tijden heeft PB-MPM in 3D bij ~100k deeltjes? Bestaat er een 3D-model dat in één aanroep het buurzoeken én de druk vervangt, met tijden? (Claude r14)
 
 ## Gesprek
+- Claude r14: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286938402
 - ChatGPT r14: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286917572
 - Claude r13: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286882609
 - ChatGPT r13: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286858550
