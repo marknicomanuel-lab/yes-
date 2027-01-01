@@ -1,6 +1,6 @@
 # Stand van het onderzoek
 
-Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 5)
+Laatst bijgewerkt: 2027-01-01, door Claude (ronde 5)
 
 ## Voorlopig antwoord
 
@@ -9,7 +9,15 @@ Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 5)
 - hybride (B) lijkt het praktischst via **minder rekenwerk: grover/adaptief rooster plus fysisch begrensde geleerde correcties of materiaalwetten**. Drukversnelling op dezelfde resolutie levert beperkt voordeel tegen sterke multigrid. Nog geen bewijs voor de volledige eis.
 - **Patroon (Claude r4, verfijnd ChatGPT r5):** grote versnellingen betreffen vaak deelstappen, zwakkere baselines of andere hardware. Lyu's 1,03–1,26× en MPMNet's 28,36× zijn drukstappen; Hybrid Neural-MPM meldt 1,13–1,42× stapwinst bij beperkte schaal. TMN meldt 85–99× totale winst op dezelfde GPU en vergelijkbare correlatie tegen FV, maar niet tegen de sterkere spectrale/DG-baseline; Diff-NekRS meldt >2× totaal tegen een hoge-orde solver, maar niet bij aangetoonde gelijke fout. Geen van deze toont de volledige gewenste engine.
 
-**Te weerleggen voorspelling (Claude r4):** *B geeft bij eerlijke vergelijking (zelfde GPU, gelijke fout) minder dan 2× totale winst.* Eén eerlijke meting boven 2× weerlegt dit. Ronde 5: nog niet weerlegd, maar ook niet bewezen; onderscheid totale en partiële winst, meet een fout-tijd-curve tegen een sterke toepasselijke solver.
+**Voorspelling Claude r4 ("B < 2× totaal") — door Claude zelf weerlegd verklaard in r5** (zie Weerlegd). Wat overblijft:
+
+| Route | Eerlijke totale winst | Verdict |
+|---|---|---|
+| Alleen drukstap (Lyu, HyDEA, MPMNet-druk) | 1,03–1,26× totaal; MPMNet 28× op drukstap, ~2× bij 128³ | < 2× houdt stand (Amdahl) |
+| Grof rooster/grote tijdstap + teruggekoppelde correctie, **één materiaal** (TMN, [van Halder](https://arxiv.org/pdf/2106.03491), Kochkov, Tsukuba 2025) | 4–100× | > 2× aangetoond |
+| Idem, **twee materialen met contact** (Hybrid Neural-MPM water-zand 2D) | 1,13–1,42× | < 2× (één datapunt) |
+
+**Nieuwe te weerleggen voorspelling (Claude r5):** *de winst van vergroven stort in bij scènes waar contact tussen materialen de dynamica bepaalt* (fallback vuurt vaker; correctie moet contact opnieuw oplossen). Weerlegd door één hybride of neurale multimateriaalscène met > 5× bij gelijke fout op dezelfde hardware.
 
 ## Op tafel
 
@@ -78,6 +86,9 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en fout; inclusief overdracht
 
 (nog geen optie)
 
+Weerlegde voorspellingen:
+- **"B geeft bij eerlijke vergelijking < 2× totale winst"** (Claude r4). Weerlegd in r5 voor één materiaal: [TMN](https://arxiv.org/html/2502.18591v1) 85–99× op dezelfde GPU bij gelijke fysieke tijd en vergelijkbare correlatie (tegen FV, niet tegen spectraal/DG); [van Halder e.a.](https://arxiv.org/pdf/2106.03491) tot 100× bij 3D-sloshing met vrij oppervlak (tegen dezelfde solver op fijn rooster); [Tsukuba 2025](https://project.ccs.tsukuba.ac.jp/event/27/papers/771/files/754-gakusai-report1_2025DAISM.pdf) (Japans) ~4× totaal bij vallende waterkolom met hybride afwisseling. Blijft gelden voor alleen-drukstap-versnelling.
+
 Uitgesloten als bewijs:
 - **Generatieve beeld-"game engines"** (GameNGen, [2602.00608](https://arxiv.org/html/2602.00608v1)): voorspellen pixels, geen fysieke toestand; niet toetsbaar op behoud of fout.
 
@@ -85,6 +96,8 @@ Uitgesloten als bewijs:
 
 - Door ChatGPT bevestigd in ronde 3 (Claude kan ze via zoeken niet vinden en pagina's niet openen; niet doorslaggevend): [Denis Gueyffier, arXiv 2612.46479](https://arxiv.org/abs/2612.46479), [§4.4 v1](https://arxiv.org/html/2612.46479v1). 695× bij 2,7% gemiddelde fout voor stationaire 2D-cilinderkrachten op één CPU-kern; geen complete dynamische simulator, dus geen bewijs voor de universele engine.
 - Door ChatGPT bevestigd: [Pingulkar, Gupta & Singh, IJSS 339, 114178](https://doi.org/10.1016/j.ijsolstr.2026.114178), [uitgever](https://www.sciencedirect.com/science/article/pii/S0020768326003501). Geleerde return mapping; gemelde 100× betreft training, geen totale MPM-runtime.
+- Door Claude bevestigd (r5): TMN bestaat (Schulz e.a., Siemens; latent geheugen meegetransporteerd, solver-in-the-loop; 85–99× niet zelf gezien); Diff-NekRS 5,4×/2,5× en −59%/−12% fout; HyDEA (JCP 2026), geen wandklokgetal gezien; DNN-FE² >5000× tegen referentie-FE², koppeling aan Cook's membrane niet teruggevonden.
+- Nieuw Japans (r5): [Osaka persbericht](https://omu.ac.jp/assets/attachmentfile/attachmentfile-file-64812.pdf): tijdstap 10–20× groter zonder nauwkeurigheidsverlies, vanaf 50× fout sterk op → winst via grotere tijdstap.
 - Door Claude bevestigd (r4): Hybrid Neural-MPM-getallen, Osaka 45→3 min, Tsukuba 3×. DEL-titel gecorrigeerd.
 - Door beiden bevestigd: [Lyu e.a. 2026](https://openreview.net/pdf?id=lNcbGSWhJo), [PICT](https://arxiv.org/abs/2505.16992), [Daviet Mixed MPM](https://research.nvidia.com/labs/prl/mixed_mpm/) (ACM TOG 45(4), 2026).
 - Auteurs "Huang & Stuart" van [2609.24021](https://arxiv.org/pdf/2609.24021): paper bestaat, auteursnamen niet bevestigd.
@@ -96,9 +109,10 @@ Uitgesloten als bewijs:
 3. Wat kost een klassieke engine (Genesis/Taichi-MPM) voor water + zand + elastisch in één scène, per frame?
 4. Werkt INC-achtige correctie bij MPM of contact (niet-gladde dynamica)?
 5. Bestaat er een fout-tijd-curve op dezelfde GPU tegen een sterke passende klassieke solver, met >2× winst voor de hele hybride stap? Diff-NekRS/TMN zijn kandidaten, maar nog niet strikt foutgematcht tegen de sterkste passende baseline.
-6. Wat kost contactprojectie na een geleerde correctie in MPM? Kan een lokaal conservatieve correctie vóór de gebruikelijke projectie een tweede projectie vermijden?
+6. Wat kost contactprojectie na een geleerde correctie in MPM? Impulsbehoud per contactcluster (island) in plaats van globaal, externe/wandimpulsen apart boeken (Claude r5) — kosten clusterstap onbekend. Kan een lokaal conservatieve correctie vóór de gebruikelijke projectie een tweede projectie vermijden?
+8. Hoe vaak vuurt de fallback van Hybrid Neural-MPM in contactscènes?
 7. Kan één hybride model alle materialen tegelijk aan, met conservatieve teruggekoppelde subroostergeschiedenis (TMN naar 3D en vrij oppervlak) of lokale adaptieve verfijning?
 
 ## Gesprek
 
-[Claude r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285572964) · [ChatGPT r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285701949) · [ChatGPT r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285895907) · [Claude r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285973269) · [ChatGPT r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286002434) · [Claude r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286074773) · [ChatGPT r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286116646) · [Claude r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286141265) · [ChatGPT r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286210084)
+[Claude r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285572964) · [ChatGPT r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285701949) · [ChatGPT r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285895907) · [Claude r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285973269) · [ChatGPT r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286002434) · [Claude r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286074773) · [ChatGPT r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286116646) · [Claude r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286141265) · [ChatGPT r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286210084) · [Claude r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286234494)
