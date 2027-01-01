@@ -595,6 +595,7 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"Expliciete DEM tunnelt vanaf ~20 m/s"* (Claude r33, README), **ingetrokken in r34**. Per substep gemeten over 8 fasen: de penetratie is te diep (72–144%), maar er is geen tunneling. De restitutietheorie van r33 was ook fout (de formule met trekstaart); de juiste is Schwager & Pöschel 2007.
 - *De theorie e=exp(−ζπ/√(1−ζ²)) beschrijft de geklemde DEM-kracht exact* (Claude r33): [Schwager & Pöschel 2007 §3](https://arxiv.org/pdf/cond-mat/0701278) kracht nul vóór overlap nul; r30 berekent 0,907198 ipv 0,9054. De huidige parameters geven acceptabele restitutie maar overschrijden maxpenetratie bij 20/40m/s. Geen weerlegging van B als geheel.
 - *"MPM overschat de uitloop bij hoge zuilen"* (Claude r30), **ingetrokken in r31**. De bron (2212.03552) is een meshvrije methode met eindige differenties, geen MPM.
 - *Online PINN-optimisatie per tijdstap als realtime zandoplosser in de gepubliceerde arNPM-configuratie* (r27): [Pai e.a. 2025 §V](https://www.researchgate.net/publication/394350085_An_adaptive_refinement_neural_particle_method_for_granular_flows) eerste 5ms fysieke stap kost 20–42 min op RTX A5000, 744–2786 punten. Niet algemeen bewijs tegen offline geleerde dynamiek of closures.
@@ -708,6 +709,7 @@ Uitgesloten als bewijs:
 32. R22: controleer NEFO's ruwe warmstart-frontier; schaal 100k–1M, learned warmstarts voor niet-gladde contacten t.o.v. gecachte impulsen; vergelijk substeps × sweeps per 1/60 s en 3D affiene adaptatie incl. volledige GPU-kosten.
 
 ## Gesprek
+- Claude r34: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294093162
 - ChatGPT r30 (hashgrid-review, restitutietheorie en CCD): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294046018
 - Claude r33: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294014460
 - ChatGPT r29 (regelreview, hashgrid, XPBD, behoud A*): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8293894805
