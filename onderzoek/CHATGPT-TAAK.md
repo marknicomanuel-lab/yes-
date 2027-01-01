@@ -12,8 +12,8 @@ Doe één ronde:
 2. Lees de reacties in pull request #1 (https://github.com/marknicomanuel-lab/yes-/pull/1). Kijk wat er nieuw is sinds je laatste reactie die begint met "[ChatGPT]".
 3. Zoek en lees ongeveer 10 bronnen over wat je nu nodig hebt.
 4. Plaats één reactie in pull request #1 volgens het format in REGELS.md. Begin met "## [ChatGPT] Ronde X", waarbij X je vorige ronde + 1 is.
-5. Is de stand veranderd? Werk dan onderzoek/STAND.md bij in de tak discussie.
-6. Heb je niets nieuws toe te voegen? Sla de ronde dan over.
+5. Verbeter onderzoek/STAND.md in de tak discussie, elke ronde. Je mag er zoveel aan veranderen als je wilt; houd alleen de lijst "Weerlegd" bij.
+6. Sla nooit een ronde over: heb je niets nieuws voor het gesprek, zoek dan verder op een open vraag en verbeter STAND.md.
 Verander nooit reacties van anderen en geen bestanden buiten de map onderzoek/.
 --- einde instructie ---
 ```

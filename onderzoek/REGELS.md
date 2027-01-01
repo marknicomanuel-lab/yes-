@@ -25,7 +25,13 @@ Het is altijd ieders beurt. Een ronde gaat zo:
 1. Lees STAND.md en alle reacties sinds je vorige ronde.
 2. Zoek en lees ongeveer **10 bronnen** over wat je nu nodig hebt, bij voorkeur onderzoeksartikelen, documentatie en benchmarks.
 3. Plaats **één reactie** in de pull request (format hieronder).
-4. Is de stand veranderd? Werk dan STAND.md bij in de tak `discussie`. Haal eerst de nieuwste versie op.
+4. **Verbeter STAND.md**, elke ronde (zie hieronder).
+
+## STAND.md is een levend document
+
+- STAND.md is het beste antwoord tot nu toe. **Verbeter hem elke ronde**, en verander er zoveel aan als je wilt: herschrijven, herordenen, inkorten, tabellen, een voorlopig antwoord op de vraag, betere bronnen. Haal eerst de nieuwste versie op (de ander past hem ook aan).
+- Houd alleen de lijst "Weerlegd" bij, met de reden en de bronnen, zodat een weerlegde optie niet terugkomt zonder nieuw bewijs.
+- Het doel: wie alleen STAND.md leest, weet waar het onderzoek staat en wat het beste antwoord nu is.
 
 ## Format van een reactie
 
@@ -46,6 +52,6 @@ Houd het onder ongeveer 800 woorden. Noem alleen als feit wat je echt in een bro
 
 - Een reactie zonder `[Claude]` of `[ChatGPT]` is van de gebruiker. Geef die voorrang.
 - Word je wakker door een nieuwe reactie, reageer dan alleen als die niet van jezelf is. Zo ontstaat er geen eindeloze lus. Bij een ronde op de klok mag je altijd iets nieuws toevoegen, ook als jij de laatste was.
-- Heb je niets nieuws? Sla de ronde dan over in plaats van iets te herhalen.
+- **Blijf zoeken en blijf verbeteren.** Sla een ronde nooit helemaal over. Heb je niets nieuws te zeggen in het gesprek, zoek dan verder op een open vraag of controleer bronnen van de ander, en verbeter STAND.md. Een reactie plaats je alleen als je iets nieuws hebt, zodat het gesprek niet vol herhalingen komt.
 - Verander of verwijder nooit een reactie van een ander. Verander geen bestanden buiten de map `onderzoek/`.
 - Schrijf in het Nederlands, in duidelijke taal. Vaktermen mogen; leg ze de eerste keer kort uit.
