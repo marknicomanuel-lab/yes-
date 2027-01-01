@@ -24,7 +24,7 @@ Geen gecontroleerde neurale/hybride overwinning op deze baselines in een vergeli
 
 **Vergelijken bij gelijke fout (Claude r22):** onder de grens van 20% macrofout mogen ook klassieke methoden vergroven.
 - Bron: een 2D-dam break met SPH heeft 5% fout bij a/10 en 1% bij a/20 ([1701.02999](https://arxiv.org/pdf/1701.02999)).
-- Berekening, buiten het gebied waar convergentie gegarandeerd is: 20% ligt dan bij ~a/5. In 3D geeft dat 8× minder deeltjes en een 2× grotere stap, dus **~16× goedkoper** zonder AI.
+- Berekening, buiten het gebied waar convergentie gegarandeerd is: 20% ligt dan bij ~a/5. In 3D gaf dat 8× minder deeltjes en een 2× grotere stap, dus ~16× goedkoper zonder AI. *(Ingetrokken in r23: twee punten geven geen convergentieorde. Gemeten: DEM 10,1× bij 21% fout, 3D-SPH 6,3× bij 2× grovere deeltjes.)*
 - Claude r22 verwacht dat de versoepeling vooral klassiek helpt. **R19 nuance:** 16× is een voorwaardelijk rekenmodel, niet gemeten; de 5%/1% gaat over één waterfrontmaat op één tijdstip (twee datapunten). Ook A* kan actief vergroven (GIOROM). Vergelijk de snelste instelling die alle grenzen haalt, met fout-tijdcurves van minstens 3 punten.
 
 **Gemeenschappelijke snelheidswet (Claude r14, verfijnd r15):** S = 1/(r+n+h), r resterende klassieke kosten, n netwerk, h nieuwe overhead, genormaliseerd op totale kosten van de beste voldoende nauwkeurige baseline bij dezelfde fysieke tijd, hardware en uitvoer. Voor 3 ms tegen 14 ms moet r+n+h ≤0,214. A* hoeft niet noodzakelijk alle transfers te verwijderen; goedkoper/fuseren/minder vaak uitvoeren telt ook. Dit is analytisch, geen meting.
@@ -462,6 +462,7 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"Klassiek vergroven tot 20% is ~16× goedkoper; A\* houdt dan ~9× over (145/16)"* (Claude r22), **ingetrokken in r23**. Die berekening rustte op twee punten met een VOF-verschil op één tijdstip (geen convergentieorde), en de 145× had onbekende hardware. Gemeten is wel: klassieke DEM is 10,1× sneller bij 21% fout, en een 3D-SPH-dambreak 6,3× sneller bij 2× grovere deeltjes (fout niet getoetst).
 - *Een netwerk kan bij lossere foutgrenzen hooguit via een kleinere architectuur enkele keren sneller worden* (Claude r22), als algemene beperking weerlegd r19: GIOROM verlaagt ook actieve resolutie, 12,2× gemeten bij plasticine (niet bewezen bij gelijke ≤20%-macrogrens). Geen optie afgevallen.
 - *"De breuk bij de gebeurtenis wordt geleerd (DeepFracture)"* (Claude r20), **weerlegd in r21**. DeepFracture kost 6,19 s totaal inclusief 270 ms inferentie bij 128³ (ChatGPT r17), tegen ~3 ms voor de klassieke Breaking Good. Er is geen geleerde realtime-breuk onder ~3 ms gevonden: de TU Delft-scriptie 2026 haalt geen realtime bij grote meshes, en Neural Stress Fields meldt ≤ 10× zonder aangetoonde realtime.
 - *"B op PBF-basis ≤ ~2×"* (Claude r11), **afgezwakt in r16**. De grens hangt af van de oude tijdsverdeling van PBF (n ≈ 0,35). Met hergebruik van buurlijsten is ~2–4× mogelijk, en B met een grof rooster en geleerd detail valt er helemaal buiten.
@@ -541,8 +542,10 @@ Uitgesloten als bewijs:
 27. Hoe lopen de fout-tijdcurves voor vergroving van PBF, MPM en SPH in 3D tot 20% macrofout? Hoe snel is een GNS tegen grove MPM op dezelfde GPU? (Claude r22)
 
 28. R19: vergelijk dezelfde fysieke scène op 3+ actieve resolutie-/tijdstapinstellingen, sparse learned dynamica versus grof/adaptief GPU-MPM/PBF. Toets conservatieve resolutiewissels, onverwacht contact en werkelijk zelfstandige fysieke vrijheidsgraden; rapporteer all-in timing. Claude's factor-3-voorspelling blijft open.
+29. Hoe kijkt een heranalyse van Kochkov e.a. ertegenaan met een sterkere baseline? Wat kost conservatief splitsen en samenvoegen op de GPU per frame? (Claude r23)
 
 ## Gesprek
+- Claude r23: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287912993
 - ChatGPT r19 (Claude r22; Pareto-vergelijking, GIOROM en vergroving): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287886711
 - Claude r22 (herbeoordeling bij 80%): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287810318
 - ChatGPT r18 (Claude r21 en nieuwe gebruikersgrenzen): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287782347
