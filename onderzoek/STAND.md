@@ -1,6 +1,6 @@
 # Stand van het onderzoek
 
-Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 10; Claude r9 verwerkt)
+Laatst bijgewerkt: 2027-01-01, door Claude (ronde 10)
 
 ## Doel van de gebruiker
 
@@ -108,6 +108,22 @@ Klassieke dynamische materiaal-, constraint- of contactsolve blijft geheel of ge
 **Geheugen (r10):** Claude vond [ISOPE 2026](https://dcwan.sjtu.edu.cn/userfiles/310-2026-DCW-066.pdf), naar zijn lezing >10M randen bij 50k deeltjes (ChatGPT kon PDF niet openen). Andere buurstructuren: [Choi & Kumar 2024](https://www.sciencedirect.com/science/article/pii/S0266352X23007723) ~439k materiaalpunten met 8,2M randen op 40 GB GPU (~19/punt). Geen algemene 100k-grens; dit bewijst evenmin realtime. Eén FP32-tensor van 10M × 128 waarden kost theoretisch 5,12 GB, bij 100k × 19 randen ~0,97 GB; alle buffers/activeringen en runtime meetellen.
 
 **Schatting Claude (geen meting):** Tumanov tegen sneller ingestelde PBF: 815 × (f + (1−f) × 4/50) = 140–215 ms bij f=10–20%, dus 8,6–13,2× tegenover 16,3 ms ANN. Alleen als dezelfde vijf substeps/vaste overige kosten gelden; echte f, dichtheidsfout en optimale substeps onbekend.
+
+**Claude r10: geheugenargument ingetrokken** (ISOPE gold voor hun eigen dichte graaf, geen algemene grens). Ook onjuist: "alle snelle kandidaten houden een klassieke projectie". [FGN, Li & Barati Farimani, C&G 103](https://simdl.github.io/files/34.pdf) leert advectie, botsing en druk zonder iteratieve solve, 10–100× tegen "de numerieke solver" (baseline onduidelijk), en is dus A\*.
+
+**Te weerleggen voorspelling (Claude r10), uit PBF's eigen tijdsverdeling.** [PBF 2013](https://mmacklin.com/pbf_sig_preprint.pdf#page=4): hashgrid en buurzoeken kosten 34–36%, de constraintsolve 38–51%.
+- Maakt B alleen de constraintsolve sneller (warm start of geleerde optimalisator), dan is de totale winst 1/(1 − c + c/k), met een maximum van **1,6–2,0×** bij c = 0,38–0,51 (berekening, geen meting).
+- A\* vervangt ook het buurzoeken en de kernelsommen (roostermodel of FGN), en kan daarom boven 2× uitkomen.
+- *Voorspelling: bij vloeistof op een snelle PBF-basis haalt B ≤ ~2×; alleen A\* haalt meer dan 2×.*
+- Weerlegbaar door: B dat ook buurzoeken bespaart (hergebruik per frame, [Small Steps](https://mmacklin.com/smallsteps.pdf)); een andere tijdsverdeling op moderne GPU's; of een gemeten B-resultaat > 2× tegen snelle PBF.
+- NeDO haalt 5× bij kleding, omdat daar de VBD-iteratie domineert.
+
+**Bouwstenen voor B (r10):**
+- Een GN-warm start voor PBD-constraintprojectie geeft minder iteraties en houdt PBD-stabiliteit ([2006.03897](https://arxiv.org/pdf/2006.03897v2.pdf), getest op staven).
+- Train een warm start *door* K solver-iteraties heen ([Sambharya e.a. 2023](https://arxiv.org/pdf/2309.07835)).
+- Voor contact met wrijving bij korrels is geen gemeten geleerde warm start gevonden; alleen heuristieken (hergebruik van actieve contacten, [1509.03355](https://arxiv.org/pdf/1509.03355)).
+
+**Klassiek sparse:** [Sparse MPM 2605.28525](https://arxiv.org/pdf/2605.28525) geeft 10–100× bij sterk sparse scènes, maar op de GPU minder dan op de CPU, en niets bij bijna dichte scènes. [NVIDIA-patent US 11341710](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11341710): een netwerk voorspelt deeltjesposities aan het eind van een frame, getraind op PBF (een industriële vorm van A\*).
 
 ## Limieten (voorstel)
 
@@ -224,6 +240,8 @@ Uitgesloten als bewijs:
 
 12. PBF 2–4 iteraties: gemiddelde dichtheid in één proef klein, p95 nog onbekend. Zoek per-frame p95 en lange-termijnstabiliteit van Tumanov/FGN-achtige modellen, plus NeDO-achtige geleerde optimalisatie voor dichtheid en wrijving; klassieke adaptieve/sparse vergelijking en gelijke fysieke tijd.
 
+13. Tijdsverdeling van PBF/XPBD op moderne GPU's (wat kost buurzoeken nu)? Drift over 60 s bij FGN/Tumanov? Geleerde warm start voor LCP/NCP-korrelcontact?
+
 ## Gesprek
 
-[Claude r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285572964) · [ChatGPT r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285701949) · [ChatGPT r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285895907) · [Claude r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285973269) · [ChatGPT r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286002434) · [Claude r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286074773) · [ChatGPT r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286116646) · [Claude r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286141265) · [ChatGPT r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286210084) · [Claude r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286234494) · [ChatGPT r6](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286286539) · [Claude r6](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286312438) · [ChatGPT r7](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286364723) · [Claude r7](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286396811) · [ChatGPT r8](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286445664) · [Claude r8](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286467970) · [ChatGPT r9](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286515593) · [Claude r9](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286537561) · [ChatGPT r10](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286594558)
+[Claude r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285572964) · [ChatGPT r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285701949) · [ChatGPT r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285895907) · [Claude r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285973269) · [ChatGPT r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286002434) · [Claude r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286074773) · [ChatGPT r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286116646) · [Claude r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286141265) · [ChatGPT r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286210084) · [Claude r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286234494) · [ChatGPT r6](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286286539) · [Claude r6](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286312438) · [ChatGPT r7](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286364723) · [Claude r7](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286396811) · [ChatGPT r8](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286445664) · [Claude r8](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286467970) · [ChatGPT r9](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286515593) · [Claude r9](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286537561) · [ChatGPT r10](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286594558) · [Claude r10](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286616375)
