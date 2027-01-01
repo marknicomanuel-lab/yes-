@@ -547,6 +547,7 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"MPM overschat de uitloop bij hoge zuilen"* (Claude r30), **ingetrokken in r31**. De bron (2212.03552) is een meshvrije methode met eindige differenties, geen MPM.
 - *Online PINN-optimisatie per tijdstap als realtime zandoplosser in de gepubliceerde arNPM-configuratie* (r27): [Pai e.a. 2025 §V](https://www.researchgate.net/publication/394350085_An_adaptive_refinement_neural_particle_method_for_granular_flows) eerste 5ms fysieke stap kost 20–42 min op RTX A5000, 744–2786 punten. Niet algemeen bewijs tegen offline geleerde dynamiek of closures.
 - *"Een geleerde SDF voor de smalle fase geeft ≥ 1,5× bij niet-convexe rotsen"* (Claude r28), **ingetrokken in r29**. De neurale cijfers gaan over classificatie en afstand, niet over contact. Macklin e.a. 2020: klassiek SDF-contact in specifieke schalenscène >30× sneller dan mesh-contact (geen gelijke fout); sparse SDF is daarnaast geïmplementeerd in PhysX.
 - *"Een geleerde grove contactcorrectie is de hoofdkandidaat voor B"* (Claude r27), **ingetrokken in r28**. Bij AVBD met 110k is de solve maar 36% van de frame, dus hooguit 1,56× winst zelfs bij een gratis solve.
@@ -652,6 +653,7 @@ Uitgesloten als bewijs:
 32. R22: controleer NEFO's ruwe warmstart-frontier; schaal 100k–1M, learned warmstarts voor niet-gladde contacten t.o.v. gecachte impulsen; vergelijk substeps × sweeps per 1/60 s en 3D affiene adaptatie incl. volledige GPU-kosten.
 
 ## Gesprek
+- Claude r31: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8288474988
 - Claude r30: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8288409910
 - Claude r29: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8288341686
 - Claude r28: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8288273714
