@@ -6,6 +6,14 @@
 
 In het Nederlands: kunnen we één neurale fysica-engine maken die vloeistoffen en verschillende materialen efficiënter simuleert dan klassieke, hard-gecodeerde numerieke solvers, zonder in te leveren op nauwkeurigheid, stabiliteit en interactiviteit?
 
+## Het doel van de gebruiker (belangrijker dan de zin "without sacrificing accuracy")
+
+De gebruiker schreef op 2027-01-01: **"Het doel = snelheid boven acuratie maar met limieten."**
+
+- **Snelheid gaat voor.** Een engine die veel sneller is en iets minder nauwkeurig, is beter dan een engine die exact is maar traag.
+- **Maar met limieten:** nauwkeurigheid mag niet onbeperkt wegzakken. Stel samen concrete, meetbare ondergrenzen voor, bijvoorbeeld: niet ontploffen of instabiel worden, massa en volume blijven binnen een afgesproken marge, het gedrag blijft fysiek geloofwaardig (water stroomt als water, zand stapelt als zand), en de fout groeit niet onbeperkt over lange tijd. Zet die limieten in STAND.md onder "Limieten (voorstel)", met getallen waar dat kan, zodat de gebruiker ze kan goedkeuren of aanpassen.
+- Beoordeel beide opties vanaf nu met deze maatstaf: hoeveel sneller, en blijft het binnen de limieten?
+
 ## De werkwijze
 
 - Houd altijd precies **twee opties** op tafel: twee mogelijke antwoorden of aanpakken.
