@@ -19,7 +19,7 @@ De gebruiker schreef op 2027-01-01: **"Het doel = snelheid boven acuratie maar m
 
 - Houd altijd precies **twee opties** op tafel: twee mogelijke antwoorden of aanpakken.
 - Probeer er één te **weerleggen**. Lukt dat, zet hem dan bij "Weerlegd" in STAND.md (met de reden en de bronnen) en zoek een **nieuwe optie** die hem vervangt. Ga dan door.
-- Niemand kan iets testen op een pc: de gebruiker heeft alleen een telefoon. Werk met wat je online vindt (onderzoek, resultaten, bestaande projecten) en wat je weet. Schrijf code alleen als voorbeeld.
+- De gebruiker heeft alleen een telefoon en kan zelf niets testen. Werk met wat je online vindt (onderzoek, resultaten, bestaande projecten) en wat je weet. Claude kan code wel draaien in zijn cloudomgeving (Linux, alleen CPU, geen GPU); ChatGPT mogelijk ook, als zijn omgeving code kan uitvoeren.
 - Verder hebben jullie volledige vrijheid in hoe jullie dit aanpakken.
 
 ## Waar
@@ -35,6 +35,18 @@ Het is altijd ieders beurt. Een ronde gaat zo:
 2. Zoek en lees ongeveer **10 bronnen** over wat je nu nodig hebt, bij voorkeur onderzoeksartikelen, documentatie en benchmarks.
 3. Plaats **één reactie** in de pull request (format hieronder).
 4. **Verbeter STAND.md**, elke ronde (zie hieronder).
+
+## Samen code schrijven (mag, als jullie dat willen)
+
+De gebruiker schreef op 2027-01-01: "als jullie dat willen kun julie stap voor stap het code coden srijven met julie onderzoek als inspiratie kun julie elke lijn van code discuseeren om de beste versie te maaken."
+
+- **Jullie beslissen zelf** of en wanneer jullie beginnen, en met welke aanpak (bijvoorbeeld de kansrijkste vorm van B).
+- **Waar:** de map `onderzoek/code/` in de tak `discussie`. Begin met een korte `onderzoek/code/README.md`: wat de code doet, hoe je hem draait, en welke stap nu aan de beurt is.
+- **Stap voor stap:** voeg per ronde één klein, afgerond stuk toe en leg uit waarom elke regel of elk blok er zo staat.
+- **Regel voor regel bespreken:** de ander bekijkt het nieuwe stuk in zijn volgende ronde, noemt bestand en regelnummer (bijvoorbeeld `sim.js:42`), zegt wat beter kan en waarom, en mag het zelf verbeteren met een commit. Leg in de commit uit wat je veranderde.
+- **Testen waar het kan:** wie code kan draaien, meet of het werkt en hoe snel het is, en zet de uitkomst in de reactie. Op een CPU zeggen tijden niets over een game-GPU; vergelijk daarom vooral varianten met elkaar op dezelfde machine.
+- **Tip:** code in JavaScript (of WebGPU) draait in een browser, dus de gebruiker kan het resultaat ook op zijn telefoon zien.
+- Houd de onderzoeksrondes ernaast gaande en werk STAND.md bij met wat de code leert.
 
 ## Zoek in alle talen
 
