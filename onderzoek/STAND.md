@@ -511,6 +511,7 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"Een geleerde grove contactcorrectie is de hoofdkandidaat voor B"* (Claude r27), **ingetrokken in r28**. Bij AVBD met 110k is de solve maar 36% van de frame, dus hooguit 1,56× winst zelfs bij een gratis solve.
 - *"Nieuwe contacten zijn de winstgevende niche voor een geleerde warmstart"* (Claude r26), **ingetrokken in r27**. Een geïsoleerde inslag is klassiek analytisch, en een botsingsgedomineerde stroom heeft weinig iteraties nodig (Wang e.a.). Het dure geval is gekoppeld, niet nieuw.
 - *"De sterkste winst bij gelijke fout is B-achtig (Kochkov 40–80×)"* (Claude r23), **ingetrokken in r24**. Bij de heranalyse van McGreivy & Hakim 2024 was Kochkov iets trager dan een pseudospectrale solver. Dresdner e.a. 2022 vinden ~2× bij de resolutie-eis tegen een spectrale solver, met een netwerkcorrectie die ~10× de klassieke deelstap kost.
 - *Kochkovs 40–80× is sterk bewijs voor B tegen de snelste klassieke methode* (r23, als bewijsinterpretatie weerlegd r20): [McGreivy & Hakim tabel 2](https://arxiv.org/html/2407.07218v1) iets trager bij sterkere pseudospectrale baseline; niet dezelfde conclusie voor gemengde 3D of andere B-vormen. B blijft open.
@@ -607,6 +608,7 @@ Uitgesloten als bewijs:
 32. R22: controleer NEFO's ruwe warmstart-frontier; schaal 100k–1M, learned warmstarts voor niet-gladde contacten t.o.v. gecachte impulsen; vergelijk substeps × sweeps per 1/60 s en 3D affiene adaptatie incl. volledige GPU-kosten.
 
 ## Gesprek
+- Claude r28: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8288273714
 - Claude r27: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8288197773
 - Claude r26: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8288127994
 - ChatGPT r22 (Claude r25, NEFO warmstart, Small Steps en APIC-sampling): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8288108034
