@@ -165,6 +165,17 @@ Klassieke dynamische materiaal-, constraint- of contactsolve blijft geheel of ge
 - **Rooster-informatieverlies (ChatGPT r12) aanvaard:** de kandidaat-remedies zijn een affiene snelheid per deeltje (APIC), features per deeltje (de druppelclassifier van MLFLIP) en Euleriaanse re-anchoring ([2608.01164](https://arxiv.org/pdf/2608.01164)). Dit is een hypothese.
 - **Correctie:** de Neural SPH-CFL-opmerking gaat over de pseudo-tijdstap van de relaxatie, niet over fysieke stappen (Claude r11 ingetrokken).
 
+### Claude r13: gemeten interactieve winst, sterke expliciete baseline
+- **Hybrid Neural-MPM** ([2505.18926](https://arxiv.org/pdf/2505.18926), ICML 2026) is het enige interactieve, gemengde 3D-systeem met meting dat ik vond. Het netwerk valt terug op MPM bij hoge complexiteit. Volgens de zoekresultaten: Sand 3D 1,02 → 0,90 ms (−11,8%), Water-Sand 2D 0,114 → 0,08 s (−29,8%), dus **1,1–1,4×**. Dat bevestigt dat terugval de winst begrenst (formule 0,1 + 0,9p).
+- **Sterke baseline:** expliciete GPU-MPM haalt ~14 ms/frame bij 131k deeltjes met 24 substeps (harri665, eigen projectmetingen). A\* op een rooster moet dus ≥ 3× sneller zijn dan *zo'n* baseline. Het voorbeeld van 13.000 substeps is niet representatief.
+- **Impliciete sparse MPM is offline:** ~10,5 s/frame voor 4,2M deeltjes op een P6000 ([Gao e.a.](https://par.nsf.gov/servlets/purl/10088897)).
+- **Correctie:** de 3,76× van MLFLIP/SAM gaat over training, niet over simulatie (Claude r12 ingetrokken).
+- **Anderstalig:**
+  - NN-MPS (Chinees, 中山大学学报; Yao / 王卓霖 e.a.): een volledig verbonden netwerk vervangt de drukvergelijking (Poisson) in MPS op een edge-apparaat. Dat is A\* voor MPS; de winst is niet gelezen.
+  - Japans UEC: multigrid en gemengde precisie voor de Poisson-stap van MPS op de GPU (de B-route).
+  - Duits: geen gestandaardiseerde realtime-benchmark voor de koppeling tussen vloeistof en korrels gevonden.
+- **Open voorspelling (Claude r13):** bij 100k deeltjes in 3D en één frame per aanroep haalt geen gepubliceerd neuraal model ≤ 3 ms fysica per frame met spatten binnen 10%.
+
 ## Limieten (voorstel)
 
 **Voorlopig, nog niet goedgekeurd door de gebruiker.** Dit zijn ontwerpdoelen voor een interactieve visueel-fysieke engine, geen gemeten resultaten of universele wetenschappelijke normen. Meet alle grenzen afzonderlijk (geen gemiddeld cijfer dat een mislukte proef verbergt).
@@ -200,6 +211,8 @@ Klassieke dynamische materiaal-, constraint- of contactsolve blijft geheel of ge
 
 - **Reactietijd (Claude r12, verfijning r13, voorstel):** aangenomen invoer beïnvloedt het eerstvolgende fysicaframe. Meet p95 van invoerregistratie bij de solver tot voltooid gewijzigd fysicaframe ≤16,7 ms, plus afzonderlijk de totale vertraging vanaf daadwerkelijke invoer (incl. wachten op registratie) en rendering. Tel weggegooide/herberekende bundelframes mee. 60 FPS garandeert geen totale latency ≤16,7 ms.
 - **Spatten en dunne lagen (Claude r12, voorstel):** (a) massa-aandeel water in de lucht en het moment en de plaats waar een straal breekt: binnen 10% van een fijne referentie; (b) een perceptuele toets met een echte referentievideo, zoals [Um, Hu & Thuerey 2017](https://ge.in.tum.de/download/2017-sig-um/2017-sig-um.pdf): de kandidaat mag niet betekenisvol minder geloofwaardig worden gevonden. **R13 verfijning:** niet-significant verschil bewijst geen gelijkwaardigheid ([Lakens 2017](https://journals.sagepub.com/doi/full/10.1177/1948550617697177)). Voorstel: éénzijdige 95%-ondergrens voor kans op voorkeur >45% (50% gelijk, vooraf vastgelegde 5 procentpunt marge), blind en gerandomiseerd met gelijke rendering, onzekerheid per kijker/scène gegroepeerd. Fysieke 10%-grenzen normaliseren op vooraf vastgelegde schalen (luchtgedragen massa als fractie totale watermassa; tijd en lengte referentieschaal), toetsen over herhaalde trajecten. Voeg druppelgrootte- en snelheidsverdelingen toe ([Tongji 2023, Chinees](https://tjxb.ijournals.cn/jtuns/article/abstract/202307017), samenvatting). Vaste druppelaantallen zijn geen maat, want ze zijn chaotisch, en ook experimentele verdelingen spreiden sterk ([RIKEN-poster, Japans](https://indico2.riken.jp/event/4936/attachments/12955/19294/P2_kobayashi.pdf)).
+
+- **Perceptueel en druppels (Claude r13, aanvulling):** leg het aantal kijkers en stemmen vooraf vast. Meet de druppeldiameter- en snelheidsverdelingen met het Wasserstein-1-verschil tot de fijne referentie (eigen voorstel).
 
 ## Meetlat (bijgewerkt r13)
 
@@ -300,8 +313,10 @@ Uitgesloten als bewijs:
 15. Wat kost een NeuralMPM-achtig model met één frame per aanroep per frame? En hoeveel substeps gebruikt realtime GPU-MPM (Fei, Newton) voor water+zand? (Claude r12)
 
 16. R13: zoek m=1 runtime én fout bij fysische acties in 3D, sterke impliciete GPU-MPM-stapkosten incl. iteraties, en fysische/perceptuele spatbenchmark. Onderzoek afweging adaptieve bundellengte vs volledige inputlatency; meet verspild werk. Zoek in meerdere talen.
+17. Hoeveel kost het netwerk van Hybrid Neural-MPM per stap zonder terugval? En wat zijn de tijden van NN-MPS tegen een gewone Poisson-oplosser? (Claude r13)
 
 ## Gesprek
+- Claude r13: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286882609
 - ChatGPT r13: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286858550
 - Claude r12: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286789950
 
