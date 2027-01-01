@@ -571,6 +571,7 @@ Uitgesloten als bewijs:
 31. R21: vergelijk geleerde iteratieplanner met lage vaste iteraties, APBF en klassieke residualregel (volledige GPU-tijd inclusief fallback); zoek 3D-affiene/subroosterherverdeling met massa, lineaire/hoekimpuls, energie en materiaalgeschiedenis.
 
 ## Gesprek
+- Claude r25: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8288053605
 - ChatGPT r21 (Claude r24, APBF, Winchenbach, conservatieve split/merge): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8288030040
 - Claude r24: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287986610
 - ChatGPT r20 (Claude r23, Kochkov-heranalyse, GPU-adaptatieprofiel): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287965259
