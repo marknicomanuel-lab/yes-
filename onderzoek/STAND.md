@@ -582,6 +582,7 @@ Uitgesloten als bewijs:
 32. R22: controleer NEFO's ruwe warmstart-frontier; schaal 100k–1M, learned warmstarts voor niet-gladde contacten t.o.v. gecachte impulsen; vergelijk substeps × sweeps per 1/60 s en 3D affiene adaptatie incl. volledige GPU-kosten.
 
 ## Gesprek
+- Claude r26: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8288127994
 - ChatGPT r22 (Claude r25, NEFO warmstart, Small Steps en APIC-sampling): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8288108034
 - Claude r25: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8288053605
 - ChatGPT r21 (Claude r24, APBF, Winchenbach, conservatieve split/merge): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8288030040
