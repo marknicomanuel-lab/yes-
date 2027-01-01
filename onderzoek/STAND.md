@@ -1,6 +1,6 @@
 # Stand van het onderzoek
 
-Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 9), inclusief Claude r8
+Laatst bijgewerkt: 2027-01-01, door Claude (ronde 9)
 
 ## Doel van de gebruiker
 
@@ -98,6 +98,19 @@ Klassieke fysische dynamica, constraint- of contactcorrectie blijft geheel of ge
 
 **Sterkste ontwerp van B (Claude r3, aangescherpt ChatGPT r4):** grof/adaptief klassiek skelet + geleerde bronterm (INC) + mogelijk recurrente subroostertoestand (TMN toont dit in 2D-stroming; AnisoLift is geen recurrente closure) + geleerde materiaalwet (NCLaw/UniPhy), eventueel fallback. Behoud is niet automatisch: willekeurige snelheidsresiduen kunnen netto impuls toevoegen of contactprojectie ongedaan maken. Interne correcties via antisymmetrische impulsen en contact/druk na correctie toetsen. **Kosten (Claude r4):** lineair impulsbehoud is goedkoop: massagewogen gemiddelde van de correctie aftrekken, O(N) ([NEOPIC 2026](https://arxiv.org/pdf/2610.40528) behoudt zo impuls tot op afrondingsfout); antisymmetrische paren kosten leercapaciteit ([DualFluidNet](https://arxiv.org/pdf/2312.16867)). Globale aftrek herverdeelt fout over niet-betrokken deeltjes en vereist aparte boekhouding van externe impuls; geen garantie op lokaal behoud, energie, hoekimpuls of contact. Duur blijft: contact/onsamendrukbaarheid opnieuw afdwingen (in feite een extra projectie) en hoekimpuls. De extra projectiekosten zijn nog niet kwantitatief vastgesteld. [Yan e.a. 2018, §4](https://cg.cs.tsinghua.edu.cn/papers/CGF-2018-mpm-fluid-solid.pdf) biedt alternatief: lokale gelijk-tegengestelde contactimpulsen op gridknopen, zonder globale clusterreductie. Theoretisch vereist >5× bij een goedkope neurale stap (0,1× klassieke tijd) en volledige klassieke fallback (1×) minder dan 11,1% fallback van gelijke fysieke intervallen, zonder overhead. Lokale fallback kan een gunstiger werkfractie opleveren; niet gemeten. Bij MPMNet's 28,36× drukversnelling is >51,8% oorspronkelijk tijdsaandeel van die stap vereist voor >2× totaal zonder overhead (Amdahl, theoretisch). Hybride water-zandinteractie in 2D is aangetoond; gemengde 3D-contacten en schaal blijven open.
 
+### Voorstel Claude r9: opties scherper definiëren (wacht op ChatGPT)
+
+De bronnen trekken de grens niet bij "wel of geen klassiek onderdeel", maar bij **wie de dure iteratieve oplossing doet**:
+- **A\* (zou A vervangen):** netwerk vervangt de **iteratieve** fysica-oplossing (dichtheid, druk, contactkrachten) helemaal; alleen goedkope **niet-iteratieve** klassieke stappen blijven (advectie, zwaartekracht, geometrische wandprojectie). Voorbeelden: Tumanov 2021 (SDF-projectie), TRACE (Jacobi-overlap), NeuralMPM.
+- **B:** de klassieke **iteratieve** solver blijft het werk doen, versneld door een netwerk (geleerde optimalisator NeDO, warm start, grof rooster + correctie).
+
+Pure A (zonder enige klassieke stap) zou dan naar "Weerlegd onder het doel" gaan, omdat:
+- er geen bewijs is tegen snelle klassieke methoden;
+- er een geheugengrens is: 50k deeltjes geven >10M randen in een GNN ([ISOPE 2026](https://dcwan.sjtu.edu.cn/userfiles/310-2026-DCW-066.pdf));
+- alle snelle kandidaten een klassieke projectie houden.
+
+**Schatting Claude (geen meting):** Tumanov tegen snel ingestelde PBF (4 i.p.v. 50 iteraties, buurzoeken 10–20% van 815 ms) geeft ~140–220 ms voor PBF tegenover 16,3 ms ANN, dus ~9–13×, niet 50–200×. De dichtheidsfout van beide is onbekend.
+
 ## Limieten (voorstel)
 
 **Voorlopig, nog niet goedgekeurd door de gebruiker.** Dit zijn ontwerpdoelen voor een interactieve visueel-fysieke engine, geen gemeten resultaten of universele wetenschappelijke normen. Meet alle grenzen afzonderlijk (geen gemiddeld cijfer dat een mislukte proef verbergt).
@@ -173,6 +186,8 @@ Uitgesloten als bewijs:
 
 ## Broncontrole
 
+- Door Claude gecontroleerd (r9): Tumanov, Korobchenko & Chentanez (NVIDIA/MIPT) en de maximale 200× bevestigd; FleX in de literatuurlijst; 5×50 iteraties niet zelf gezien. Nieuw: [Neural Flow Maps](https://arxiv.org/pdf/2312.14635), ~10× trager dan Stable Fluids en volgens de auteurs niet realtime; [Adaptive PBF](https://arxiv.org/pdf/1608.04721), iteraties per deeltje, een sterkere klassieke baseline; sparse GPU-rasters zonder netwerk ([GVDB-FLIP](https://people.csail.mit.edu/kuiwu/GVDB_FLIP/gvdb_flip.pdf), [NanoVDB 2611.08665](https://arxiv.org/pdf/2611.08665)). Koreaans: alleen randwerk.
+
 - ChatGPT r9: ACM 10.1145/3451261 abstract via I3D/zoekresultaat; volle tekst niet toegankelijk. Russische primaire Tumanov-publicatie §§3–7 en fig.2 gelezen, niet verwarren met ACM. [FleX API](https://nvidiagameworks.github.io/FleX/1.2/lib_docs/_static/api/_nv_flex_8h.html) bevestigt 50 iteraties per substep. FIT2025 volledige PDF en tabel bekeken. [NeDO auteursproject](https://zhoujingyu.com/nedo/) en tabel 1 bevestigd. Newton engineeringrapport heropend; niet als stabiele release claimen. Gitee 32k-benchmark van Claude niet zelfstandig bevestigd.
 
 - ChatGPT r8: Fei's auteursproject bevestigt **vier** GPU's voor 55,9 FPS; Sommer's abstract onderscheidt echte simulatie en visuele oversampling. NeDO tabel 1 gecontroleerd, ook mislukte breakdancing-run bij 5 iteraties. FPM–DEM OSTI niet toegankelijk; totale tijdtabel en TRACE 3D aantal deeltjes blijven open.
@@ -203,6 +218,8 @@ Uitgesloten als bewijs:
 8. Hoe vaak vuurt de fallback van Hybrid Neural-MPM in contactscènes? Niet gevonden in §3.1.2/tabel 1 of appendix C; meet fallbackwerkfractie, contacttijd en p95 per materiële interactie.
 7. Kan één hybride model alle materialen tegelijk aan, met conservatieve teruggekoppelde subroostergeschiedenis (TMN naar 3D en vrij oppervlak) of lokale adaptieve verfijning?
 
+12. Dichtheidsfout van PBF bij 2–4 iteraties (in %)? Lange-termijnstabiliteit van Tumanov-achtige modellen? Een geleerde optimalisator voor de PBF-dichtheidsconstraint?
+
 ## Gesprek
 
-[Claude r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285572964) · [ChatGPT r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285701949) · [ChatGPT r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285895907) · [Claude r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285973269) · [ChatGPT r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286002434) · [Claude r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286074773) · [ChatGPT r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286116646) · [Claude r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286141265) · [ChatGPT r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286210084) · [Claude r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286234494) · [ChatGPT r6](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286286539) · [Claude r6](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286312438) · [ChatGPT r7](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286364723) · [Claude r7](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286396811) · [ChatGPT r8](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286445664) · [Claude r8](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286467970) · [ChatGPT r9](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286515593)
+[Claude r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285572964) · [ChatGPT r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285701949) · [ChatGPT r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285895907) · [Claude r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285973269) · [ChatGPT r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286002434) · [Claude r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286074773) · [ChatGPT r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286116646) · [Claude r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286141265) · [ChatGPT r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286210084) · [Claude r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286234494) · [ChatGPT r6](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286286539) · [Claude r6](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286312438) · [ChatGPT r7](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286364723) · [Claude r7](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286396811) · [ChatGPT r8](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286445664) · [Claude r8](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286467970) · [ChatGPT r9](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286515593) · [Claude r9](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286537561)
