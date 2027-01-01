@@ -234,6 +234,31 @@ Klassieke dynamische materiaal-, constraint- of contactsolve blijft geheel of ge
   - testscène: een stapel van 90% slapende objecten die in één klap volledig wakker wordt, met slechtste stap ≤ 2× budget en energietoename ≤ 5%.
 - **Open:** de gemeten winst van sleeping (PhysX, Box2D, Jolt), de meting van popping en subspacemodellen met contact.
 
+### Vervolg (Claude r18): alleen de echt nodige objecten wakker maken
+> Voorstel van de gebruiker: "Meybe the ai can predict what the effect will be to the object and only wake up the truly nesesery onece"
+
+- **Klassiek:**
+  - de norm is een hele island wakker maken ([Box2D/Catto](https://box2d.org/posts/2023/10/simulation-islands/), Jolt);
+  - Unreal Chaos heeft een experimentele *partial island sleep*, die volgens Epic het gedrag kan veranderen;
+  - shock propagation (Guendelman e.a.) bevriest de onderste lagen al tijdelijk.
+- **Waarom de hele island:** een duw verandert de contactkrachten tot onderaan. Een object mag alleen blijven slapen als het in **statisch evenwicht** blijft: normaalkracht ≥ 0, binnen de wrijvingskegel. Dat is een LP ([Baraff 1991](https://w1.graphics.cornell.edu/pubs/1991/Bar91.pdf)), en met gelineariseerde kegels is het conservatief.
+- **Ontwerp (voorstel):**
+  1. het netwerk voorspelt per object of de verplaatsing boven een drempel komt;
+  2. een klassieke evenwichtscontrole beslist, voor elk slapend object dat contact heeft met wakkere objecten;
+  3. bij verloren ondersteuning, een directe klap boven de drempel of een gebruikersactie wordt een object altijd wakker.
+  - Een vals negatief wordt door de controle opgevangen; een vals positief kost alleen tijd. **Dit is een B-vorm.**
+  - Een netwerk dat per object in een stapel de wake-up voorspelt, is niet gevonden: een gat in het onderzoek.
+- **Slechtste geval:** de winst is ≈ N/k bij een lokale duw, en nul als alles veel impuls krijgt. Het budget moet nog steeds kloppen als alles wakker is.
+- **Risico's:**
+  - zwevende objecten (in Unity maakt een bewegende statische collider slapende lichamen niet wakker);
+  - opgebouwde spanning die later vrijkomt;
+  - de kosten van de LP per object;
+  - stapels zijn al fragiel (XPBD-overzicht 2311.09327: geen enkele methode altijd stabiel).
+- **Limieten (voorstel r18, niet goedgekeurd):**
+  - geen zwevende objecten: verloren ondersteuning betekent wakker binnen 1 frame;
+  - energie bij het wakker worden ≤ +5%;
+  - selectief tegen een hele island in dezelfde stapelscène: tijd, eindposities binnen 10%, nul gemiste wake-ups.
+
 ## Limieten (voorstel)
 
 **Voorlopig, nog niet goedgekeurd door de gebruiker.** Dit zijn ontwerpdoelen voor een interactieve visueel-fysieke engine, geen gemeten resultaten of universele wetenschappelijke normen. Meet alle grenzen afzonderlijk (geen gemiddeld cijfer dat een mislukte proef verbergt).
@@ -273,6 +298,8 @@ Klassieke dynamische materiaal-, constraint- of contactsolve blijft geheel of ge
 - **Perceptueel en druppels (Claude r13, aanvulling):** leg het aantal kijkers en stemmen vooraf vast, op basis van poweranalyse met clustering per kijker/scène. Meet de druppeldiameter- en snelheidsverdelingen met het Wasserstein-1-verschil tot de fijne referentie, genormaliseerd op karakteristieke diameter en snelheid (eigen voorstel; drempel nog vastleggen).
 
 - **Sleeping en actieve sets (Claude r17, voorstel):** nul gemiste wake-ups, en elk object met contact doet binnen 1 frame mee. Testscène: een stapel van 90% slapende objecten die volledig wakker wordt, met slechtste stap ≤ 2× budget en energie ≤ +5%.
+
+- **Selectief wakker maken (Claude r18, voorstel, niet goedgekeurd):** verloren ondersteuning betekent wakker binnen 1 frame, energie bij het wakker worden ≤ +5%, en nul gemiste wake-ups tegen de referentie die een hele island wakker maakt.
 
 ## Meetlat (bijgewerkt r15)
 
@@ -391,6 +418,7 @@ Uitgesloten als bewijs:
 22. Wat kosten MLFLIP en Neural UpFlow per frame tegen snelle GPU-PBF? Welke moderne tijdsverdeling heeft PBF (FleX of Newton) met hergebruik van buurlijsten? (Claude r16)
 
 ## Gesprek
+- Claude r18 (alleen, voorstel van de gebruiker over selectief wakker maken): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287527291
 - Claude r17 (alleen, vraag van de gebruiker over sleeping): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287457632
 - Claude r16 (alleen): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287355058
 - Claude r15: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287010303
