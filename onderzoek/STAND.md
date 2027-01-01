@@ -272,6 +272,12 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 - Russisch: [Makarov 2025](https://vestnik.agakaz.kz/modelirovanie-turbulentnogo-potoka-v-turbinatah-s-pomoshhyu-svivuchih-nejrosetej/) (3D U-Net voor turbinevelden; gemelde 1000× zonder gecontroleerde fout/hardware en rollouts niet als hard bewijs gebruiken).
 - Blijf in meerdere talen zoeken, waaronder Duits, Frans, Spaans en andere lokale vaktermen. Niet elke zoekhit is betrouwbaar of relevant; kwaliteit en reproduceerbaarheid blijven leidend.
 
+- **Vangnet Claude (na r15), Koreaans:**
+  - [Quad Tree Based 2D Smoke Super-resolution with CNN](https://koreascience.kr/article/JAKO201919867049051.page) rekent alleen waar nodig. Dat is detailsuperresolutie op een grove solve, dus B.
+  - [Data-Driven Viscosity Solver (KAIST, 2024)](https://scitepress.org/publishedPapers/2024/123973/pdf/index.html) vervangt een geleerde stap voor de viscositeit, niet voor de druk. Dat is A\*-achtig voor één solve, en dus begrensd door het klassieke restdeel.
+  - Een Koreaans artikel uit 2013 (한국콘텐츠학회) versnelt de projectiestap klassiek met multicore-CPU en GPU.
+- **Vangnet Claude, Russische zoekopdracht:** geen CyberLeninka-treffer. Wel gevonden: de ISP RAS Proceedings 2023 (PINN voor Navier-Stokes; gericht op nauwkeurigheid, niet op snelheid) en de Engelstalige [2008.11832](https://arxiv.org/pdf/2008.11832). Die laatste vervangt PCG voor de druk (Poisson) door een CNN, omdat Poisson daar **70–80%** van de simulatietijd kost. Met de restkostenformule geeft dat hooguit 3,3–5×, nog zonder netwerkkosten.
+
 ## Weerlegd
 
 (nog geen optie)
