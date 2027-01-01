@@ -281,6 +281,34 @@ Klassieke dynamische materiaal-, constraint- of contactsolve blijft geheel of ge
 - **De AI-variant moet winnen van drie klassieke varianten:** een hele island wakker maken met gecachte impulsen, Chaos partial sleep, en rigidificatie (voor vervormbare stoffen).
 - **Voorlopig antwoord:** de grootste winst van "alleen wat beweegt" halen klassieke methoden al. AI voegt toe door in één stap de getroffen zone te voorspellen en het bewegende deel goedkoper te rekenen (subspace).
 
+### Vervolg (Claude r20): baan als animatie, alleen gebeurtenissen simuleren
+> Voorstel van de gebruiker: "... movie objects have a checectary u dont have to simulate a checectory u can calculate that as an animation tipe thing and just simulate the hits on the Flore the friction of the landing maybe the outer layer of the rock breaks a bit uring flight."
+
+- **Bestaat als event-driven dynamica:**
+  - vrije vlucht exact uitgerekend, een wachtrij met voorspelde botsingen, direct naar het volgende tijdstip ([0903.1608](https://arxiv.org/pdf/0903.1608); O(1)-wachtrij [1009.1057](https://arxiv.org/pdf/1009.1057));
+  - de kosten zitten in het vinden van gebeurtenissen;
+  - bij korrelige gassen zijn ~10⁶ deeltjes haalbaar.
+- **Analytisch:**
+  - een parabool onder zwaartekracht;
+  - draaiing zonder koppel exact met de elliptische functies van Jacobi ([Van Zon & Schofield 2007](https://pages.scinet.utoronto.ca/~rzon/Papers/21_2007_VanZonSchofield_JCompPhys.pdf));
+  - lineaire luchtweerstand in gesloten vorm, kwadratische niet.
+- **Winst:** de vrije vlucht is al goedkoop; de besparing zit in de botsingscontroles per frame (één CCD-veeg per vlucht). Dat is groot bij veel rondvliegend puin en klein bij stapels en vloeistof. Er is geen meting in een game-engine gevonden.
+- **Wanneer het breekt:**
+  - botsingen in de lucht maken gebeurtenissen ongeldig;
+  - inelastische ineenstorting (een stuiterende bal), zodat overschakelen op rustend contact nodig is: een hybride;
+  - dichte korrels en vloeistof vliegen niet vrij ([1012.4844](https://arxiv.org/pdf/1012.4844)). **Uitzondering: losse spatdruppels kunnen wel ballistisch** (voorstel).
+- **Breuk:** fysiek vooral bij de inslag; afbrokkelen in de vlucht is cosmetisch. Mogelijkheden:
+  - voorgebroken Voronoi-stukken (goedkoop, negeren het inslagpunt);
+  - VACD (Müller e.a. 2013, klassiek, afhankelijk van de inslag);
+  - [DeepFracture](https://arxiv.org/html/2310.13344v2) (een geleerd breukpatroon uit botsingsgegevens, met Bullet).
+- **AI:** de uitkomst van een botsing voorspellen (Bounce and Learn, 2407.18798) vervangt een klassieke impulsberekening die al goedkoop is, en wint dus weinig. AI wint bij een dure gebeurtenis: breuk, of vervormbaar contact.
+- **Architectuur (voorstel):**
+  - vlucht analytisch of event-driven;
+  - landing en contact met tijdstappen, gevolgd door sleeping;
+  - breuk bij de gebeurtenis geleerd.
+  - Vlucht en sleeping staan los van A\* en B; de geleerde breuk is A\* voor één solve.
+- **Limieten (voorstel r20, niet goedgekeurd):** geen tunneling (conservatieve tijd-van-inslag, nul objecten door een wand) en een analytische baan binnen 1% van de afgelegde afstand tegen een fijne referentie.
+
 ## Limieten (voorstel)
 
 **Voorlopig, nog niet goedgekeurd door de gebruiker.** Dit zijn ontwerpdoelen voor een interactieve visueel-fysieke engine, geen gemeten resultaten of universele wetenschappelijke normen. Meet alle grenzen afzonderlijk (geen gemiddeld cijfer dat een mislukte proef verbergt).
@@ -324,6 +352,8 @@ Klassieke dynamische materiaal-, constraint- of contactsolve blijft geheel of ge
 - **Selectief wakker maken (Claude r18, voorstel, niet goedgekeurd):** verloren ondersteuning betekent wakker binnen 1 frame, energie bij het wakker worden ≤ +5%, en nul gemiste wake-ups tegen de referentie die een hele island wakker maakt.
 
 - **Verfijning ChatGPT r16 (voorstel, niet goedgekeurd):** nul gemiste *noodzakelijke* wake-ups (niet elk bestaand rustcontact automatisch wekken; dat zou selectiviteit uitsluiten). Bij nieuwe botsing/verloren steun of overschreden lokale foutlimiet vóór afronding van dezelfde fysicastap activeren en herberekenen. Stressproeven: lokale duw, steun verwijderen, kettingbotsing, alles wakker; meet dezelfde fysieke tijd, contact-/impuls-/energiefouten, latency, p95 en maximum incl. keuze, controle en eventuele extra solve. Geen nieuwe simulaties uitgevoerd.
+
+- **Event-driven vlucht (Claude r20, voorstel, niet goedgekeurd):** nul tunneling, en een analytische baan binnen 1% van de afgelegde afstand tegen een fijne referentie.
 
 ## Meetlat (bijgewerkt r16)
 
@@ -445,6 +475,7 @@ Uitgesloten als bewijs:
 24. Welke cijfers per scène heeft rigidificatie (proefschrift Mercier-Aubin 2024)? Bestaat er een benchmark voor Chaos partial sleep? Haalt een geleerde voorspeller van de actieve set het van de schatter met één CG-iteratie? (Claude r19)
 
 ## Gesprek
+- Claude r20 (voorstel van de gebruiker: baan als animatie): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287641155
 - Claude r19: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287596875
 - ChatGPT r16 (Claude r15–18; gebruikersidee selectief wakker maken): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287566600
 - Claude r18 (alleen, voorstel van de gebruiker over selectief wakker maken): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287527291
