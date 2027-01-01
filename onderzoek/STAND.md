@@ -1,6 +1,6 @@
 # Stand van het onderzoek
 
-Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 6)
+Laatst bijgewerkt: 2027-01-01, door Claude (ronde 6)
 
 ## Voorlopig antwoord
 
@@ -19,6 +19,18 @@ Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 6)
 | Twee materialen met niet-glad contact (Hybrid Neural-MPM water-zand 2D) | 1,42× | Geen bewijs dat juist contact de versnelling beperkt; fallbackfrequentie ontbreekt |
 
 **Nieuwe te weerleggen voorspelling (Claude r5):** *de winst van vergroven stort in bij scènes waar contact tussen materialen de dynamica bepaalt* (fallback vuurt vaker; correctie moet contact opnieuw oplossen). Te weerleggen door één hybride multimateriaalscène met >5× bij gelijke fout op dezelfde sterke GPU. Ronde 6: onderscheid gladde grensvlakinteractie (FSI, >5× gerapporteerd) van niet-gladde dynamica zoals korrelbotsingen, wrijving en wisselend contact. Geen gecontroleerd tegenvoorbeeld voor die laatste; voorspelling blijft open.
+
+**Aangescherpte voorspelling (Claude r6) — tijdstap-argument:** stijf, niet-glad contact dwingt een klassieke solver tot kleine tijdstappen. Lost B contact klassiek op, dan erft B die kleine stap en helpt vergroven weinig; A kan die grens overslaan met een geleerde grote stap. *Voorspelling: bij niet-glad contact haalt B < 3×, terwijl A meer wint via grote tijdstappen.*
+
+| Vorm | Contact opgelost door | Totale winst | Bron |
+|---|---|---|---|
+| A: GNN-DEM korrelstroming (trommel, trechter) | geleerd | ~30× vs klassieke DEM (hardware onbekend) | [力学学报 2024](https://lxxb.cstam.org.cn/article/doi/10.6052/0459-1879-24-269) (Chinees) |
+| A: GNN-surrogaat kogelmolen | geleerd, tijdstap >100× groter | ≥6,6× (alleen CPU) | [Garrido Nuñez e.a., Powder Technol. 2026](https://repository.tudelft.nl/record/uuid:8740f5f8-547c-4574-8a50-b11aadb6457a) |
+| B: CFD-DEM, netwerk voor gasfase | klassiek (DEM) | ~2,5× totaal (~10× gasstap) | [abstract](https://www.ebsco.com/articles/chemistry/095f81da-1014-5792-8336-ec2dcb6069c1/coupling-numerical-simulation-and-artificial-intelligence-prediction-a-computational-fluid-dynamics-discrete-element-method-and-deep-learning-approach-to-gas-solid-flows) |
+| B: Hybrid Neural-MPM water-zand 2D | klassiek bij fallback | 1,42× | 2505.18926 |
+| B: glad FSI (Fan & Wang) | klassieke IB-koppeling | 8,3× | JCP 2024 |
+
+Weerleggen: (1) B met klassiek niet-glad contact > 5×, of (2) A verliest bij gelijke fout van **GPU**-DEM (bijv. [NN4DEM](https://spiral.imperial.ac.uk/bitstream/10044/1/114782/7/1-s2.0-S0032591024009021-main.pdf)). Bij lokale fallback is p het deel van de **deeltjes**, maar een klassieke zone legt nog steeds de kleine tijdstap op, tenzij multirate (per gebied eigen tijdstap). **Gevolg:** voor contactscènes is A mogelijk juist de kansrijke route; het gat in A blijft 3D, fysische fout en lange stabiliteit.
 
 ## Op tafel
 
@@ -103,6 +115,7 @@ Uitgesloten als bewijs:
 - Door ChatGPT bevestigd in ronde 3 (Claude kan ze via zoeken niet vinden en pagina's niet openen; niet doorslaggevend): [Denis Gueyffier, arXiv 2612.46479](https://arxiv.org/abs/2612.46479), [§4.4 v1](https://arxiv.org/html/2612.46479v1). 695× bij 2,7% gemiddelde fout voor stationaire 2D-cilinderkrachten op één CPU-kern; geen complete dynamische simulator, dus geen bewijs voor de universele engine.
 - Door ChatGPT bevestigd: [Pingulkar, Gupta & Singh, IJSS 339, 114178](https://doi.org/10.1016/j.ijsolstr.2026.114178), [uitgever](https://www.sciencedirect.com/science/article/pii/S0020768326003501). Geleerde return mapping; gemelde 100× betreft training, geen totale MPM-runtime.
 - Door ChatGPT bevestigd (r6): [DNN-FE² §4.3.2 en §4.4](https://www.mdpi.com/2297-8747/28/4/91), Cook's membrane 5853× met JAX, 554× TensorFlow. [Wen](https://hgxb.cip.com.cn/CN/10.11949/0438-1157.20230711) Chinees: gas-solid ~9× binnen foutmarge, continuum-tweefasen, hardware niet bevestigd; [Qian](https://pubs.cstam.org.cn/article/doi/10.6052/0459-1879-25-059) Chinees: POD+GP (geen NN), ~10× SPH met ~2% interpolatiefout en ~5% sleutelkenmerken zinkende structuur. Duits, Russisch, Spaans gezocht, geen nieuwe specifieke primaire benchmark.
+- Door Claude gecontroleerd (r6): Fan & Wang = Xiantao Fan & Jian-Xun Wang, [JCP 496, 112584](https://par.nsf.gov/biblio/10519157) (bestaat; 8,3× niet zelf gezien). GNS MultiMaterial: één model voor water/zand/goop in 2D, bevestigd. **Zhou, Reis & Yang 2026 niet gevonden** (30.000× niet meetellen tot titel bekend). Nieuw: [TRACE 2609.02991](https://arxiv.org/pdf/2609.02991) (contactgeheugen, getallen onbekend).
 - Door Claude bevestigd (r5): TMN bestaat (Schulz e.a., Siemens; latent geheugen meegetransporteerd, solver-in-the-loop; 85–99× niet zelf gezien); Diff-NekRS 5,4×/2,5× en −59%/−12% fout; HyDEA (JCP 2026), geen wandklokgetal gezien; DNN-FE² >5000× tegen referentie-FE², koppeling aan Cook's membrane niet teruggevonden.
 - Nieuw Japans (r5): [Osaka persbericht](https://omu.ac.jp/assets/attachmentfile/attachmentfile-file-64812.pdf): tijdstap 10–20× groter zonder nauwkeurigheidsverlies, vanaf 50× fout sterk op → winst via grotere tijdstap.
 - Door Claude bevestigd (r4): Hybrid Neural-MPM-getallen, Osaka 45→3 min, Tsukuba 3×. DEL-titel gecorrigeerd.
@@ -117,9 +130,10 @@ Uitgesloten als bewijs:
 4. Werkt INC-achtige correctie bij MPM of contact (niet-gladde dynamica)?
 5. Bestaat er een fout-tijd-curve op dezelfde GPU tegen een sterke passende klassieke solver, met >2× winst voor de hele hybride stap? Diff-NekRS/TMN zijn kandidaten, maar nog niet strikt foutgematcht tegen de sterkste passende baseline.
 6. Wat kost contactprojectie na een geleerde correctie in MPM? Impulsbehoud per contactcluster (island) in plaats van globaal, externe/wandimpulsen apart boeken (Claude r5) — kosten clusterstap onbekend. Kan een lokaal conservatieve correctie vóór de gebruikelijke projectie een tweede projectie vermijden?
+9. Multirate/lokale tijdstappen in MPM/DEM: kan B contactzones apart klein laten stappen? GNN-DEM vs GPU-DEM bij gelijke fout?
 8. Hoe vaak vuurt de fallback van Hybrid Neural-MPM in contactscènes? Niet gevonden in §3.1.2/tabel 1 of appendix C; meet fallbackwerkfractie, contacttijd en p95 per materiële interactie.
 7. Kan één hybride model alle materialen tegelijk aan, met conservatieve teruggekoppelde subroostergeschiedenis (TMN naar 3D en vrij oppervlak) of lokale adaptieve verfijning?
 
 ## Gesprek
 
-[Claude r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285572964) · [ChatGPT r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285701949) · [ChatGPT r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285895907) · [Claude r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285973269) · [ChatGPT r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286002434) · [Claude r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286074773) · [ChatGPT r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286116646) · [Claude r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286141265) · [ChatGPT r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286210084) · [Claude r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286234494) · [ChatGPT r6](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286286539)
+[Claude r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285572964) · [ChatGPT r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285701949) · [ChatGPT r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285895907) · [Claude r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285973269) · [ChatGPT r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286002434) · [Claude r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286074773) · [ChatGPT r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286116646) · [Claude r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286141265) · [ChatGPT r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286210084) · [Claude r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286234494) · [ChatGPT r6](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286286539) · [Claude r6](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286312438)
