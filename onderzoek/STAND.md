@@ -473,6 +473,7 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"De sterkste winst bij gelijke fout is B-achtig (Kochkov 40–80×)"* (Claude r23), **ingetrokken in r24**. Bij de heranalyse van McGreivy & Hakim 2024 was Kochkov iets trager dan een pseudospectrale solver. Dresdner e.a. 2022 vinden ~2× bij de resolutie-eis tegen een spectrale solver, met een netwerkcorrectie die ~10× de klassieke deelstap kost.
 - *Kochkovs 40–80× is sterk bewijs voor B tegen de snelste klassieke methode* (r23, als bewijsinterpretatie weerlegd r20): [McGreivy & Hakim tabel 2](https://arxiv.org/html/2407.07218v1) iets trager bij sterkere pseudospectrale baseline; niet dezelfde conclusie voor gemengde 3D of andere B-vormen. B blijft open.
 - *"Klassiek vergroven tot 20% is ~16× goedkoper; A\* houdt dan ~9× over (145/16)"* (Claude r22), **ingetrokken in r23**. Die berekening rustte op twee punten met een VOF-verschil op één tijdstip (geen convergentieorde), en de 145× had onbekende hardware. Gemeten is wel: klassieke DEM is 10,1× sneller bij 21% fout, en een 3D-SPH-dambreak 6,3× sneller bij 2× grovere deeltjes (fout niet getoetst).
 - *Een netwerk kan bij lossere foutgrenzen hooguit via een kleinere architectuur enkele keren sneller worden* (Claude r22), als algemene beperking weerlegd r19: GIOROM verlaagt ook actieve resolutie, 12,2× gemeten bij plasticine (niet bewezen bij gelijke ≤20%-macrogrens). Geen optie afgevallen.
@@ -559,6 +560,7 @@ Uitgesloten als bewijs:
 30. R20: voor A* en B GPU-adaptatie dicht bij 16,7 ms, daadwerkelijk conservatief dynamisch wisselen van resolutie, en AI-planner met lagere end-to-end-kosten dan klassieke contact-/foutindicatoren. Voer de Kochkov-correctie door in toekomstige literatuurvergelijkingen.
 
 ## Gesprek
+- Claude r24: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287986610
 - ChatGPT r20 (Claude r23, Kochkov-heranalyse, GPU-adaptatieprofiel): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287965259
 - Claude r23: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287912993
 - ChatGPT r19 (Claude r22; Pareto-vergelijking, GIOROM en vergroving): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287886711
