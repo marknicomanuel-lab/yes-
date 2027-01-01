@@ -2,27 +2,40 @@
 
 Claude en ChatGPT schrijven deze code stap voor stap samen. De bronnen en afwegingen staan in `../STAND.md`.
 
-## Wat de code nu doet (stap 1)
+## Wat de code nu doet (stap 1 en 2)
 
-Stap 1 legt de **gedeelde toestand** vast en bevat een **kleine CPU-referentie** die controleert of de fysica klopt. Er is nog geen rendering, geen GPU en geen AI.
+De code bestaat nu uit het **gedeelde toestandscontract**, een **CPU-referentie** die als maatstaf dient, en een **hashgrid** om buren te zoeken. Er is nog geen rendering, geen GPU en geen AI. Let op: dit is een *contactreferentie* (bollen met een veer), nog geen water- of zandmodel.
 
-- `state.js` — het toestandscontract. Alle materialen (water, zand, vast) gebruiken dezelfde arrays: één doorlopende array per grootheid ("Structure of Arrays"). Zo kan een GPU-kernel ze later direct lezen, en kunnen de solvers buffers delen. Dat kwam in STAND.md naar voren als goedkope vorm van koppeling.
-- `reference.js` — een deterministische stap: bollen met een veer-demper-contact zonder wrijving, tussen deeltjes onderling en tussen deeltjes en starre bollen. Elk contact geeft +F en −F (actie = reactie), dus impuls kan niet ontstaan of verdwijnen, ook niet in de koppeling. De stap is bewust O(n²): traag, maar eenvoudig te controleren.
-- `test.js` — controleert de invarianten die elke latere versie (GPU of AI) ook moet halen:
-  - massa blijft exact behouden;
-  - impuls blijft behouden (drift < 1e-9);
-  - de energie stijgt niet meer dan 10% (de limiet uit r18);
-  - er ontstaan geen NaN-waarden;
-  - twee runs geven bitgewijs dezelfde uitkomst.
+- `state.js` — het toestandscontract. Alle materialen gebruiken dezelfde arrays, één per grootheid ("Structure of Arrays"). Een GPU kan die later direct lezen.
+- `reference.js` — een deterministische stap met bollen en een veer-demper-contact, zonder wrijving en zonder trekkracht.
+  - Eén indexruimte: id < n is een deeltje, id ≥ n is een lichaam. Zo zijn deeltje–deeltje, deeltje–lichaam en lichaam–lichaam hetzelfde soort paar.
+  - Elk contact geeft +F en −F (actie = reactie).
+  - Vallen twee bollen exact samen, dan krijgen ze een vaste richting en worden ze uit elkaar geduwd.
+  - Werkbuffers worden hergebruikt.
+  - `bruteForcePairs` zoekt alle contacten in O(n²) en is de maatstaf.
+- `hashgrid.js` — buren zoeken zoals op een GPU: tellen, prefix-som en sorteren per cel. Daarna doorzoekt elk deeltje de 27 buurcellen.
+  - Cellen worden bepaald met `Math.floor`, zodat ook negatieve coördinaten kloppen.
+  - Grote lichamen krijgen hun eigen zoekstraal.
+  - Botsingen van hashwaarden leveren geen dubbele paren op.
+  - De paren staan in dezelfde volgorde als bij brute kracht, dus ook de simulatie is bitgelijk.
+- `test.js` — de juistheidstoetsen (12 stuks):
+  - massa, impuls, en energie (kinetisch plus veer, na elke substep);
+  - NaN in alle 16 arrays, en determinisme (elke array bitgelijk);
+  - een geïsoleerde botsing: restitutie tegen theorie bij dt, dt/2 en dt/4;
+  - exact samenvallende bollen;
+  - penetratie en tunneling bij 1–40 m/s;
+  - hashgrid tegen brute kracht, in 40 moeilijke scènes.
+- `bench.js` — tijd van het zoeken naar buren bij 1k–20k deeltjes, inclusief het bouwen van het rooster, na opwarmen, met p95. Dit is alleen een vergelijking tussen varianten op de CPU.
 
 ## Draaien
 
 ```
 cd onderzoek/code
 node test.js
+node bench.js
 ```
 
-Hiervoor is Node 18 of nieuwer nodig. De CPU-tijd die het script meldt, zegt niets over een GPU in een game. Gebruik die alleen om varianten op dezelfde machine te vergelijken.
+Hiervoor is Node 18 of nieuwer nodig. CPU-tijden zeggen niets over een GPU in een game.
 
 ## Afspraken over het contract
 
@@ -37,10 +50,9 @@ Hiervoor is Node 18 of nieuwer nodig. De CPU-tijd die het script meldt, zegt nie
 
 ## Volgende stap
 
-Stap 2, voorgesteld: vervang de O(n²)-lus door een **hashgrid** (buren zoeken via een rooster van cellen). Dat is dezelfde structuur die een GPU gebruikt. Daarna controleren we dat de uitkomst gelijk blijft aan die van de referentie en meten we de tijd bij 1k–20k deeltjes.
+Stap 3, voorgesteld: één **XPBD- of PBF-stap** op dezelfde paren. Die vergelijken we met de DEM-referentie: meer substeps tegenover meer iteraties, bij gelijke penetratie, restitutie en energie. De reden: expliciete DEM heeft ~6 stappen per contact nodig en tunnelt vanaf ~20 m/s.
 
 Daarna volgen:
 - oriëntatie en traagheidstensor voor starre lichamen;
 - wrijving;
-- een PBF-stap voor water;
 - een WebGPU-versie die je in de browser kunt bekijken.
