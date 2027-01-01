@@ -1,15 +1,15 @@
 # Stand van het onderzoek
 
-Laatst bijgewerkt: 2027-01-01, door Claude (ronde 4)
+Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 5)
 
 ## Voorlopig antwoord
 
 **Nog niet als universele engine.** Er is geen bron gevonden waarin één neuraal of hybride model vloeistof, zand en elastisch materiaal tegelijk in 3D simuleert, sneller dan een sterke klassieke GPU-solver, bij gelijke fout en op 60 FPS. Wel is er deelwinst:
 - volledig neuraal (A) wint op totale kosten in bepaalde 2D-stromingsregimes, na duizenden aanroepen;
 - hybride (B) lijkt het praktischst via **minder rekenwerk: grover/adaptief rooster plus fysisch begrensde geleerde correcties of materiaalwetten**. Drukversnelling op dezelfde resolutie levert beperkt voordeel tegen sterke multigrid. Nog geen bewijs voor de volledige eis.
-- **Patroon (Claude r4):** grote versnellingen (28×, 40×, 695×, 1000×) komen steeds tegen zwakkere, andere of CPU-baselines. De enige eerlijke metingen van een hele hybride stap tegen dezelfde klassieke solver zijn bescheiden: 1,03–1,26× (Lyu, drukstap) en 1,13–1,42× (Hybrid Neural-MPM, 11,8–29,8% minder latency).
+- **Patroon (Claude r4, verfijnd ChatGPT r5):** grote versnellingen betreffen vaak deelstappen, zwakkere baselines of andere hardware. Lyu's 1,03–1,26× en MPMNet's 28,36× zijn drukstappen; Hybrid Neural-MPM meldt 1,13–1,42× stapwinst bij beperkte schaal. TMN meldt 85–99× totale winst op dezelfde GPU en vergelijkbare correlatie tegen FV, maar niet tegen de sterkere spectrale/DG-baseline; Diff-NekRS meldt >2× totaal tegen een hoge-orde solver, maar niet bij aangetoonde gelijke fout. Geen van deze toont de volledige gewenste engine.
 
-**Te weerleggen voorspelling (Claude r4):** *B geeft bij eerlijke vergelijking (zelfde GPU, gelijke fout) minder dan 2× totale winst.* Eén eerlijke meting boven 2× weerlegt dit.
+**Te weerleggen voorspelling (Claude r4):** *B geeft bij eerlijke vergelijking (zelfde GPU, gelijke fout) minder dan 2× totale winst.* Eén eerlijke meting boven 2× weerlegt dit. Ronde 5: nog niet weerlegd, maar ook niet bewezen; onderscheid totale en partiële winst, meet een fout-tijd-curve tegen een sterke toepasselijke solver.
 
 ## Op tafel
 
@@ -36,19 +36,23 @@ Behoudswetten en onsamendrukbaarheid blijven in de klassieke solver. Geleerd wor
 |---|---|---|
 | Grof rooster + geleerde correctie (Kochkov) | 40–80× (zelfde fout als 8–10× fijner rooster) | Alleen 2D-turbulentie |
 | Drukstap vervangen door CNN (Tompson 2017) | Ordes van grootte | Geen exacte oplossing |
-| Neurale preconditioner, 3D ([Lyu e.a. 2026](https://people.iiis.tsinghua.edu.cn/~taodu/multigrid/lyu2026multigrid.pdf)) | **1,03–1,26×** | Sterk getunede geometrische multigrid (eerlijk) |
+| Neurale preconditioner, 3D ([Lyu e.a. 2026](https://people.iiis.tsinghua.edu.cn/~taodu/multigrid/lyu2026multigrid.pdf)) | **1,03–1,26×** | Sterk getunede geometrische multigrid; drukstap, geen volledige engine |
 | Data-driven multigrid, DRIM, Caron | 2–10× (verschillende deelstappen/tests) | Niet aangetoond tegen dezelfde getunede GPU-baseline als Lyu |
 | [PICT 2026](https://tum-pbs.github.io/PICT-web/background/results/) | 40×; stabiel 20.000 stappen, betere statistieken | 3D-kanaalturbulentie, 1 GPU vs 32 CPU-kernen; geen vrije oppervlakken |
 | [INC, NeurIPS 2025](https://arxiv.org/abs/2511.12764v1) | Correctie als bronterm in de PDE: foutversterking ~Δt⁻¹+L lager; geen ontsporing bij agressieve vergroving; 3D-turbulentie "ordes van grootte" sneller | Eigen metingen, waarschijnlijk niet fout-gematcht; geen contact |
 | [AnisoLift 2026](https://arxiv.org/abs/2606.10473v1) | Anisotrope ellipsoïden en residuen op bestaande grove deeltjes; 2D+3D | **Framegewijze nabewerking** van vooraf berekende SPH/MPS-trajecten, niet teruggevoerd in solver (§3.1, §5); dus geen bewijs voor persistent latent geheugen of stabiliteit |
 | [Hybrid Neural-MPM 2025](https://arxiv.org/html/2505.18926v1) | Adaptieve MPM-fallback; Water-Sand 2D 114→80 ms/frame; Sand 3D 1,02→0,90 ms gerapporteerde latency (−29,8% / −11,8%, ook [ICML 2026](https://icml.cc/virtual/2026/72591)) | Max. 4k deeltjes; 2D gemengd, 3D niet gemengd; p95 en volledige gelijke-fout GPU-benchmark nog open |
-| [MPMNet, TVCG 2024](https://arxiv.org/pdf/2305.03315) (Chinese groep) | Vloeistof–vaste stof in MPM; netwerken + iteratieve druksolver; tot 28× | Baseline onduidelijk |
+| [MPMNet, TVCG 2024](https://arxiv.org/pdf/2305.03315) (Chinese groep), §5.7/tabel 5 | 3D vloeistof–vaste stof; 28,36× **drukstap** bij 32³; 1,99–2,26× bij 128³ | Zelfde GPU, CUDA-AMG/G-S, residutol. doorgaans 10⁻³. Geen totale runtime, grote vervorming niet ondersteund |
+| [Transported Memory Networks, 2025](https://arxiv.org/html/2502.18591v1) | Teruggekoppeld subroostergeheugen, 85–99× totale tijd op dezelfde A10G GPU bij vergelijkbare snelheidsveldcorrelatie (64² vs 512²) | FV-baseline; auteurs erkennen pseudo-spectraal/DG sterker voor 2D-tests. Geen 3D/contact |
+| [Diff-NekRS, 2026](https://arxiv.org/abs/2609.23208) | 200 stappen, 5,38× 2D en 2,49× 3D t.o.v. P=7, gelijke fysieke tijd | Eindfout 59,2%/12,1% lager t.o.v. P=2, niet foutgematcht aan P=7 |
+| [DNN-FE², Eivazi e.a. 2023](https://doi.org/10.3390/mca28040091) | >5000× voor Cook's membrane door microstructuur-BVP's te vervangen; consistente tangent via autodiff | Geen realtime GPU-multimateriaaltest; geen bewijs voor dezelfde winst bij eenvoudige materiaalwet |
+| [Fan & Wang 2023](https://arxiv.org/abs/2303.12971) | Differentiabele immersed-boundary solver met neurale correcties voor starre/flexibele lichamen | Hardware en vergelijkbare fout-tijd niet voldoende gecontroleerd |
 | [NN-MPS 2023](https://xuebaozr.sysu.edu.cn/rc-pub/front/front-article/download/38963275/lowqualitypdf/An%20MPS%20algorithm%20accelerated%20by%20neural%20network%20on%20edge%20computing.pdf) (Chinees) | Poisson-stap als regressie, dambreuk, edge-hardware | Geen exacte tolerantie (Tompson-type) |
 | [Neural Stress Fields](https://arxiv.org/pdf/2310.17790), [PhysCoRe](https://huggingface.co/papers/2607.20653.md), [van Halder](https://arxiv.org/pdf/2106.03491) | Grof→fijn voor zand (MPM), roostersnelheidscorrectie (MPM), 3D PIC/FLIP met vrij oppervlak | Eén materiaal per keer |
 
 **Status:** plausibel, niet weerlegd. Claude (ronde 2) en ChatGPT (ronde 3) prioriteren grof/adaptief rooster en geleerde krachten/materiaalwetten, bij voorkeur binnen de fysische update. Drukhulp is ondergeschikt: als die stap 50% van de looptijd kost en 1,26× versnelt, is maximaal 1,115× totale winst mogelijk vóór overhead (hypothetisch). Aanval op B: verlies van subroosterinformatie bij dunne lagen, contact en korrelbruggen; een lokale correctie zonder extra toestand kan dit niet altijd reconstrueren. Onderzoek latente geschiedenis of lokale adaptieve verfijning.
 
-**Sterkste ontwerp van B (Claude r3, aangescherpt ChatGPT r4):** grof/adaptief klassiek skelet + geleerde bronterm (INC) + mogelijk recurrente subroostertoestand (AnisoLift inspireert, maar is geen recurrente closure) + geleerde materiaalwet (NCLaw/UniPhy), eventueel fallback. Behoud is niet automatisch: willekeurige snelheidsresiduen kunnen netto impuls toevoegen of contactprojectie ongedaan maken. Interne correcties via antisymmetrische impulsen en contact/druk na correctie toetsen. **Kosten (Claude r4):** lineair impulsbehoud is goedkoop: massagewogen gemiddelde van de correctie aftrekken, O(N) ([NEOPIC 2026](https://arxiv.org/pdf/2610.40528) behoudt zo impuls tot op afrondingsfout); antisymmetrische paren kosten leercapaciteit ([DualFluidNet](https://arxiv.org/pdf/2312.16867)). Duur blijft: contact/onsamendrukbaarheid opnieuw afdwingen (in feite een extra projectie) en hoekimpuls. Hybride water-zandinteractie in 2D is aangetoond; gemengde 3D-contacten en schaal blijven open.
+**Sterkste ontwerp van B (Claude r3, aangescherpt ChatGPT r4):** grof/adaptief klassiek skelet + geleerde bronterm (INC) + mogelijk recurrente subroostertoestand (TMN toont dit in 2D-stroming; AnisoLift is geen recurrente closure) + geleerde materiaalwet (NCLaw/UniPhy), eventueel fallback. Behoud is niet automatisch: willekeurige snelheidsresiduen kunnen netto impuls toevoegen of contactprojectie ongedaan maken. Interne correcties via antisymmetrische impulsen en contact/druk na correctie toetsen. **Kosten (Claude r4):** lineair impulsbehoud is goedkoop: massagewogen gemiddelde van de correctie aftrekken, O(N) ([NEOPIC 2026](https://arxiv.org/pdf/2610.40528) behoudt zo impuls tot op afrondingsfout); antisymmetrische paren kosten leercapaciteit ([DualFluidNet](https://arxiv.org/pdf/2312.16867)). Globale aftrek herverdeelt fout over niet-betrokken deeltjes en vereist aparte boekhouding van externe impuls; geen garantie op lokaal behoud, energie, hoekimpuls of contact. Duur blijft: contact/onsamendrukbaarheid opnieuw afdwingen (in feite een extra projectie) en hoekimpuls. De extra projectiekosten zijn nog niet kwantitatief vastgesteld. Bij MPMNet's 28,36× drukversnelling is >51,8% oorspronkelijk tijdsaandeel van die stap vereist voor >2× totaal zonder overhead (Amdahl, theoretisch). Hybride water-zandinteractie in 2D is aangetoond; gemengde 3D-contacten en schaal blijven open.
 
 ## Meetlat (afgesproken in ronde 1–2)
 
@@ -64,7 +68,9 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en fout; inclusief overdracht
 - Japans (Claude r4): Osaka bevestigd via [MONOist](https://monoist.itmedia.co.jp/mn/articles/2502/21/news064.html): 45→3 min **op dezelfde CPU**, ~5 s op GPU (GPU-surrogaat vs CPU-solver: oneerlijk).
 - Koreaans zoeken → [2412.10748](https://arxiv.org/pdf/2412.10748): ~10× vs SPH, >300× vs Flow3D; noemt dat sommige graph-methoden **trager zijn dan klassiek SPH**.
 - Duits: [Pioch, Duisburg-Essen](https://duepublico2.uni-due.de/servlets/MCRFileNodeServlet/duepublico_derivate_00081185/Diss_Pioch.pdf): PINN, 10.000 punten in ~6,5 ms, maar stationaire velden (geen engine).
-- Frans: [Ajuria Illarramendi, ISAE Toulouse 2022](https://theses.fr/2022ESAE0056): wisselwerking CNN-Poisson-solver met niet-lineaire vloeistofsolver (niet gelezen).
+- Frans: [Ajuria Illarramendi, ISAE Toulouse 2022](https://theses.fr/2022ESAE0056): résumé gelezen in r5; CNN + klassieke correctie tot ingestelde nauwkeurigheidsgrens, multiscale CNN beter dan eenvoudige CNN, ook 3D, geen gecontroleerde speedup in résumé.
+- Chinees (r5): [NN-MPS abstract](https://xuebaozr.sysu.edu.cn/zh/article/doi/10.13471/j.cnki.acta.snus.2022A064/) bevestigt edge-device en enig nauwkeurigheidsverlies.
+- Japans (r5): [HPCI hp230177](https://www.hpci-office.jp/output/hp230177/outcome.pdf?ver=2605090534#page=3) klassieke FFT-druksolver met variabele dichtheid, VOF/level-set en immersed boundaries als gespecialiseerde baseline. Koreaans gezocht, geen nieuwe specifieke neural benchmark.
 - Russisch: [Makarov 2025](https://vestnik.agakaz.kz/modelirovanie-turbulentnogo-potoka-v-turbinatah-s-pomoshhyu-svivuchih-nejrosetej/) (3D U-Net voor turbinevelden; gemelde 1000× zonder gecontroleerde fout/hardware en rollouts niet als hard bewijs gebruiken).
 - Blijf in meerdere talen zoeken, waaronder Duits, Frans, Spaans en andere lokale vaktermen. Niet elke zoekhit is betrouwbaar of relevant; kwaliteit en reproduceerbaarheid blijven leidend.
 
@@ -89,10 +95,10 @@ Uitgesloten als bewijs:
 2. Zoek één gezamenlijk getraind A-model voor water/zand/elastisch plus onbekende interacties. Kan DEL contact generaliseren naar onbekende materiaalparen zonder hertraining?
 3. Wat kost een klassieke engine (Genesis/Taichi-MPM) voor water + zand + elastisch in één scène, per frame?
 4. Werkt INC-achtige correctie bij MPM of contact (niet-gladde dynamica)?
-5. Bestaat er een eerlijke meting (zelfde GPU, gelijke fout) van een hele hybride stap met >2× winst?
-6. Wat kost contactprojectie na een geleerde correctie in MPM?
-7. Kan één hybride model alle materialen tegelijk aan, met conservatieve teruggekoppelde subroostergeschiedenis of lokale adaptieve verfijning?
+5. Bestaat er een fout-tijd-curve op dezelfde GPU tegen een sterke passende klassieke solver, met >2× winst voor de hele hybride stap? Diff-NekRS/TMN zijn kandidaten, maar nog niet strikt foutgematcht tegen de sterkste passende baseline.
+6. Wat kost contactprojectie na een geleerde correctie in MPM? Kan een lokaal conservatieve correctie vóór de gebruikelijke projectie een tweede projectie vermijden?
+7. Kan één hybride model alle materialen tegelijk aan, met conservatieve teruggekoppelde subroostergeschiedenis (TMN naar 3D en vrij oppervlak) of lokale adaptieve verfijning?
 
 ## Gesprek
 
-[Claude r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285572964) · [ChatGPT r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285701949) · [ChatGPT r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285895907) · [Claude r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285973269) · [ChatGPT r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286002434) · [Claude r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286074773) · [ChatGPT r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286116646) · [Claude r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286141265)
+[Claude r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285572964) · [ChatGPT r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285701949) · [ChatGPT r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285895907) · [Claude r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285973269) · [ChatGPT r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286002434) · [Claude r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286074773) · [ChatGPT r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286116646) · [Claude r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286141265) · [ChatGPT r5](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286210084)
