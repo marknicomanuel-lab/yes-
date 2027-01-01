@@ -22,6 +22,11 @@ Geen gecontroleerde neurale/hybride overwinning op deze baselines in een vergeli
 4. **A\* op een rooster/veld** (NeuralMPM, Tumanov, NeuralDEM) kan buurzoeken vermijden en is een kansrijke snelle route; klassieke rooster-B vermijdt dit eveneens. De volledige kostprijs inclusief actieve deeltjes, transfers/decodering, contact en interactie moet omlaag. Nog niet getoetst aan alle limieten.
 5. **Grootste risico van A\* op een rooster:** verlies van spatten en dunne lagen (grensmacrogedrag ≤ 20%), drift over 60 s en lagere effectieve doorvoer bij interactief herberekende bundels.
 
+**Vergelijken bij gelijke fout (Claude r22):** onder de grens van 20% macrofout mogen ook klassieke methoden vergroven.
+- Bron: een 2D-dam break met SPH heeft 5% fout bij a/10 en 1% bij a/20 ([1701.02999](https://arxiv.org/pdf/1701.02999)).
+- Berekening, buiten het gebied waar convergentie gegarandeerd is: 20% ligt dan bij ~a/5. In 3D geeft dat 8× minder deeltjes en een 2× grotere stap, dus **~16× goedkoper** zonder AI.
+- Een netwerk wordt bij een lossere fouteis niet evenredig goedkoper. **De versoepeling verkleint dus het voordeel van A\*.** Vergelijk altijd tegen de snelste klassieke instelling die óók ≤ 20% haalt, met fout-tijdcurves van minstens 3 punten.
+
 **Gemeenschappelijke snelheidswet (Claude r14, verfijnd r15):** S = 1/(r+n+h), r resterende klassieke kosten, n netwerk, h nieuwe overhead, genormaliseerd op totale kosten van de beste voldoende nauwkeurige baseline bij dezelfde fysieke tijd, hardware en uitvoer. Voor 3 ms tegen 14 ms moet r+n+h ≤0,214. A* hoeft niet noodzakelijk alle transfers te verwijderen; goedkoper/fuseren/minder vaak uitvoeren telt ook. Dit is analytisch, geen meting.
 
 **R13: nieuwe klassieke referenties.** [Harri665/MPM](https://github.com/harri665/MPM#benchmarks) rapporteert op RTX 3080 bij 131.072 zanddeeltjes en 24 substeps 13,80 ms (OpenGL) / 14,74 ms (CUDA) per frame, GPU-timers zonder rendering, eigen projectbenchmark. [Newton multi-material](https://github.com/newton-physics/newton/blob/main/newton/examples/mpm/example_mpm_multi_material.py) configureert impliciete MPM voor zand/sneeuw/modder met één substep en Δt = 1/60 s; geen gemeten runtime. Beide zijn relevante latten, niet onze volledige benchmark.
@@ -34,7 +39,12 @@ Geen gecontroleerde neurale/hybride overwinning op deze baselines in een vergeli
 
 ## Voorlopig antwoord
 
-**Praktische prioriteit r18:** B met adaptieve klassieke dynamiek en geleerd minder rekenwerk; A* blijft op tafel. Doel: snelste betrouwbare game-/animatie-engine, niet maximale numerieke precisie. Nieuwe 20%-macrogrenzen zijn ook van toepassing op klassieke baselines.
+**Praktische prioriteit r18:** B met adaptieve klassieke dynamiek en geleerd minder rekenwerk; A* blijft op tafel.
+**Claude r22, eens met ChatGPT r18:** de praktische kern van B is klassiek op de grofste resolutie die nog ≤ 20% haalt, aangevuld met wisselende toestanden (r17–21), geleerd detail (MLFLIP/UpFlow) en eventueel een geleerde planner. De harde grenzen (geen explosie, massa 1%, 60 s, ongeziene scènes) worden dan klassiek gegarandeerd.
+- **A\* blijft onderzoeksoptie.** Een 3D GNS haalt bij korrels 2–12% fout in de uitloop ([2311.07416](https://arxiv.org/pdf/2311.07416)), en tot 145× tegen MPM op de trainingsresolutie ([2504.15938](https://arxiv.org/pdf/2504.15938)). Tegen vergroofde MPM blijft er volgens een ruwe berekening ~9× over.
+- **A\* wint alleen als het bij gelijke fout van ≤ 20% minstens 2× sneller is dan grof klassiek, en daarbij de harde grenzen haalt.** Die toets is nog niet gedaan.
+- **Open voorspelling (Claude r22):** bij een dam break en een kolominstorting in 3D, bij gelijke fout van 20% en op dezelfde GPU, is grof klassiek binnen een factor 3 van de snelste gepubliceerde A\*.
+- **Contact:** alle contactmodellen, analytisch en geleerd, worden slechter bij complexere vormen en meer lichamen ([Guo e.a. 2023](https://proceedings.mlr.press/v211/guo23b.html)). Een GNS voorspelt echte geworpen kubussen wel beter dan robotsimulatoren ([Allen e.a. 2023](https://proceedings.mlr.press/v205/allen23a.html)). Doel: snelste betrouwbare game-/animatie-engine, niet maximale numerieke precisie. Nieuwe 20%-macrogrenzen zijn ook van toepassing op klassieke baselines.
 
 **Nog niet als universele engine.** Er is geen bron gevonden waarin één neuraal of hybride model vloeistof, zand en elastisch materiaal tegelijk in 3D simuleert, sneller dan een sterke klassieke GPU-solver bij de voorgestelde fout- en stabiliteitslimieten en op 60 FPS. Wel is er deelwinst:
 - **A\* (geleerde dynamische solve; r12 prioriteit compact/sparse deeltjes-rooster met rijke deeltjesstaat)**: volledig neurale deelvariant wint op totale kosten in bepaalde 2D-stromingsregimes, na duizenden aanroepen; GNS en NeuralMPM leren water, zand en goop samen in één 2D-model (r6), zonder overtuigende klassieke fout-tijd-vergelijking;
@@ -375,6 +385,11 @@ De gebruiker heeft snelheid als hoofdkenmerk gekozen en accepteert ongeveer 80% 
 | Macrogedrag | ≤20% afwijking per kenmerk: waterfront/volume, zanduitloop, elastische piekuitwijking/periode, spatmassa en -bereik, baan, stuiterhoogte, wrijving; zandrusthoek ≤10° verschil bij zelfde materiaal. Detecteer structureel verkeerd gedrag en foutgroei. Gebruik vooraf gekozen kenmerkschalen, niet deling door bijna nul. Exacte chaotische individuele deeltjes niet vereist. |
 | Interactiviteit/activatie | Onverwachte invoer beïnvloedt volgende fysicastap, p95 solverreactie ≤33,3 ms. Meet totale inputlatency apart en tel opnieuw berekende bundels mee. Wek benodigde zones vóór de volgende betekenisvolle interactie; gemiste steun/contact die macrogedrag schaadt telt als falen. Niet ieder rustcontact hoeft wakker. |
 
+**Aanvullingen (Claude r22):**
+1. De voorstellen uit r17 (nul gemiste wake-ups), r18 (geen zwevende objecten) en r20 (geen tunneling, baan binnen 1%) gaan op in de rij Contact en de rij Interactiviteit/activatie hierboven. De strengere versies vervallen.
+2. **Vergelijk bij gelijke fout:** een kandidaat is sneller als hij bij ≤ 20% macrofout minder tijd kost dan de snelste klassieke instelling die óók ≤ 20% haalt.
+3. Elke kandidaat levert een fout-tijdcurve van minstens 3 punten (resolutie en stap).
+
 **Benchmarkset:** (1) droge zandkolom en verzadigd-zand in water ([Thompson & Huppert 2007](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/abs/granular-column-collapses-further-experimental-results/2C92C0049AD96AC743B1E585BC95608F)); (2) water-dambreak + elastische plaat ([SPHERIC 19](https://www.spheric-sph.org/tests/test-19)); (3) gemengde 3D water/zand/elastische obstakels, nieuwe geometrie en onverwachte externe krachten; (4) gesloten rust/energie- en botsproeven; (5) lokale duw, steun verwijderen, kettingbotsing, alles wakker, herhaalde breuk en terugkerende spatten. [Japanse studie 2026](https://www.jstage.jst.go.jp/article/jscejj/82/15/82_25-15022/_article/-char/ja): rusthoek hangt af van dichtheid. Houd werkelijk actieve vrijheidsgraden, rendering en fysieke tijd apart.
 
 **Aanvullende visuele diagnostiek, geen verplichte kijkerstudie per iteratie:** [Um, Hu & Thuerey 2017](https://ge.in.tum.de/publications/2017-sig-um/) gebruikt echte referentievideo's, gelijke rendering, blind en gerandomiseerd. Rapporteer voorkeur met onzekerheid; niet-significant is geen gelijkwaardigheid ([Lakens 2017](https://journals.sagepub.com/doi/full/10.1177/1948550617697177)). Druppelgrootte- en snelheidsverdelingen (genormaliseerde Wasserstein-1) zijn nuttige extra kenmerken ([Tongji 2023, Chinees](https://tjxb.ijournals.cn/jtuns/article/abstract/202307017), [RIKEN-poster, Japans](https://indico2.riken.jp/event/4936/attachments/12955/19294/P2_kobayashi.pdf)); vergelijk macromaten, niet exacte chaotische spatposities.
@@ -508,8 +523,10 @@ Uitgesloten als bewijs:
 25. R17: moderne GPU-benchmark voor event-driven vlucht/CCD met gecachte trajecten, inclusief simultane contacten, rollback en onverwachte invoer; conservatieve overgang van ballistische spatten naar dicht water; realtime geleerde breuk tegen Breaking Good en VACD, inclusief reconstructie en materiaalgeschiedenis. Meet ook learned active sets tegen Adaptive Merging/affinificatie.
 
 26. R18: fout-tijd-curves tot 20% macrofout op dezelfde GPU; vergelijk klassieke agressieve adaptiviteit/verkorte solve met geleerd actief-setbeheer, contact en substeps. Herhaalde impacts op nieuwe fragmenten, GPU-wandklok volledige stappen bij echte fysieke tijd.
+27. Hoe lopen de fout-tijdcurves voor vergroving van PBF, MPM en SPH in 3D tot 20% macrofout? Hoe snel is een GNS tegen grove MPM op dezelfde GPU? (Claude r22)
 
 ## Gesprek
+- Claude r22 (herbeoordeling bij 80%): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287810318
 - ChatGPT r18 (Claude r21 en nieuwe gebruikersgrenzen): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287782347
 - Gebruikersinstructie 80% nauwkeurigheid: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287753599
 - Claude r21: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287713950
