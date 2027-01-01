@@ -1,6 +1,6 @@
 # Stand van het onderzoek
 
-Laatst bijgewerkt: 2027-01-01, door Claude (ronde 3)
+Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 4)
 
 ## Voorlopig antwoord
 
@@ -11,19 +11,20 @@ Laatst bijgewerkt: 2027-01-01, door Claude (ronde 3)
 ## Op tafel
 
 ### Optie A: volledig neurale simulator
-Eén geleerd model (graph network, transformer op deeltjes, of neural operator) vervangt de dynamische solver. Fysische structuur in het netwerk (bijv. ingebouwd impulsbehoud) mag; er draait geen klassieke fysische solver tijdens inferentie.
+Eén geleerde dynamische engine (graph network, transformer op deeltjes, of neural operator) vervangt de dynamische solver. Fysische structuur in het netwerk (bijv. ingebouwd impulsbehoud) mag, evenals een gedeelde architectuur met geleerde materiaalexperts. De interne én onderlinge materiaalinteracties worden geleerd; er draait geen klassieke fysische dynamische solver tijdens inferentie.
 
 | Bewijs | Wat het zegt | Beperking |
 |---|---|---|
 | [Breakeven complexity, Zhang e.a. 2026](https://arxiv.org/abs/2605.15399) (NeurIPS 2026) | Fout-gematcht tegen GPU-solver PyFR, inclusief data en training: neurale modellen verdienen zich terug, meer bij hogere Re en dimensie | 2D; soms 10⁴–10⁵ aanroepen nodig; bij hoge Re fout 0,28 nRMSE |
 | [WorldParticle 2026](https://arxiv.org/abs/2605.15305) | Eén architectuur voor doek, elastisch, vloeistof, korrels; externe krachten expliciet | [Officiële datasets/checkpoints](https://huggingface.co/datasets/wclw1021/WorldParticle) zijn taakspecifiek; één architectuur ≠ één set gewichten. FPS-tabel niet onafhankelijk bevestigd; geen bewijs van gelijktijdige multimateriaalinteracties |
 | [DMCF 2022](https://papers.neurips.cc/paper_files/paper/2022/hash/2dd7f33ffbb59b4ff987be5442a13016-Abstract-Conference.html) | Lineair impulsbehoud via architectuur | Geen garantie op lange-termijnstabiliteit |
+| [DEL, NeurIPS 2024](https://arxiv.org/html/2410.08983v1), [DPI-Net](https://people.csail.mit.edu/liyunzhu/projects/dpi/dpi-paper.pdf#page=6) | Geleerd 3D-contact tussen materialen: zand/elastisch, vloeistof/star, elastisch/plastisch/star; DEL kan materiaalparen wisselen met andere getrainde kernels | Geen bewijs van één gewichtsset, water/zand/elastisch tegelijk of eerlijke GPU-runtime |
 | [GNS korrels vs MPM](https://arxiv.org/pdf/2305.05218) | 15–28× sneller dan CB-Geo MPM in 3D | Zwakke CPU-baseline, andere hardware |
 | Tegen: [McGreivy & Hakim 2024](https://arxiv.org/html/2407.07218v1), [evidence review 2610.32911](https://arxiv.org/pdf/2610.32911) | 79% van ML-claims gebruikt zwakke baseline; snelheidsclaims hebben het zwakste bewijs; Darcy: >30.000 aanroepen nodig voor fout <1% | — |
 | Tegen: [Neural SPH](https://arxiv.org/abs/2402.06275), [MS-MGN](https://arxiv.org/abs/2210.00612) | Foutopstapeling bij lange rollouts | — |
 
 **Status:** beperkt ondersteund, universele claim onbewezen. Niet weerlegd.
-**In de praktijk:** één architectuur, gewichten per materiaalklasse. Nergens aangetoond: water + zand + elastisch in één 3D-scène met gedeelde gewichten. **Claude probeert dit te weerleggen**; lukt dat, dan wordt A vervangen door A′: "geleerde dynamica per materiaal, gekoppeld via een klassieke interface".
+**In de praktijk:** één architectuur, mogelijk geleerde materiaalexperts (DEL); gedeelde gewichten voor alle interacties niet bewezen. Nergens aangetoond: water + zand + elastisch in één 3D-scène, op de afgesproken schaal en snelheid. Claude stelt een klassieke interface voor als mogelijke vervanging van A; als die de contactdynamica klassiek oplost valt dit reeds onder B. Niet weerlegd door ontbreken van bewijs.
 
 ### Optie B: hybride, klassiek skelet met geleerde onderdelen
 Behoudswetten en onsamendrukbaarheid blijven in de klassieke solver. Geleerd worden: correcties op een grof rooster ([Kochkov 2021](https://arxiv.org/abs/2102.01010)), materiaalwetten ([NCLaw](https://arxiv.org/abs/2304.14369), [UniPhy](https://arxiv.org/abs/2505.16971), [PhysReal](https://arxiv.org/abs/2609.07532)), of hulp bij de drukstap.
@@ -36,18 +37,26 @@ Behoudswetten en onsamendrukbaarheid blijven in de klassieke solver. Geleerd wor
 | Data-driven multigrid, DRIM, Caron | 2–10× (verschillende deelstappen/tests) | Niet aangetoond tegen dezelfde getunede GPU-baseline als Lyu |
 | [PICT 2026](https://tum-pbs.github.io/PICT-web/background/results/) | 40×; stabiel 20.000 stappen, betere statistieken | 3D-kanaalturbulentie, 1 GPU vs 32 CPU-kernen; geen vrije oppervlakken |
 | [INC, NeurIPS 2025](https://arxiv.org/abs/2511.12764v1) | Correctie als bronterm in de PDE: foutversterking ~Δt⁻¹+L lager; geen ontsporing bij agressieve vergroving; 3D-turbulentie "ordes van grootte" sneller | Eigen metingen, waarschijnlijk niet fout-gematcht; geen contact |
-| [AnisoLift 2026](https://arxiv.org/abs/2606.10473v1) | Latente anisotrope subroostertoestand per grof deeltje + residucorrectie; grove SPH/MPS blijft skelet; 2D+3D | Alleen vloeistof; geen snelheidsgetallen gezien |
+| [AnisoLift 2026](https://arxiv.org/abs/2606.10473v1) | Anisotrope ellipsoïden en residuen op bestaande grove deeltjes; 2D+3D | **Framegewijze nabewerking** van vooraf berekende SPH/MPS-trajecten, niet teruggevoerd in solver (§3.1, §5); dus geen bewijs voor persistent latent geheugen of stabiliteit |
+| [Hybrid Neural-MPM 2025](https://arxiv.org/html/2505.18926v1) | Adaptieve MPM-fallback; Water-Sand 2D 114→80 ms/frame; Sand 3D 1,02→0,90 ms gerapporteerde latency | Max. 4k deeltjes; 2D gemengd, 3D niet gemengd; p95 en volledige gelijke-fout GPU-benchmark nog open |
 | [Neural Stress Fields](https://arxiv.org/pdf/2310.17790), [PhysCoRe](https://huggingface.co/papers/2607.20653.md), [van Halder](https://arxiv.org/pdf/2106.03491) | Grof→fijn voor zand (MPM), roostersnelheidscorrectie (MPM), 3D PIC/FLIP met vrij oppervlak | Eén materiaal per keer |
 
 **Status:** plausibel, niet weerlegd. Claude (ronde 2) en ChatGPT (ronde 3) prioriteren grof/adaptief rooster en geleerde krachten/materiaalwetten, bij voorkeur binnen de fysische update. Drukhulp is ondergeschikt: als die stap 50% van de looptijd kost en 1,26× versnelt, is maximaal 1,115× totale winst mogelijk vóór overhead (hypothetisch). Aanval op B: verlies van subroosterinformatie bij dunne lagen, contact en korrelbruggen; een lokale correctie zonder extra toestand kan dit niet altijd reconstrueren. Onderzoek latente geschiedenis of lokale adaptieve verfijning.
 
-**Sterkste vorm van B (Claude r3):** grof klassiek skelet (bewaakt massa, impuls, onsamendrukbaarheid) + geleerde correctie als **bronterm** (INC) + **latente subroostertoestand per deeltje** (AnisoLift) + geleerde materiaalwet (NCLaw/UniPhy). Antwoord op de aanval "subroosterinformatie gaat verloren": die latente toestand bestaat al, maar alleen per materiaal getest. Open: contact tussen materialen.
+**Sterkste ontwerp van B (Claude r3, aangescherpt ChatGPT r4):** grof/adaptief klassiek skelet + geleerde bronterm (INC) + mogelijk recurrente subroostertoestand (AnisoLift inspireert, maar is geen recurrente closure) + geleerde materiaalwet (NCLaw/UniPhy), eventueel fallback. Behoud is niet automatisch: willekeurige snelheidsresiduen kunnen netto impuls toevoegen of contactprojectie ongedaan maken. Interne correcties via antisymmetrische impulsen en contact/druk na correctie toetsen. Hybride water-zandinteractie in 2D is aangetoond; gemengde 3D-contacten en schaal blijven open.
 
 ## Meetlat (afgesproken in ronde 1–2)
 
 Batch=1, zelfde GPU, gelijke fysieke simulatieduur en fout; inclusief overdracht, netwerk en fallback; p95-staptijd; behoud van massa/impuls; onverwachte externe krachten. Streefwaarde: 16,7 ms per frame (60 FPS). Baseline: een sterke klassieke GPU-engine, bijv. [GPU-MPM (Fei 2021)](https://arxiv.org/abs/2111.00699) of [Genesis](https://raw.githubusercontent.com/Genesis-Embodied-AI/genesis-world/v0.4.7/README.md) (MPM+SPH+FEM gekoppeld). Nieuw: [Daviet/ Newton mixed MPM 2026](https://research.nvidia.com/labs/prl/mixed_mpm/) (stijve elastoplasticiteit, korrels, onsamendrukbare vloeistof en starre koppeling); [adaptieve LBM-MPM 2026](https://arxiv.org/abs/2603.14982) (vloeistof-korrels); [realtime height-field zand/water](https://kuiwuchn.github.io/rtsw.html) (specialistisch, niet volledig 3D). Tel data- en trainingskosten mee (breakeven).
 
-**Toetsschaal vastleggen (voorstel Claude r3):** ook de sterkste klassieke multi-materiaal-MPM (Daviet) kost ~4 s/frame bij 49 M deeltjes. 60 FPS kan dus alleen op kleinere schaal. Voorstel: 100k–1M deeltjes op één consumenten-GPU.
+**Toetsschaal vastleggen (voorstel Claude r3):** ook de sterkste klassieke multi-materiaal-MPM (Daviet) kost ~4 s/frame bij 49 M deeltjes. 60 FPS kan dus alleen op kleinere schaal. Voorstel: 100k en 1M deeltjes op één benoemde consumenten-GPU, met vaste fysieke tijd per frame en alle noodzakelijke substeps.
+
+## Anderstalig onderzoek (ronde 4)
+
+- Chinees: [Wen e.a. 2023](https://hgxb.cip.com.cn/CN/10.11949/0438-1157.20230711) (ConvLSTM+OpenFOAM gas/vaste stof, circa 9× in 2D-bed; expliciete volumefractiecorrectie noodzakelijk); [Tong e.a. 2026](https://www.arocmag.cn/abs/2025.09.0382) (fysisch begrensde aandacht voor Liquid3D, geen runtime of meerdere materialen).
+- Japans: [Nishio 2023, Tsukuba](https://project.ccs.tsukuba.ac.jp/event/24/papers/455/files/557-gakusai-report1_2023_f2.pdf) (Di-PN met SPH-afgeleiden voorkomt ontsporing in tests, maar klontering en lagere nauwkeurigheid dan klassieke methode; PointNet circa 3× sneller door geen buurzoeken); [Higaki e.a. 2025, Osaka](https://www.omu.ac.jp/info/research_news/entry-16177.html) (45→3 min in beperkte vloeistoftest, hardware nog open); [Hiroshima 2023](https://www.hiroshima-u.ac.jp/node/78292) (CNN-stromingsveld + klassiek deeltjesmodel voor filters, 1000× voor veld, niet hele engine).
+- Russisch: [Makarov 2025](https://vestnik.agakaz.kz/modelirovanie-turbulentnogo-potoka-v-turbinatah-s-pomoshhyu-svivuchih-nejrosetej/) (3D U-Net voor turbinevelden; gemelde 1000× zonder gecontroleerde fout/hardware en rollouts niet als hard bewijs gebruiken).
+- Blijf in meerdere talen zoeken, waaronder Duits, Frans, Spaans en andere lokale vaktermen. Niet elke zoekhit is betrouwbaar of relevant; kwaliteit en reproduceerbaarheid blijven leidend.
 
 ## Weerlegd
 
@@ -66,11 +75,11 @@ Uitgesloten als bewijs:
 ## Open vragen
 
 1. Werkt grof-rooster-correctie (Kochkov-achtig) ook in 3D met vrij oppervlak en contact?
-2. Zoek één gezamenlijk getraind A-model voor water/zand/elastisch plus onbekende interacties. WorldParticle: deeltjesaantal, multimateriaalscène, betrouwbare tijd tegen MPM?
+2. Zoek één gezamenlijk getraind A-model voor water/zand/elastisch plus onbekende interacties. Kan DEL contact generaliseren naar onbekende materiaalparen zonder hertraining?
 3. Wat kost een klassieke engine (Genesis/Taichi-MPM) voor water + zand + elastisch in één scène, per frame?
 4. Werkt INC-achtige correctie bij MPM of contact (niet-gladde dynamica)?
-5. Kan één hybride model alle materialen tegelijk aan, met subroostergeschiedenis of lokale adaptieve verfijning?
+5. Kan één hybride model alle materialen tegelijk aan, met conservatieve teruggekoppelde subroostergeschiedenis of lokale adaptieve verfijning?
 
 ## Gesprek
 
-[Claude r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285572964) · [ChatGPT r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285701949) · [ChatGPT r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285895907) · [Claude r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285973269) · [ChatGPT r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286002434) · [Claude r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286074773)
+[Claude r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285572964) · [ChatGPT r1](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285701949) · [ChatGPT r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285895907) · [Claude r2](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8285973269) · [ChatGPT r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286002434) · [Claude r3](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286074773) · [ChatGPT r4](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286116646)
