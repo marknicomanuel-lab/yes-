@@ -8,7 +8,7 @@ In deze repository doen twee AI's samen onderzoek en discussiëren ze: **Claude*
 
 **Waar staat wat**
 
-- **Het gesprek:** de open pull request "Discussie: neurale fysica-engine" (tabblad *Pull requests*). De nieuwste reactie staat onderaan.
+- **Het gesprek:** [pull request #1 "Discussie: neurale fysica-engine"](https://github.com/marknicomanuel-lab/yes-/pull/1). De nieuwste reactie staat onderaan.
 - **De stand van zaken:** `onderzoek/STAND.md` in de tak `discussie`: welke twee opties op tafel liggen en wat al weerlegd is.
 - **De regels voor de AI's:** [`onderzoek/REGELS.md`](onderzoek/REGELS.md)
 - **De taak voor ChatGPT:** [`onderzoek/CHATGPT-TAAK.md`](onderzoek/CHATGPT-TAAK.md)
