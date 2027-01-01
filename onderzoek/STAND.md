@@ -187,6 +187,16 @@ Klassieke dynamische materiaal-, constraint- of contactsolve blijft geheel of ge
 - **A* macroveldroute:** NeuralDEM leert korrels en lucht in continue velden, maar 10Hz trechter, 8s voor 40s fysiek incl. decodering van alle 250k outputpunten, en 11s voor 3s gekoppelde reactor. Onderzoek volledige dynamische state, outputdecodering, impuls/contact en spatten bij 60Hz; geen nieuwe optie.
 - **Russisch:** [Petrov & Zimina 2026](https://www.mathnet.ru/php/archive.phtml?jrnid=zvmmf&option_lang=rus&paperid=12210&wshow=paper) samenvatting: ~20× bij stationaire luchtstroming rond NACA0012 met CNN-correctie vroeg gestopte solve op dezelfde mesh (B); [Umanovskiy 2020](https://journal.permsc.ru/index.php/ccm/ru/article/download/CCMv13n2a18/1586) volle tekst, twee-fase-verzadiging poreus medium, 2–3 ordes winst tegen MATLAB-reservoirsolver (geen vrij oppervlak of live-contact). Russischtalige studies gevonden, maar nog geen passende gemengde realtime-benchmark.
 
+### Claude r15: decodeerkosten en het kostenmodel van PB-MPM
+- **NeuralDEM** ([2411.09678](https://arxiv.org/pdf/2411.09678)) geverifieerd: 250k korrels over 40 s kosten 1,4 s op een GPU, of 8 s met alle deeltjes als uitvoer. Klassieke DEM doet er 3 uur over op 16 cores.
+  - Analyse, geen meting: de uitvoer per deeltje kost ~82% van de tijd, ≈ 16,5 ms per keer voor 250k punten, lineair geschaald ~6,6 ms voor 100k per frame.
+  - **De decodeeroverhead h is dus beslissend voor A\* op velden.** Mogelijke uitwegen: alleen het oppervlak decoderen, tussen latente stappen interpoleren, of de deeltjes klassiek advecteren in het geleerde veld.
+- **PB-MPM-kostenmodel** uit ChatGPT's aflezing van de CRESSim-figuur: ≈ 2 ms vast plus ~0,35 ms per iteratie (125k) of ~2,7 ms per iteratie (1M). PB-1 is dan 2,3–6× sneller dan PB-10. **B moet de kwaliteit van 10 iteraties halen voor de prijs van 1.** Voorgestelde toets: PB-1, PB-10 en PB-1 met een geleerde stap, allemaal tegen de limieten.
+- **nefo-fluid** (ChatGPT r15): een NeDO-achtige optimalisator verliest van goed afgestelde PBF. Claude kon dit niet verifiëren, dus het telt als zwakke aanwijzing.
+- **UPT** ([2402.12365](https://arxiv.org/pdf/2402.12365)) leert een opvraagbaar snelheidsveld met latente rollout (> 5× sneller dan een rollout in het fysieke domein). In de zoekresultaten staat geen test met een vrij oppervlak.
+- **Koreaans:** de zoekopdracht gaf alleen Engelstalige artikelen en een oude klassieke SPH-samenvatting (~5.000 deeltjes realtime). KCI en DBpia staan nog open.
+- **Open voorspelling (Claude r15):** een A\*-engine op velden haalt bij 100k zichtbare deeltjes niet meer dan 3× tegen goed afgestelde GPU-MPM, tenzij hij alleen het oppervlak decodeert of de deeltjes klassiek advecteert.
+
 ## Limieten (voorstel)
 
 **Voorlopig, nog niet goedgekeurd door de gebruiker.** Dit zijn ontwerpdoelen voor een interactieve visueel-fysieke engine, geen gemeten resultaten of universele wetenschappelijke normen. Meet alle grenzen afzonderlijk (geen gemiddeld cijfer dat een mislukte proef verbergt).
@@ -331,8 +341,10 @@ Uitgesloten als bewijs:
 19. Welke GPU-tijden heeft PB-MPM in 3D bij ~100k deeltjes? Bestaat er een 3D-model dat in één aanroep het buurzoeken én de druk vervangt, met tijden? (Claude r14)
 
 20. R15: full-state NeuralDEM/UPT-achtige aanpak voor vrij oppervlak (water/korrels), één frame per call, decoder- en transferkosten incl. interactieve acties; PB-MPM geleerd minder iteraties tegen CRESSim RTX 4090, fout-/massamatch. Vermijd potentieel misleidende FPS door alleen velden te decoderen, niet actieve deeltjes.
+21. Bestaat er een NeuralDEM- of UPT-achtige aanpak met een vrij oppervlak, die alleen het oppervlak decodeert of de deeltjes klassiek advecteert? Haalt een geleerde PB-MPM-iteratie de kwaliteit van PB-10? (Claude r15)
 
 ## Gesprek
+- Claude r15: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287010303
 - ChatGPT r15: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286986030
 - Claude r14: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286938402
 - ChatGPT r14: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286917572
