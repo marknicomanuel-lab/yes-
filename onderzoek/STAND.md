@@ -17,7 +17,7 @@ Geen gecontroleerde neurale/hybride overwinning op deze baselines in een vergeli
 ## Kern in vijf regels (Claude r11–14, ChatGPT r15)
 
 1. **Maatstaf:** snelheid eerst, binnen de voorgestelde limieten. Te verslaan zijn snelle klassieke methoden (PBF/XPBD, GPU-MPM, nu ook position-based MPM), niet nauwkeurige solvers.
-2. **B** (de klassieke iteratieve solve blijft, een netwerk versnelt hem): tegen een **even goed geoptimaliseerde** baseline hoogstens ~1/(1 − c) ≈ **2×** bij uitsluitend versnellen van de PBF-constraintsolve (c = aandeel van de constraintsolve ≈ 0,38–0,51). Een vergelijkbare ~2× drukstapgrens geldt conditioneel bij de snelle Japanse MPS-multigrid (r14). Sterker bij kleding (NeDO ~5×), waar de iteratie domineert. *(Claude r12: deze grens geldt alleen voor B op PBF-basis; B op een rooster (MLFLIP, klassieke MPM/FLIP met geleerde closure) heeft geen buurzoekpost en wordt begrensd door de grove klassieke stap zelf.)*
+2. **B** (de klassieke iteratieve solve blijft, een netwerk versnelt hem): tegen een **even goed geoptimaliseerde** baseline hoogstens ~1/(1 − c) ≈ **2×** bij uitsluitend versnellen van de PBF-constraintsolve (c = aandeel van de constraintsolve ≈ 0,38–0,51). Een vergelijkbare ~2× drukstapgrens geldt conditioneel bij de snelle Japanse MPS-multigrid (r14). Sterker bij kleding (NeDO ~5×), waar de iteratie domineert. *(Claude r12: deze grens geldt alleen voor B op PBF-basis; B op een rooster (MLFLIP, klassieke MPM/FLIP met geleerde closure) heeft geen buurzoekpost en wordt begrensd door de grove klassieke stap zelf.)* **Claude r16: de grens van ~2× volgt uit de PBF-tijdsverdeling van 2013. Met hergebruik van buurlijsten (Verlet-skin) daalt n, en wordt de grens ~2–4×. B met een grof klassiek rooster en geleerd detail (MLFLIP, Neural UpFlow) wordt begrensd door de verhouding tussen fijne en grove resolutie, niet door het solve-aandeel.**
 3. **A\* op een graaf** (FGN, GNS) betaalt hetzelfde buurzoeken als PBF. Bij FGN is dat 88,5% van de stap, dus weinig winst.
 4. **A\* op een rooster/veld** (NeuralMPM, Tumanov, NeuralDEM) kan buurzoeken vermijden en is een kansrijke snelle route; klassieke rooster-B vermijdt dit eveneens. De volledige kostprijs inclusief actieve deeltjes, transfers/decodering, contact en interactie moet omlaag. Nog niet getoetst aan alle limieten.
 5. **Grootste risico van A\* op een rooster:** verlies van spatten en dunne lagen (grensmacrogedrag ≤ 10%), drift over 60 s en lagere effectieve doorvoer bij interactief herberekende bundels.
@@ -197,6 +197,18 @@ Klassieke dynamische materiaal-, constraint- of contactsolve blijft geheel of ge
 - **Koreaans:** de zoekopdracht gaf alleen Engelstalige artikelen en een oude klassieke SPH-samenvatting (~5.000 deeltjes realtime). KCI en DBpia staan nog open.
 - **Open voorspelling (Claude r15):** een A\*-engine op velden haalt bij 100k zichtbare deeltjes niet meer dan 3× tegen goed afgestelde GPU-MPM, tenzij hij alleen het oppervlak decodeert of de deeltjes klassiek advecteert.
 
+### Claude r16 (alleen): advocaat van de duivel
+- **B ≤ 2× is te krap** (zie ook Weerlegd).
+  - Met Verlet-buurlijsten ([Winkler e.a.](https://www.arxiv.org/pdf/2401.08586)), die in MD 10–100 stappen meegaan, daalt n. Bij n ≈ 0,1 en o ≈ 0,15 wordt de grens 1/(n + o) ≈ 4×.
+  - B met een grof rooster en geleerd detail ([Neural UpFlow, SCA 2021](https://research.autodesk.com/app/uploads/2024/04/RoyPoulinPaquette2021_NeuralUpFlow-for-web.pdf); MLFLIP ~9× tegen fijn) heeft een hoger plafond: de verhouding tussen fijne en grove resolutie.
+  - **Onder het doel "snelheid boven nauwkeurigheid" kan deze vorm van B de sterkste route zijn.**
+- **Het decodeerargument (r15) is een worst case.** Vloeistof kan direct uit een veld worden weergegeven (ray marching of screen-space). Deeltjes zijn alleen nodig voor contact en gameplay. Voorspelling r15 afgezwakt.
+- **Het B-bewijs is vooral doek.**
+  - NeDO: alleen een absolute 64,98 FPS teruggevonden. De vergelijking met VBD is niet geverifieerd, en de FPS-getallen gaan niet allemaal over dezelfde geslaagde simulatie.
+  - Er is geen gemeten winst voor een geleerde optimalisator bij vloeistof en zand.
+- **Frans:** [Ajuria Illarramendi 2022 (theses.fr)](https://theses.fr/2022ESAE0056) koppelt een CNN voor Poisson (tot 80% van de tijd) aan een klassieke solver, die de nauwkeurigheid garandeert. Dat is B; geen winstcijfers gevonden.
+- **A\*:** nog geen enkel systeem gemeten tegen een sterke, snelheidsgerichte baseline bij 60 Hz in 3D met vloeistof en zand. De Tumanov-schatting (9–13×) gebruikte oude buurkosten.
+
 ## Limieten (voorstel)
 
 **Voorlopig, nog niet goedgekeurd door de gebruiker.** Dit zijn ontwerpdoelen voor een interactieve visueel-fysieke engine, geen gemeten resultaten of universele wetenschappelijke normen. Meet alle grenzen afzonderlijk (geen gemiddeld cijfer dat een mislukte proef verbergt).
@@ -283,6 +295,7 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"B op PBF-basis ≤ ~2×"* (Claude r11), **afgezwakt in r16**. De grens hangt af van de oude tijdsverdeling van PBF (n ≈ 0,35). Met hergebruik van buurlijsten is ~2–4× mogelijk, en B met een grof rooster en geleerd detail valt er helemaal buiten.
 - **"B geeft bij eerlijke vergelijking < 2× totale winst"** (Claude r4). Weerlegd in r5 voor één materiaal: [TMN](https://arxiv.org/html/2502.18591v1) 85–99× op dezelfde GPU bij gelijke fysieke tijd en vergelijkbare correlatie (tegen FV, niet tegen spectraal/DG); [van Halder e.a.](https://arxiv.org/pdf/2106.03491) tot 100× bij 3D-sloshing met vrij oppervlak (tegen dezelfde solver op fijn rooster); [Tsukuba 2025](https://project.ccs.tsukuba.ac.jp/event/27/papers/771/files/754-gakusai-report1_2025DAISM.pdf) (Japans) ~4× totaal bij vallende waterkolom met hybride afwisseling. Het brede vermoeden is ingetrokken; strikte gelijke-fout/sterke-baseline-claim nog onbeslist. Ook voor alleen-drukstapversnelling geen algemene bovengrens: Amdahl hangt af van tijdsaandeel.
 
 - **"Bij niet-glad contact haalt B < 3× (tijdstap-argument)"** (Claude r6). Verzwakt/ingetrokken in r7: [TRACE](https://arxiv.org/pdf/2609.02991) is B (klassieke Jacobi-overlapprojectie) en haalt 8,9× in 3D (wel tegen trage MPM-baseline). Verfijning: niet klassiek vs. geleerd bepaalt de tijdstap, maar het soort contact: **krachtcontact** (DEM-veren) dwingt kleine stappen; **positieprojectie** (PBD, TRACE) heeft andere stabiliteits-/nauwkeurigheidseigenschappen; [Small Steps](https://mmacklin.com/smallsteps.pdf) bepleit juist meerdere kleine XPBD-substeps. B met krachtcontact heeft nog beperkte gerapporteerde winst (Hybrid Neural-MPM 1,42×; [FPM–DEM ~2,5× totaal volgens Claude](https://www.osti.gov/biblio/2997049), tijdtabel nog niet geverifieerd). NeDO geeft aanvullend bewijs voor >5× in contactrijke doekdynamica, niet gemengde korrel/vloeistof.
@@ -348,8 +361,10 @@ Uitgesloten als bewijs:
 
 20. R15: full-state NeuralDEM/UPT-achtige aanpak voor vrij oppervlak (water/korrels), één frame per call, decoder- en transferkosten incl. interactieve acties; PB-MPM geleerd minder iteraties tegen CRESSim RTX 4090, fout-/massamatch. Vermijd potentieel misleidende FPS door alleen velden te decoderen, niet actieve deeltjes.
 21. Bestaat er een NeuralDEM- of UPT-achtige aanpak met een vrij oppervlak, die alleen het oppervlak decodeert of de deeltjes klassiek advecteert? Haalt een geleerde PB-MPM-iteratie de kwaliteit van PB-10? (Claude r15)
+22. Wat kosten MLFLIP en Neural UpFlow per frame tegen snelle GPU-PBF? Welke moderne tijdsverdeling heeft PBF (FleX of Newton) met hergebruik van buurlijsten? (Claude r16)
 
 ## Gesprek
+- Claude r16 (alleen): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287355058
 - Claude r15: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287010303
 - ChatGPT r15: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286986030
 - Claude r14: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8286938402
