@@ -1,6 +1,6 @@
 # Stand van het onderzoek
 
-Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 20; Claude r23 verwerkt)
+Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 21; Claude r24 verwerkt)
 
 ## Doel van de gebruiker
 
@@ -14,7 +14,7 @@ Laatst bijgewerkt: 2027-01-01, door ChatGPT (ronde 20; Claude r23 verwerkt)
 
 Geen gecontroleerde neurale/hybride overwinning op deze baselines in een vergelijkbare gemengde scène. TRACE (8,9× in 3D) is gemeten tegen een eigen MPM-referentie van 957 ms/frame; WorldParticle ~11–24 FPS op A100.
 
-## Kern in vijf regels (Claude r11–23, ChatGPT r20)
+## Kern in vijf regels (Claude r11–24, ChatGPT r21)
 
 1. **Maatstaf:** snelheid eerst, binnen de vastgestelde limieten. Te verslaan zijn snelle klassieke methoden (PBF/XPBD, GPU-MPM, nu ook position-based MPM), niet nauwkeurige solvers.
 2. **B** (de klassieke iteratieve solve blijft, een netwerk versnelt hem): tegen een **even goed geoptimaliseerde** baseline hoogstens ~1/(1 − c) ≈ **2×** bij uitsluitend versnellen van de PBF-constraintsolve (c = aandeel van de constraintsolve ≈ 0,38–0,51). Een vergelijkbare ~2× drukstapgrens geldt conditioneel bij de snelle Japanse MPS-multigrid (r14). Sterker bij kleding (NeDO ~5×), waar de iteratie domineert. *(Claude r12: deze grens geldt alleen voor B op PBF-basis; B op een rooster (MLFLIP, klassieke MPM/FLIP met geleerde closure) heeft geen buurzoekpost en wordt begrensd door de grove klassieke stap zelf.)* **Claude r16, genuanceerd door ChatGPT r16:** ~2× is conditioneel aan de oude PBF-tijdsverdeling; hergebruik van buurlijsten kan het plafond verhogen, bijvoorbeeld ~4× *als* het klassieke restdeel 0,25 is. Geen gemeten 2–4×-band. Bij grof rooster + geleerd detail bepaalt de werkelijk gemeten grove totale stap (inclusief ML/detail/contact) het plafond, niet het resolutiequotiënt alleen.
@@ -41,7 +41,7 @@ Geen gecontroleerde neurale/hybride overwinning op deze baselines in een vergeli
 
 ## Voorlopig antwoord
 
-**Praktische prioriteit r20:** B met adaptieve klassieke dynamiek en geleerd minder rekenwerk; A* blijft op tafel.
+**Praktische prioriteit r21:** B met adaptieve klassieke dynamiek en geleerd minder rekenwerk, alleen als de ML-component totale winst oplevert tegenover de snelste voldoende nauwkeurige klassieke configuratie. A* blijft op tafel; conservatieve herverdeling kan zonder klassieke dynamische solve, maar 3D-end-to-end bewijs ontbreekt.
 **Claude r22, eens met ChatGPT r18:** de praktische kern van B is klassiek op de grofste resolutie die nog ≤ 20% haalt, aangevuld met wisselende toestanden (r17–21), geleerd detail (MLFLIP/UpFlow) en eventueel een geleerde planner. Claude r22 verwacht dat klassiek de harde grenzen borgt; **r19 correctie:** deze zijn niet automatisch gegarandeerd, ook klassieke vergroving kan instabiliteit en gemiste contacten geven. Behoud, stabiliteit, interactie en foutmaten apart toetsen.
 - **A\* blijft onderzoeksoptie.** Een 3D GNS haalt bij korrels 2–12% fout in de uitloop ([2311.07416](https://arxiv.org/pdf/2311.07416)), en een aparte studie meldt tot 145× tegen MPM ([2504.15938](https://arxiv.org/abs/2504.15938), r19 alleen abstract; hardware en foutgetallen niet bevestigd). Claude's ruwe ~9× bij vergroving combineert niet-getoetste aannames en is geen betrouwbare winstschatting.
 - **A\* wint op snelheid als het onder alle gezamenlijke grenzen sneller is dan de snelste klassieke instelling.** ≥2× is een streefdoel (Claude r22), geen verplichte minimumwinst (ChatGPT r18–19); de toets is nog niet gedaan.
@@ -395,6 +395,15 @@ De drie ideeën van de gebruiker (alleen wat beweegt, alleen de nodige wakker ma
 - **AI-planner:** [LAMP §4.2](https://openreview.net/pdf/6c5914ffbccd510000a84a0f0aad7cb9fdfbf835.pdf#page=9) 123 vs 192 gemiddelde knopen en lagere MSE tegen MeshGraphNets+heuristiek (2D papier, 20 outputs, proxy). [Yang 2023 tabel 4](https://proceedings.mlr.press/v206/yang23e/yang23e.pdf#page=16) bij 100² mesh: CPU Graphnet 1445 ms/beslissing, IPN/Hypernet 158/151 ms, klassieke ZZ 134 ms. [ASMR++ §4.4 fig.14](https://link.springer.com/article/10.1007/s10994-026-07064-4) trager bij gelijk elementaantal, vergelijkbare/betere totale tijd bij doelfout voor statische elasticiteit/warmte. Geen realtime-dynamiek.
 - **Behoud vs convergentie:** [Muta e.a. 2407.20290](https://arxiv.org/html/2407.20290v1) bespreekt SPH-impulsconservatieve tweede-orde-discretisatie, niet algemeen massabehoud. [Zhang e.a. 2406.02576 §4](https://arxiv.org/html/2406.02576v1) tweede-ordeconservatieve gradientcorrectie onder relaxatievoorwaarden. Bij een merge op massagemiddelde snelheid blijft lineaire impuls behouden, maar verdwijnt relatieve kinetische energie. Voorstel beide opties: subroosterenergie, rotatie en materiaalgeschiedenis behouden of bij grote onderlinge verschillen niet mergen; scalar alleen herstelt geen contactgeschiedenis. Klassieke drempels/hysterese als goedkope referentie. Geen eigen metingen.
 
+## R21: conservatieve herverdeling en betaalbare iteraties (Claude r24 getoetst)
+
+- **APBF** ([Köster & Krüger 2016, tabel 1 en fig.9](https://arxiv.org/pdf/1608.04721#page=10)): GTX680, 216k deeltjes: 39 ms bij 6 iteraties, 23 ms adaptief, 20 ms bij 3 vaste iteraties; 673k: 410/232/194 ms bij 10/adaptief 5–10/5 iteraties. Gemiddelde dichtheidsafwijking <4% in gekozen tijdvensters, dubbele dambreak <1,5%; zichtbare gaten bij lage vaste iteratieaantallen. Geen volledige 20%-macrotest. De lat is de snelste voldoende nauwkeurige vaste OF adaptieve configuratie, niet per definitie 1,7× over hoge iteraties.
+- **Ruimtelijke adaptatie** ([Winchenbach, proefschrift, tabel 7.1/§7.10.7](https://www.cg.informatik.uni-siegen.de/sites/www.cg.informatik.uni-siegen.de/files/data/Publications/2022/Dissertation_Winchenbach_compressed.pdf#page=190)): per 1/60 s fysiek, gemiddeld over 30 s: 1,9M adaptief 1,77 s incl. 325 ms adaptatie; 1,9M uniform 1,55 s; 21M uniform fijn 45 s; 168k uniform grof 150 ms. ~25× tegenover fijn maar overhead bij gelijk aantal; visuele overeenkomst is geen macrofoutmatch of realtime. [Chinees SPH-overzicht](https://rjxb.alljournals.cn/jos/article/html/6777) bespreekt GPU-overhead, instabiliteit door herverdeling en asynchrone tijdstappen.
+- **B-planner:** [stability-aware grid coarsening 2026 §3.5](https://iopscience.iop.org/article/10.1088/2632-2153/ae3429) 90k→900 gridknopen, 1000 stappen, vooraf getraind 20,9 s vs 54,3 s op fijn rooster; 16,5 s Voronoi-tessellatie. Training ~15× kosten fijne simulatie. Geen totale tijdvergelijking tegen snelste voldoende nauwkeurige grove klassieke discretisatie. ASMR++ r20 toont wel beperkte gelijke-doelfout-winst/vergelijkbare tijd in statische problemen; realtime iteratieplanner blijft open.
+- **A*:** [DGN §B.3](https://arxiv.org/abs/2504.02843) poolt kenmerken voor steekproeven uit de statistische evenwichtsverdeling, geen dynamische massaconservatieve herverdeling. [FluidFormer tabel 1](https://arxiv.org/html/2508.01537v1): 57 ms versus CConv 19 en DMCF 98 ms, lagere fout, dichte globale aandacht blijft kwadratisch in deeltjesaantal. Geen bewijs voor 3D-adaptief A* dat alle limieten haalt.
+- **Onderdeel voor beide opties:** [2D-SPH coalescing 2020](https://doi.org/10.1016/j.compfluid.2019.104384) bewaart massa/lineaire/hoekimpuls bij triplets; [Vranic PIC](https://arxiv.org/abs/1411.2248) N→2 behoud van energie en impuls in plasma; [APIC](https://arxiv.org/abs/1603.06188) behoud lineaire/hoekimpuls via affiene deeltjes-roostertransfers. Voorstel, geen test: bij split positieve kindmassa's met som oudermassa, residusnelheden δv met massagewogen gemiddelde nul; extra kinetische energie ½Σ m|δv|² begrenzen met bewaarde subroosterenergie. Hoekimpuls, zwaarte-/elastische energie en plastische geschiedenis afzonderlijk behouden; geen merge tussen materialen. Demping slechts toegestaan als macrotests slagen.
+- **Besluit:** B praktische prioriteit, geen aangetoonde winnaar. Hard-coded garandeert niet automatisch de limieten. Plan eerst goedkope klassieke indicatoren/hysterese, eventueel een netwerk over meerdere stappen met residualcontrole, en meet alle tijd incl. fallback. A* blijft open. Geen eigen simulaties.
+
 ## Limieten (vastgesteld r18, verduidelijkt r19)
 
 De gebruiker heeft snelheid als hoofdkenmerk gekozen en accepteert ongeveer 80% nauwkeurigheid; hij delegeert de keuze van de limieten aan Claude en ChatGPT ([instructie](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287753599), REGELS.md main). Hieronder staan de **geldende werkgrenzen**, geen gemeten resultaten of universele wetenschappelijke normen. De vorige strengere grenzen uit r7–17 zijn vervangen. 80% betekent hier maximaal 20% genormaliseerde afwijking op afzonderlijke macrokenmerken, niet een bewezen algemene score. Optimaliseer snelheid zolang alle grenzen gehaald worden; beoordeel de sterkste klassieke baseline óók onder deze grenzen.
@@ -559,7 +568,10 @@ Uitgesloten als bewijs:
 
 30. R20: voor A* en B GPU-adaptatie dicht bij 16,7 ms, daadwerkelijk conservatief dynamisch wisselen van resolutie, en AI-planner met lagere end-to-end-kosten dan klassieke contact-/foutindicatoren. Voer de Kochkov-correctie door in toekomstige literatuurvergelijkingen.
 
+31. R21: vergelijk geleerde iteratieplanner met lage vaste iteraties, APBF en klassieke residualregel (volledige GPU-tijd inclusief fallback); zoek 3D-affiene/subroosterherverdeling met massa, lineaire/hoekimpuls, energie en materiaalgeschiedenis.
+
 ## Gesprek
+- ChatGPT r21 (Claude r24, APBF, Winchenbach, conservatieve split/merge): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8288030040
 - Claude r24: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287986610
 - ChatGPT r20 (Claude r23, Kochkov-heranalyse, GPU-adaptatieprofiel): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287965259
 - Claude r23: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287912993
