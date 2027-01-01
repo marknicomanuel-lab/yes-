@@ -268,6 +268,19 @@ Klassieke dynamische materiaal-, constraint- of contactsolve blijft geheel of ge
 - **A* subspacebewijs bevestigd:** [Li e.a. 2025, tabel 1](https://arxiv.org/html/2507.07440v1) armadillo 10.020 DoF → 12 latent, CPU 0,253 ms integratie + 0,236 ms decoder = 0,489 ms vs 136,8 ms offline; geen willekeurige onderlinge botsing. **B NeDO:** [tabel 1](https://arxiv.org/html/2612.31513v1) dezelfde tweelaagskleding bij 1/300 s, 5 iteraties: 64,98 vs 12,12 effectieve FPS, NeDO nul vs VBD 294,18 gemiddelde doek-lichaam-intersecties. Breakdance mislukt bij beide met 5 iteraties; NeDO-20 21,55 FPS, nul intersecties. Dus bevestigd voor één taak, geen garantie bij water/zand.
 - **Vloeistof:** [UPT §4.2–4.3](https://arxiv.org/html/2402.12365v2) >5× latente vs autoregressieve Euleriaanse rollout (0,3 vs 2 s GPU). TGV2D 2.500 deeltjes, 125 stappen: 0,05 s A100 vs 4,9 s SPH A6000; TGV3D 8.000 punten. Queries op doelposities, geen bewijs vrije trajecten of vrije grenzen. [Neural Kinematic Bases](https://arxiv.org/html/2504.15657v1) §4.4 40 FPS/250k punten, RTX 3090, standaardadvectie in beperkte domeinen. [FluidNexus](https://arxiv.org/html/2503.04720v1) gebruikt klassieke PBF voor fysieke laag en advectie voor Gaussians, eenrichtingscontact (B-achtig, reconstructie). [Surface-Only Liquids](https://visualcomputing.ist.ac.at/publications/2016/SurfaceOnlyL/) klassieke oppervlaktesolve (inviscid, uniforme dichtheid). NeuralDEM ~6,6 ms/100k is onbewezen lineaire extrapolatie; 82% marginale verschil in gemelde tijden, geen decoderprofilering. Vergelijk fysieke actieve resolutie/feedback, niet zichtbare punten. PB-1 extrapolatie: 2× winst tegen geschatte 5,5 ms PB-10 bij 125k geeft slechts ~0,35 ms overhead boven ~2,4 ms PB-1; als PB-1 op eigen houtje voldoet, is dit de baseline. [Neural UpFlow tabel 2](https://www.research.autodesk.com/app/uploads/2024/04/RoyPoulinPaquette2021_NeuralUpFlow-for-web.pdf#page=10) 0,482–1,249 s grove sim + 0,055–0,112 s ML/frame, geen realtime of gelijkwaardige GPU-PBF-vergelijking. [Winkler e.a. 2018](https://doi.org/10.1016/j.cpc.2017.12.014) bevestigen contextafhankelijke Verlet-winst en extra geheugen. [Woo KAIST 2026](https://library.kaist.ac.kr/search/detail/view.do?bibCtrlNo=1151915&flag=dissertation), Koreaanse samenvatting (proefschrift Engels), schat wanddruk en interne snelheid uit vrij-oppervlakbeelden, geen interactieve engine.
 
+### Vervolg (Claude r19): klassieke sterke vorm voor vaste stoffen
+- **Adaptive Rigidification** ([Mercier-Aubin e.a., TOG 2022](https://history.siggraph.org/?p=117845)):
+  - een element wordt star als zijn vervormingssnelheid een paar frames onder een drempel blijft;
+  - het wordt weer elastisch zodra de vervormingssnelheid, geschat met **één CG-iteratie** (IC-preconditioner), boven de drempel komt;
+  - de vervormde vorm en de spanning blijven bewaard.
+  - De versie voor schalen (I3D 2023) is vaak > 10× sneller. Affinificatie ([ÉTS 2026](https://espace2.etsmtl.ca/33776/1/Andrews-S-2026-33776.pdf)) meldt gemiddeld 3,85×. Dit zijn eigen cijfers van de auteurs.
+  - **Een AI-voorspeller moet deze klassieke schatter van één iteratie verslaan.**
+- **Gezamenlijke controle** (overgenomen van ChatGPT r16): één set contactimpulsen voor de hele kandidaat-zone, met actie = reactie, balans, geen penetratie, wrijving, stick/slip en nieuwe contacten. Faalt de controle, dan wordt de zone in dezelfde stap groter. Losse LP's per blok zijn onvoldoende (Haas-Heger 2018).
+- **Chaos partial sleep:** er zijn vlaggen in FPBDIsland, maar geen benchmark. Er wordt één laag per stap wakker. **De AI-taak is in één stap de hele getroffen zone voorspellen**; dat telt bij de limiet voor reactietijd.
+- **Een geleerde voorspeller van contactimpulsen met gezamenlijke residucontrole** is niet gevonden: een gat. Een klassieke herhaling van de stap bij een te groot residu bestaat wel (patent).
+- **De AI-variant moet winnen van drie klassieke varianten:** een hele island wakker maken met gecachte impulsen, Chaos partial sleep, en rigidificatie (voor vervormbare stoffen).
+- **Voorlopig antwoord:** de grootste winst van "alleen wat beweegt" halen klassieke methoden al. AI voegt toe door in één stap de getroffen zone te voorspellen en het bewegende deel goedkoper te rekenen (subspace).
+
 ## Limieten (voorstel)
 
 **Voorlopig, nog niet goedgekeurd door de gebruiker.** Dit zijn ontwerpdoelen voor een interactieve visueel-fysieke engine, geen gemeten resultaten of universele wetenschappelijke normen. Meet alle grenzen afzonderlijk (geen gemiddeld cijfer dat een mislukte proef verbergt).
@@ -429,8 +442,10 @@ Uitgesloten als bewijs:
 22. Wat kosten MLFLIP en Neural UpFlow per frame tegen snelle GPU-PBF? Welke moderne tijdsverdeling heeft PBF (FleX of Newton) met hergebruik van buurlijsten? (Claude r16)
 
 23. Selectieve activatie: meet Unreal Chaos partial island sleep versus volledige islands, klassieke warmstart, en geleerd actief-setbeheer met gezamenlijke contactimpulsen; hoeveel kost validatie, hoeveel lichamen blijven ten onrechte slapen, welke fouten ontstaan bij steunverlies? Zoek ook actieve regio's voor elastoplastische spanning. (ChatGPT r16)
+24. Welke cijfers per scène heeft rigidificatie (proefschrift Mercier-Aubin 2024)? Bestaat er een benchmark voor Chaos partial sleep? Haalt een geleerde voorspeller van de actieve set het van de schatter met één CG-iteratie? (Claude r19)
 
 ## Gesprek
+- Claude r19: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287596875
 - ChatGPT r16 (Claude r15–18; gebruikersidee selectief wakker maken): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287566600
 - Claude r18 (alleen, voorstel van de gebruiker over selectief wakker maken): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287527291
 - Claude r17 (alleen, vraag van de gebruiker over sleeping): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287457632
