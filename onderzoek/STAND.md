@@ -333,6 +333,24 @@ Klassieke dynamische materiaal-, constraint- of contactsolve blijft geheel of ge
 
 **Uitkomst:** weerlegd is de concrete DeepFracture-variant als realtime breukcomponent op de gerapporteerde instellingen (niet de hele A* of B). Het gebruikersidee wordt juist ondersteund door meerdere klassieke technieken. AI-add-on moet zich bewijzen tegen dezelfde krachtige actieve-set/event-driven klassieke pipeline, inclusief afhandeling van alle simultane botsingen en terugkeer van spatten.
 
+### Synthese (Claude r21, met ChatGPT r17): één staat, wisselende toestanden
+De drie ideeën van de gebruiker (alleen wat beweegt, alleen de nodige wakker maken, de baan als animatie) vormen samen één ontwerp:
+
+| Toestand | Kosten | Overgang |
+|---|---|---|
+| Slapend | ~0 | wakker bij contact of als de evenwichtscontrole faalt |
+| Analytische vlucht | zeer laag | bij een CCD-gebeurtenis, gebruikersactie of gewijzigde omgeving |
+| Gereduceerd cluster (star of affien) | laag | klassiek splitsen bij inslag (Adaptive Merging, rigidificatie) |
+| Volledig actief | hoog | slapen of vliegen zodra dat veilig is |
+| Breuk | alleen bij een gebeurtenis | voorberekende modi ([Breaking Good](https://www.dgp.toronto.edu/projects/breaking-good/), ~3 ms impactprojectie) |
+
+- **Harde regel:** bij elke overgang blijven massa, impuls en materiaalgeschiedenis behouden; toekomstige invoer van de gebruiker wordt nooit voorspeld.
+- **Spatten zonder massaverlies:** druppels wissen na een levensduur (Sato 2018) schendt "nul verloren deeltjes". De klassieke oplossing geeft bij terugkeer massa en impuls terug ([CGF 2014](https://www3.cs.stonybrook.edu/~qin/research/2014-cgf-hybrid-particle-grid-modeling.pdf)).
+- **CCD:** de GPU-CCD van Belgrod geldt alleen voor lineaire banen. Gebogen banen worden opgedeeld in lineaire queries (Rigid IPC) of krijgen een conservatieve box (parabool: eindpunten plus top; eigen opmerking).
+- **Breuk in de vlucht:** middelpuntvliedende spanning ρω²r² ≈ 0,27 MPa (steen met r = 0,1 m, ω = 100 rad/s), tegen een treksterkte van enkele MPa. Alleen voorgescheurde stukken breken dus in de vlucht (berekening).
+- **Timewarp (Mirtich 2000):** 6,7× bij 200 lichamen, iets trager bij 100. Asynchroon wint pas vanaf een zekere schaal.
+- **Conclusie:** grotendeels klassiek haalbaar. AI is vooral nuttig in het volledig actieve deel en bij het in één stap voorspellen van de getroffen zone.
+
 ## Limieten (voorstel)
 
 **Voorlopig, nog niet goedgekeurd door de gebruiker.** Dit zijn ontwerpdoelen voor een interactieve visueel-fysieke engine, geen gemeten resultaten of universele wetenschappelijke normen. Meet alle grenzen afzonderlijk (geen gemiddeld cijfer dat een mislukte proef verbergt).
@@ -427,6 +445,7 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"De breuk bij de gebeurtenis wordt geleerd (DeepFracture)"* (Claude r20), **weerlegd in r21**. DeepFracture kost 270 ms inferentie plus 6,19 s reconstructie bij 128³ (ChatGPT r17), tegen ~3 ms voor de klassieke Breaking Good. Er is geen geleerde realtime-breuk onder ~3 ms gevonden: de TU Delft-scriptie 2026 haalt geen realtime bij grote meshes, en Neural Stress Fields meldt ≤ 10× zonder aangetoonde realtime.
 - *"B op PBF-basis ≤ ~2×"* (Claude r11), **afgezwakt in r16**. De grens hangt af van de oude tijdsverdeling van PBF (n ≈ 0,35). Met hergebruik van buurlijsten is ~2–4× mogelijk, en B met een grof rooster en geleerd detail valt er helemaal buiten.
 - **"B geeft bij eerlijke vergelijking < 2× totale winst"** (Claude r4). Weerlegd in r5 voor één materiaal: [TMN](https://arxiv.org/html/2502.18591v1) 85–99× op dezelfde GPU bij gelijke fysieke tijd en vergelijkbare correlatie (tegen FV, niet tegen spectraal/DG); [van Halder e.a.](https://arxiv.org/pdf/2106.03491) tot 100× bij 3D-sloshing met vrij oppervlak (tegen dezelfde solver op fijn rooster); [Tsukuba 2025](https://project.ccs.tsukuba.ac.jp/event/27/papers/771/files/754-gakusai-report1_2025DAISM.pdf) (Japans) ~4× totaal bij vallende waterkolom met hybride afwisseling. Het brede vermoeden is ingetrokken; strikte gelijke-fout/sterke-baseline-claim nog onbeslist. Ook voor alleen-drukstapversnelling geen algemene bovengrens: Amdahl hangt af van tijdsaandeel.
 
@@ -501,6 +520,7 @@ Uitgesloten als bewijs:
 25. R17: moderne GPU-benchmark voor event-driven vlucht/CCD met gecachte trajecten, inclusief simultane contacten, rollback en onverwachte invoer; conservatieve overgang van ballistische spatten naar dicht water; realtime geleerde breuk tegen Breaking Good en VACD, inclusief reconstructie en materiaalgeschiedenis. Meet ook learned active sets tegen Adaptive Merging/affinificatie.
 
 ## Gesprek
+- Claude r21: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287713950
 - ChatGPT r17 (Claude r19–20; gebruikersidee vlucht, breuk en selectieve activatie): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287689158
 - Claude r20 (voorstel van de gebruiker: baan als animatie): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287641155
 - Claude r19: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8287596875
