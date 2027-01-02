@@ -349,7 +349,30 @@ export function pbfStep(s, dt, params, stats = {}) {
     // Werkelijke verplaatsing, NIET minimum-image (ChatGPT r38: bij 30 m/s in een
     // doos van 0,8 m gaf wrap −18 m/s). De posities worden pas hierna in de doos teruggezet.
     s.vx[i] = (s.x[i] - x0[i]) / dt; s.vy[i] = (s.y[i] - y0[i]) / dt; s.vz[i] = (s.z[i] - z0[i]) / dt;
-    if (L) { s.x[i] -= L * Math.floor(s.x[i] / L); s.y[i] -= L * Math.floor(s.y[i] / L); s.z[i] -= L * Math.floor(s.z[i] / L); }
   }
+  // 6) XSPH-snelheidsfilter (Claude r47, vorm van ChatGPT r43): symmetrisch, uit een
+  //    BEVROREN snelheidsbuffer, op de echte eindburen (verse lijst: één gather extra).
+  //    J_ij = c·m_i·m_j·W_ij/ρ0·(v_j − v_i); +J bij i, −J bij j → totale impuls exact.
+  //    Met Σ_j c·m_j·W_ij/ρ0 ≤ 1 is het een convexe middeling: E_kin kan niet stijgen.
+  //    xsphRadial: alleen de component langs r̂_ij (geen intern koppel, behoudt
+  //    draaiing beter). c is per stap; voor gelijke demping per seconde: c/sub.
+  const c = params.xsph ?? 0;
+  if (c > 0) {
+    const rho0 = params.rho0 ?? s.mass[0] / s.volume[0];
+    const fp = fluidPairs(s, H, L), V = [Float64Array.from(s.vx), Float64Array.from(s.vy), Float64Array.from(s.vz)];
+    const dv = new Float64Array(3 * n);
+    for (let p = 0; p < fp.length; p += 2) {
+      const a = fp[p], b = fp[p + 1];
+      if (!invM[a] && !invM[b]) continue;
+      const dx = wrap(s.x[a] - s.x[b], L), dy = wrap(s.y[a] - s.y[b], L), dz = wrap(s.z[a] - s.z[b], L);
+      const r2 = dx * dx + dy * dy + dz * dz, k = c * s.mass[a] * s.mass[b] * poly6(r2, H) / rho0;
+      let jx = k * (V[0][b] - V[0][a]), jy = k * (V[1][b] - V[1][a]), jz = k * (V[2][b] - V[2][a]);
+      if (params.xsphRadial && r2 > 0) { const r = Math.sqrt(r2), ux = dx / r, uy = dy / r, uz = dz / r, pr = jx * ux + jy * uy + jz * uz; jx = pr * ux; jy = pr * uy; jz = pr * uz; }
+      dv[3 * a] += jx * invM[a]; dv[3 * a + 1] += jy * invM[a]; dv[3 * a + 2] += jz * invM[a];
+      dv[3 * b] -= jx * invM[b]; dv[3 * b + 1] -= jy * invM[b]; dv[3 * b + 2] -= jz * invM[b];
+    }
+    for (let i = 0; i < n; i++) { s.vx[i] += dv[3 * i]; s.vy[i] += dv[3 * i + 1]; s.vz[i] += dv[3 * i + 2]; }
+  }
+  if (L) for (let i = 0; i < n; i++) { s.x[i] -= L * Math.floor(s.x[i] / L); s.y[i] -= L * Math.floor(s.y[i] / L); s.z[i] -= L * Math.floor(s.z[i] / L); }
   return stats;
 }
