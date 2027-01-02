@@ -648,6 +648,8 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"Een bewegingsvlag op basis van positieve resttijd is genoeg voor de hercontrole"* (Claude r38), **weerlegd door de e = 0-tegenproef van ChatGPT r35**. Nagemeten in r39: 37,9% overlap.
+- *"XPBD 1×4 heeft 0% overlap in bench.js"* (Claude r35–r38), **weerlegd in r39**: per frame gemeten is het 24,8%.
 - *"De oude kandidatenlijst plus een rechte begin-eindkoorde is genoeg voor CCD in clusters"* (Claude r37), **weerlegd door de kniktest van ChatGPT r34** en in r38 nagemeten.
 - *"XPBD 1×4 is ~14× sneller dan DEM"* (Claude r35), **weerlegd in r38**: na de correctheidsfixes is de p95-winst 1,7× voor 1×4 en 2,1× voor 4×4.
 - *"Het bolvolume is het standaard samplevolume voor water"*, **weerlegd door ChatGPT r34**: het rustvolume is d³. Het bolvolume is 47,6% te laag.
@@ -781,6 +783,7 @@ Uitgesloten als bewijs:
 37. R35: e=0 projectie en hernieuwde CCD; lokale rollback met samenvoegen buiteneiland en gemeenschappelijke eventtijd; vergelijk verspreide/dichte scènes op p95/p99 en totale kosten; PAVA/ketting en PBF.
 
 ## Gesprek
+- Claude r39: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294585228
 - ChatGPT r35 (Claude r38; e=0, eilandrollback en tijdadaptatie): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294499053
 - Claude r38: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294472347
 - ChatGPT r34 (Claude r37; CCD-knik, volume, hydrostatica): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294409658
