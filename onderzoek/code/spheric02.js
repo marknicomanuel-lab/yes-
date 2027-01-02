@@ -38,22 +38,24 @@ const probes = { H1: 0.496, H2: 0.992, H3: 1.488, H4: 2.638 };
 const FP = 0.05;
 const height = px => { const ys = []; for (let i = 0; i < nw; i++) if (Math.abs(s.x[i] - px) < FP && Math.abs(s.z[i] - 0.5) < FP) ys.push(s.y[i]); ys.sort((a, b) => a - b);
   if (!ys.length || ys[0] > 1.5 * d) return 0; let top = ys[0]; for (const y of ys) { if (y - top > 1.5 * d) break; top = y; } return top + d / 2; };
+const stats = { Jfixed: new Float64Array(3 * n) }, Fx = []; let JxFrame = 0;
 const rows = [], all = [], arrive = {}; let tms = 0, inBox = 0, frames = 0; // frames: expliciete teller (r58: tms/rows/6 was fout)
 for (let f = 0; f * FRAME_DT < T; f++) {
   const t0 = performance.now();
   for (let k = 0; k < sub; k++) {
-    pbfStep(s, dt, P);
+    pbfStep(s, dt, P, stats); for (let q = nw; q < n; q++) JxFrame += stats.Jfixed[3 * q]; // directe impuls op de doos (x)
     for (let i = 0; i < nw; i++) { // water uit de doos duwen, naar het dichtstbijzijnde vlak
       const x = s.x[i], y = s.y[i], z = s.z[i];
       if (x <= box.x0 || x >= box.x1 || z <= box.z0 || z >= box.z1 || y >= box.y1) continue;
       inBox++;
       const c = [[x - box.x0, 'x', box.x0], [box.x1 - x, 'x', box.x1], [z - box.z0, 'z', box.z0], [box.z1 - z, 'z', box.z1], [box.y1 - y, 'y', box.y1]].sort((a, b) => a[0] - b[0])[0];
       const v = c[1] === 'x' ? 'vx' : c[1] === 'z' ? 'vz' : 'vy';
+      if (c[1] === 'x') JxFrame -= s.mass[i] * (c[2] - x) / dt; // wegduwen: tegenimpuls op de doos
       s[c[1]][i] = c[2]; s[v][i] = 0;
     }
     bnd.forEach(([x, y, z], k) => { const i = nw + k; s.x[i] = x; s.y[i] = y; s.z[i] = z; s.vx[i] = s.vy[i] = s.vz[i] = 0; });
   }
-  tms += performance.now() - t0; frames++;
+  tms += performance.now() - t0; frames++; Fx.push([(f + 1) * FRAME_DT, JxFrame / FRAME_DT]); JxFrame = 0;
   const t = (f + 1) * FRAME_DT, hs = Object.fromEntries(Object.entries(probes).map(([k, x]) => [k, height(x)]));
   for (const k of ['H1', 'H2', 'H3']) if (arrive[k] === undefined && hs[k] > 0.02) arrive[k] = t;
   all.push([t, hs]); if ((f + 1) % 3 === 0) rows.push([t, hs]);
@@ -78,3 +80,11 @@ for (const [k, x] of Object.entries(probes)) {
 console.log('t (s) | sim H(x=1,488) H(0,992) H(0,496) H(2,638) | meting idem');
 for (const [t, h] of rows) if (Math.round(t * 20) % 10 === 0) console.log(`${t.toFixed(2)} | ${['H3', 'H2', 'H1', 'H4'].map(k => h[k].toFixed(3)).join(' ')} | ${[1.488, 0.992, 0.496, 2.638].map(x => (expAt(t, EXPCOL[x]) ?? NaN).toFixed(3)).join(' ')}`);
 console.log(`water in de doos geduwd: ${inBox}×`);
+
+// Kracht op de doos in −x (de stroming komt van +x) en gemiddelde druk op het voorvlak (0,403 × 0,161 m²).
+// Indicatief: P1 is LOKAAL (laag, y = 0,021) en dus hoger dan het vlakgemiddelde.
+const A = (box.z1 - box.z0) * box.y1, pk = Fx.reduce((m, [t, F]) => (-F > m[1] ? [t, -F] : m), [0, 0]);
+const avgWin = (t0, t1) => { const w = Fx.filter(([t]) => t >= t0 && t < t1); return -w.reduce((a, [, F]) => a + F, 0) / w.length; };
+console.log(`kracht op de doos: piek ${pk[1].toFixed(0)} N bij ${pk[0].toFixed(3)} s (vlakgemiddelde ${(pk[1] / A / 1000).toFixed(1)} kPa); gemiddeld 0,4–0,6 s ${(avgWin(0.4, 0.6) / A / 1000).toFixed(1)} kPa, 1–2 s ${(avgWin(1, 2) / A / 1000).toFixed(1)} kPa`);
+const P1 = t0 => { const w = EXP.filter(r => r[0] >= t0[0] && r[0] < t0[1]); return w.reduce((a, r) => a + r[1], 0) / w.length / 1000; };
+console.log(`meting P1 (lokaal, 0,05-s-bins): 0,4–0,6 s ${P1([0.4, 0.6]).toFixed(1)} kPa, 1–2 s ${P1([1, 2]).toFixed(1)} kPa (ruwe piek 11,2 kPa bij 0,415 s)`);

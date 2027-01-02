@@ -79,7 +79,11 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
     | 2,638 (H4) | 18% / 8,2% | **16% / 7,1%** | — |
 
     **Fijner is overal beter**, maar op de hoofdmaat zitten nog 2 van de 4 probes boven 20%, dus **nog geen PASS**. Aankomst 0,03–0,05 s te laat, deels omdat de drempel van 2 cm onder d/2 ligt.
-- **Open:** druk P1–P4 (PBF heeft geen druk; via de directe impuls per oppervlak, zie float.js), d = 0,025 (~60k deeltjes, ~20 min CPU).
+- **Kracht op de doos (r58, indicatief, d = 0,05):** directe impuls (`stats.Jfixed`) plus de tegenimpuls van het wegduwen.
+  - Piek 293 N bij 0,55 s; vlakgemiddelde druk 4,5 kPa in de piek, 2,5 kPa over 0,4–0,6 s en 0,8 kPa over 1–2 s.
+  - Meting P1 (lokaal, laag): 6,5 en 2,9 kPa, ruwe piek 11,2 kPa bij 0,415 s.
+  - Niet gelijkwaardig (vlakgemiddelde tegen een punt laag op het vlak), maar de simulatie lijkt **te laag en te laat** (piek 0,14 s later).
+- **Open:** lokale druk bij P1–P4 (impuls per klein oppervlak rond het sensorpunt), d = 0,025 (~60k deeltjes, ~20 min CPU).
 
 ## Browserdemo (r54, `demo/`)
 - Stap 1, CPU: dezelfde modules (`../code/pbf.js`) in de browser, met een canvas-zijaanzicht. 1728 waterdeeltjes + bol: **26,6 ms/frame** simulatie, 27 fps (headless Chromium, één kern). De bol komt na de dambreak drijvend tot rust.
