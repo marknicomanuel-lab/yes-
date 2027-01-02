@@ -73,6 +73,7 @@ const PF = [], FACEV = [], FTR = [], runup = [], rows = [], all = [], arrive = {
 if (+process.env.SETTLE > 0) { let xmin = Infinity; for (let i = 0; i < nw; i++) xmin = Math.min(xmin, s.x[i]); const gate = { n: [1, 0, 0], o: xmin - d / 2 }; /* x ≥ poort */ walls.push(gate);
   for (let f = 0; f * FRAME_DT < +process.env.SETTLE; f++) { for (let k = 0; k < sub; k++) pbfStep(s, dt, P, stats); for (let i = 0; i < nw; i++) { s.vx[i] *= 0.5; s.vy[i] *= 0.5; s.vz[i] *= 0.5; } }
   walls.pop(); for (let i = 0; i < nw; i++) s.vx[i] = s.vy[i] = s.vz[i] = 0; let ym = 0; for (let i = 0; i < nw; i++) ym = Math.max(ym, s.y[i]); console.log(`bezonken ${process.env.SETTLE} s achter poort x ${(xmin - d / 2).toFixed(3)}; hoogste deeltje ${ym.toFixed(3)} m`); }
+const PPT = process.env.PROBE === 'punt' ? [0, 0, 0, 0] : null;
 for (let f = 0; f * FRAME_DT < T; f++) {
   const t0 = performance.now();
   for (let k = 0; k < sub; k++) {
@@ -80,6 +81,17 @@ for (let f = 0; f * FRAME_DT < T; f++) {
     pbfStep(s, dt, P, stats); for (let q = nw; q < n; q++) JxFrame += stats.Jfixed[3 * q]; // directe impuls op de doos (x)
     if (ANA) { for (let f = 0; f < 6; f++) JxFrame -= SOL[0].J[3 * f]; JcFrame += SOL[0].Jc[1]; } // impuls op de doos = −impuls op het water
     sens.forEach((q, m) => { Jsens[m] += stats.Jfixed[3 * q]; });
+    if (PPT) { /* r73 (ChatGPT r58/r59): puntprobe zoals bij DFSPH: p_i = −Λ_i ρ0 /(m_i dt²) (PBF-multiplier ↔ SPH-drukstap), Shepard Poly6 steun 2d rond (x_vlak + d/2, y_s, z0 + 0,176), per substap, alleen de overlap met 0,40–0,60 s */
+      const tt = (f * sub + k + 1) * dt, w0 = Math.max(0, Math.min(tt, 0.6) - Math.max(tt - dt, 0.4)), L = s._pbfLam, R2 = 4 * d * d;
+      [0.021, 0.061, 0.101, 0.141].forEach((yy, m) => { let sw = 0, sp = 0; const qx = box.x1 + d / 2, qz = box.z0 + 0.176;
+        for (let i = 0; i < nw; i++) { const r2 = (s.x[i] - qx) ** 2 + (s.y[i] - yy) ** 2 + (s.z[i] - qz) ** 2; if (r2 >= R2) continue; const w = (R2 - r2) ** 3; sw += w; sp += w * (-L[i] * 1000 / (s.mass[i] * dt * dt)); }
+        PPT[m] += (sw > 0 ? sp / sw : 0) * w0; });
+      if (process.env.PCAL && f === 3 && k === sub - 1) { /* r73: kalibratie in de kolom (t ≈ 0,067 s), zoals bij DFSPH */
+        let top = 0; for (let i = 0; i < nw; i++) if (s.x[i] > 2.9 && Math.abs(s.z[i] - 0.5) < 0.1) top = Math.max(top, s.y[i]); top += d / 2;
+        console.log('kalibratie kolom: ' + [0.05, 0.15, 0.3].map(yy => { let sw = 0, sp = 0; for (let i = 0; i < nw; i++) { const r2 = (s.x[i] - 3.0) ** 2 + (s.y[i] - yy) ** 2 + (s.z[i] - 0.5) ** 2; if (r2 >= R2) continue; const w = (R2 - r2) ** 3; sw += w; sp += w * (-L[i] * 1000 / (s.mass[i] * dt * dt)); }
+          return `y ${yy}: hydrostatisch ${(1000 * 9.81 * (top - yy)).toFixed(0)} Pa, B ${(sp / sw).toFixed(0)} Pa`; }).join(' | '));
+      }
+    }
     for (let i = 0; i < (ANA ? 0 : nw); i++) { // water uit de doos duwen, naar het dichtstbijzijnde vlak
       const x = s.x[i], y = s.y[i], z = s.z[i];
       if (x <= box.x0 || x >= box.x1 || z <= box.z0 || z >= box.z1 || y >= box.y1) continue;
@@ -165,4 +177,5 @@ for (let m = 0; m < 4; m++) {
 if (process.env.FRONT) { const x0 = LX - Math.round(1.228 / d) * d, h0 = 0.55, Ts = Math.sqrt(9.81 / h0); console.log(`genormaliseerd front (probe-definitie, poort x ${x0.toFixed(3)}): ` + PF.filter((_, k) => k % 3 === 2).map(([t, x]) => `T ${(t * Ts).toFixed(2)} X ${((x0 - x) / h0).toFixed(2)}`).join(' | ') + ` || meting (aankomst > 2 cm): T ${(0.218 * Ts).toFixed(2)} X ${((x0 - 1.488) / h0).toFixed(2)}, T ${(0.368 * Ts).toFixed(2)} X ${((x0 - 0.992) / h0).toFixed(2)}`); }
 if (process.env.FRONT) console.log('hoogte H3/H2 sim (±0,025 s) tegen meting (mm): ' + EXP.filter(r => r[0] >= 0.2 && r[0] <= Math.min(T, 0.6) + 1e-9).map(r => `${r[0].toFixed(2)} H3 ${(1000 * simAvg(r[0], 'H3')).toFixed(0)}/${(1000 * r[2]).toFixed(0)} H2 ${(1000 * simAvg(r[0], 'H2')).toFixed(0)}/${(1000 * r[3]).toFixed(0)}`).join(' | '));
 console.log('stroming vóór het vlak bij P3/P4 (t, n, vx, vy m/s): ' + FACEV.filter(([t]) => t >= 0.42 && t <= 0.62).map(([t, c, a, b]) => `${t.toFixed(3)} ${c} ${a.toFixed(2)} ${b.toFixed(2)}`).join(' | '));
+if (T >= 0.6 && PPT) console.log(`drukimpuls puntprobe 0,40–0,60 s (Pa·s), sim / meting: ${PPT.map((a, m) => `P${m + 1} ${a.toFixed(0)} / ${IMP[m][1].toFixed(0)} (${(100 * a / IMP[m][1]).toFixed(0)}%)`).join(', ')}`);
 if (T >= 0.6) console.log(`drukimpuls 0,40–0,60 s (Pa·s), sim / meting: ${IMP.map(([a, b], m) => `P${m + 1} ${a.toFixed(0)} / ${b.toFixed(0)} (${(100 * a / b).toFixed(0)}%)`).join(', ')}`);

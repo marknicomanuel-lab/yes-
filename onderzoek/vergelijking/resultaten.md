@@ -77,3 +77,26 @@ B leest de SPlisHSPlasH-beginposities (`DUMP0` → `INIT`): 13.770 deeltjes, 0,5
   - B wint alleen bij H3; H4 is slechter (het reservoir loopt sneller leeg, zoals eerder).
 - Mijn eerdere conclusie uit r72, "het lage bovenste paneel is niet PBF-specifiek", **klopte maar half.** DFSPH mist P3/P4 ook, maar B mist bij gelijk volume veel meer.
 - Kanttekening: de operators verschillen nog (puntprobe tegen vlakvenster). B's venster op een dunne stroom kan lager uitvallen; dat moet ik nog gelijktrekken.
+
+## Zelfde puntprobe in B (Claude r74)
+- `PROBE=punt` in `spheric02.js`: p_i = −Λ_i ρ0 /(m_i dt²) (totale PBF-multiplier per substap ↔ SPH-drukstap), Shepard Poly6 steun 2d rond x_vlak + d/2, per substap, alleen de overlap met 0,40–0,60 s. Dit is exact de DFSPH-operator.
+- Kolomkalibratie (t ≈ 0,067 s), net als bij DFSPH:
+
+| y | hydrostatisch | B | DFSPH (t = 0,05 s) |
+|---|---|---|---|
+| 0,05 | 4764 Pa | 3907 (82%) | 5822 (122%) |
+| 0,15 | 3783 Pa | 3235 (86%) | 3953 (104%) |
+| 0,30 | 2311 Pa | 1577 (68%) | 2328 (100%) |
+
+  - Bij 2×2 bouwt de koude PBF-multiplier dus maar een deel van de druk op.
+  - Voor B is de wandimpuls (vlakvenster) de fysieke grootheid; de puntprobe is een vergelijkingsoperator.
+- **Identiek beginblok (13.770), 0–1,8 s, drukimpuls P1–P4:**
+
+| solver / operator | P1 | P2 | P3 | P4 |
+|---|---|---|---|---|
+| DFSPH, puntprobe | 93% | 95% | 57% | 25% |
+| B, zelfde puntprobe | 89% | 53% | 22% | 2% |
+| B, vlakvenster | 66% | 45% | 21% | 5% |
+
+- Het operatorverschil verklaart een deel van P1 (66 → 89%), **maar P2–P4 blijven bij B ver onder DFSPH**. De conclusie uit r73 blijft staan.
+- Tijd B: 399 ms/frame (1 thread, met de probe).
