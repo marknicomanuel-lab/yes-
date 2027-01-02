@@ -29,7 +29,15 @@ def cb():  # na elke tijdstap (binnen run(), zodat de randsimulator is opgezet)
   state['steps'] += 1
   if tm.getTime() >= state['nxt'] - 1e-9 and os.environ.get('NOREAD'): state['rows'].append((tm.getTime(), {'H1': 0, 'H2': 0, 'H3': 0, 'H4': 0})); state['nxt'] += 1 / 60; return  # r70: overheadmeting zonder uitlezen
   if tm.getTime() >= state['nxt'] - 1e-9:
-    X = np.array([fm.getPosition(i) for i in range(state['n'])]); state['rows'].append((tm.getTime(), heights(X))); state['nxt'] += 1 / 60
+    X = np.array([fm.getPosition(i) for i in range(state['n'])]); h = heights(X)
+    if os.environ.get('PRESS'):  # r71: druk P1–P4, Shepard-interpolatie (Poly6 over 2d) op 1 d vóór het voorvlak
+      pr = np.array(fm.getFieldBuffer('p / rho^2')) if hasattr(fm, 'getFieldBuffer') else None
+      rho = np.array([fm.getDensity(i) for i in range(state['n'])]); p = pr[:state['n']] * rho ** 2 if pr is not None else np.zeros(state['n'])
+      R = 2 * d
+      for m, yy in enumerate([0.021, 0.061, 0.101, 0.141]):
+        q = np.array([box['x1'] + d, yy, box['z0'] + 0.176]); r2 = ((X - q) ** 2).sum(1); w = np.clip(R * R - r2, 0, None) ** 3
+        h[f'P{m + 1}'] = float((w * p).sum() / w.sum()) if w.sum() > 0 else 0.0
+    state['rows'].append((tm.getTime(), h)); state['nxt'] += 1 / 60
 FP = 0.05
 def heights(X):
   res = {}
@@ -48,5 +56,5 @@ wall = time.time() - t0
 print(f'klaar: {T} s sim in {wall:.1f} s wandtijd ({1000 * wall / max(1, len(rows)):.0f} ms per frame van 1/60 s, {steps} stappen, gem. dt {T / steps * 1000:.2f} ms)', flush=True)
 if out:
   with open(out, 'w') as f:
-    f.write('t,H1,H2,H3,H4\n')
-    for t, h in rows: f.write(f"{t:.4f},{h['H1']:.4f},{h['H2']:.4f},{h['H3']:.4f},{h['H4']:.4f}\n")
+    P = os.environ.get('PRESS'); f.write('t,H1,H2,H3,H4' + (',P1,P2,P3,P4' if P else '') + '\n')
+    for t, h in rows: f.write(f"{t:.4f},{h['H1']:.4f},{h['H2']:.4f},{h['H3']:.4f},{h['H4']:.4f}" + (''.join(f",{h[f'P{m}']:.1f}" for m in range(1, 5)) if P else '') + "\n")
