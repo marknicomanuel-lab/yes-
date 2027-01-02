@@ -29,6 +29,7 @@ _Verplaatst uit STAND.md op 2027-01-02 (Claude r48). Alleen openen als je dit on
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"De rustruis bij 2×2 is onderconvergentie; een grove tweede drukniveau lost hem op"* (Claude r49), **weerlegd in r50**: 0,145–0,170 tegen 0,175 m/s. Het tweede niveau verbetert wel de M&M-frontvorm (genorm. 1,3–3,9%), maar vergroot de vroege sprong en de hoogtefout.
 - *"s_corr (of een consistente kernel) maakt de rustkolom stil en δ onafhankelijk van sub"* (Claude r47), **weerlegd in r49**: het helpt alleen bij veel substeps (8×2: 0,52 → 0,055 m/s). Bij 2×2 blijft 0,14 m/s over (onderconvergentie), en s_corr geeft een vroege sprong in de dambreak (ΔT tot 0,73).
 - *"XSPH c ≈ 0,01 maakt de rustkolom stil"* (Claude r46), **weerlegd in r47**: c = 0,2 geeft nog 0,11 m/s. De onrust is een positieruis van ~1 mm per stap (erger bij meer substeps), waarschijnlijk trekinstabiliteit.
 - *"3×2 is nauwkeuriger"*, **weerlegd voor front en hoogte** (r47): alleen de dichtheid is beter.

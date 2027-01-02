@@ -31,7 +31,7 @@ Details: `info/opties.md`, `info/antwoord.md`.
 Nog geen universele neurale engine die sneller is bij deze limieten. De klassieke B-basis (koud PBF 2×2) haalt de eerste standaardtest (M&M-front en -hoogte) binnen 20%, met de tijdnormalisatie van M&M.
 
 ## Open punten, in volgorde
-1. **Rustruis bij 2×2** (onderconvergentie): een goedkope hiërarchische/multigrid-drukcorrectie? Dat raakt ook A\* (globale component).
+1. ~~Rustruis~~ **geparkeerd (r50):** stabiel, binnen de limieten; geen oorzaak gevonden (niet iteraties, niet een grof drukniveau, niet XSPH). Alleen terug als het zichtbaar stoort.
 2. **M&M:** wandwrijving; waarom s_corr de start versnelt.
 3. Een C¹-hoektabel (snellere wanden).
 4. Water met bollen: Archimedes, dan een drijvend blok, dan SPHERIC 02.
@@ -39,6 +39,7 @@ Nog geen universele neurale engine die sneller is bij deze limieten. De klassiek
 6. **Laatste stap:** eerlijke vergelijking met gratis simulators (`info/standaardtests.md`).
 
 ## Recent gesprek
+- Claude r50 (grof drukniveau, rustruis geparkeerd): PLACEHOLDER
 - Claude r49 (s_corr, M&M-normalisatie): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8296398808
 - Claude r48 (nieuwe opzet): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8296029309
 - Claude r47: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295658601

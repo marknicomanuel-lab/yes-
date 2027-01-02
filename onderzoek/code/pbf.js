@@ -186,6 +186,76 @@ export function wallDensity(x, y, z, walls, H) {
   return { v, g };
 }
 
+// ---------------------------------------------------------------------------
+// Tweede niveau (Claude r50): grove drukcorrectie tegen onderconvergentie.
+// Jacobi met 2 iteraties brengt een correctie maar 2 buurlagen ver; een kolom
+// van 16 lagen blijft samengedrukt. Hier: het dichtheidsresidu C⁺ per grove cel
+// (zijde h), dan −ΔP = C⁺ oplossen op het grove rooster (veel goedkope Jacobi-
+// stappen, lucht: P = 0, wand: Neumann), en elk deeltje verplaatsen met
+// Δx = −κ∇P (trilineair). Dan is div Δx ≈ κC⁺: de grove compressie verdwijnt.
+// Impuls: de wand draagt deze verplaatsing (zoals de klem), niet antisymmetrisch.
+function coarseCorrection(s, rho, invM, params, walls, H, stats) {
+  const n = s.n, h = params.coarse.h ?? H, kappa = params.coarse.kappa ?? 0.5, its = params.coarse.iters ?? 200;
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < n; i++) { x0 = Math.min(x0, s.x[i]); y0 = Math.min(y0, s.y[i]); z0 = Math.min(z0, s.z[i]); x1 = Math.max(x1, s.x[i]); y1 = Math.max(y1, s.y[i]); z1 = Math.max(z1, s.z[i]); }
+  x0 -= h; y0 -= h; z0 -= h; // één cel marge (lucht of wand)
+  const nx = Math.ceil((x1 - x0) / h) + 2, ny = Math.ceil((y1 - y0) / h) + 2, nz = Math.ceil((z1 - z0) / h) + 2, N = nx * ny * nz;
+  const id = (i, j, k) => (i * ny + j) * nz + k;
+  const sumC = new Float64Array(N), cnt = new Float64Array(N), type = new Uint8Array(N); // 0 lucht, 1 water, 2 wand
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
+    const cx = x0 + (i + 0.5) * h, cy = y0 + (j + 0.5) * h, cz = z0 + (k + 0.5) * h;
+    for (const { n: [ax, ay, az], o } of walls) if (ax * cx + ay * cy + az * cz - o < 0) type[id(i, j, k)] = 2;
+  }
+  const cellOf = i => id(Math.floor((s.x[i] - x0) / h), Math.floor((s.y[i] - y0) / h), Math.floor((s.z[i] - z0) / h));
+  for (let i = 0; i < n; i++) { if (!invM[i]) continue; const c = cellOf(i); sumC[c] += Math.max(rho[i] / params.rhoRel - 1, 0); cnt[c]++; if (type[c] !== 2) type[c] = 1; }
+  let P = new Float64Array(N), Q = new Float64Array(N);
+  const nb = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  for (let t = 0; t < its; t++) {
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
+      const c = id(i, j, k); if (type[c] !== 1) { Q[c] = 0; continue; }
+      let sum = 0, m = 0;
+      for (const [di, dj, dk] of nb) {
+        const a = i + di, b = j + dj, e = k + dk;
+        if (a < 0 || b < 0 || e < 0 || a >= nx || b >= ny || e >= nz) { m++; continue; } // rand = lucht
+        const q = id(a, b, e); if (type[q] === 2) continue; // wand: Neumann (valt weg)
+        sum += type[q] === 1 ? P[q] : 0; m++;
+      }
+      Q[c] = m ? (sum + h * h * sumC[c] / cnt[c]) / m : 0;
+    }
+    [P, Q] = [Q, P];
+  }
+  // Gradiënt per cel (centraal; wand: spiegel P, lucht: P = 0), dan trilineair naar de deeltjes.
+  const Pv = (i, j, k, ci) => { if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return 0; const q = id(i, j, k); return type[q] === 1 ? P[q] : type[q] === 2 ? P[ci] : 0; };
+  const Gc = new Float64Array(3 * N);
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
+    const c = id(i, j, k); if (type[c] !== 1) continue;
+    Gc[3 * c] = (Pv(i + 1, j, k, c) - Pv(i - 1, j, k, c)) / (2 * h);
+    Gc[3 * c + 1] = (Pv(i, j + 1, k, c) - Pv(i, j - 1, k, c)) / (2 * h);
+    Gc[3 * c + 2] = (Pv(i, j, k + 1, c) - Pv(i, j, k - 1, c)) / (2 * h);
+  }
+  let maxD = 0;
+  for (let p = 0; p < n; p++) {
+    if (!invM[p]) continue;
+    const fx = (s.x[p] - x0) / h - 0.5, fy = (s.y[p] - y0) / h - 0.5, fz = (s.z[p] - z0) / h - 0.5;
+    const i = Math.floor(fx), j = Math.floor(fy), k = Math.floor(fz), u = fx - i, v = fy - j, w = fz - k;
+    const g = [0, 0, 0]; let wsum = 0;
+    for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let e = 0; e < 2; e++) {
+      const I = i + a, J = j + b, E = k + e; if (I < 0 || J < 0 || E < 0 || I >= nx || J >= ny || E >= nz) continue;
+      const c = id(I, J, E); if (type[c] !== 1) continue; // alleen watercellen
+      const wt = (a ? u : 1 - u) * (b ? v : 1 - v) * (e ? w : 1 - w); wsum += wt;
+      for (let d = 0; d < 3; d++) g[d] += wt * Gc[3 * c + d];
+    }
+    if (!wsum) continue;
+    const dx = -kappa * g[0] / wsum, dy = -kappa * g[1] / wsum, dz = -kappa * g[2] / wsum;
+    s.x[p] += dx; s.y[p] += dy; s.z[p] += dz; maxD = Math.max(maxD, Math.hypot(dx, dy, dz));
+  }
+  for (const { n: [ax, ay, az], o } of walls) for (let i = 0; i < n; i++) { // klemmen, impuls boeken
+    if (!invM[i]) continue; const z = ax * s.x[i] + ay * s.y[i] + az * s.z[i] - o;
+    if (z < 0) { s.x[i] -= z * ax; s.y[i] -= z * ay; s.z[i] -= z * az; }
+  }
+  stats.coarseMaxDx = Math.max(stats.coarseMaxDx ?? 0, maxD);
+}
+
 // Eén frame water. params: H (kernelsteun), rhoRel (de relatieve dichtheid die
 // als "rust" geldt: de kernelsom van het rustrooster, 1,009775 bij H = 2d;
 // kalibratie volgens ChatGPT r34, anders duwt de druk een rustend rooster
@@ -341,6 +411,7 @@ export function pbfStep(s, dt, params, stats = {}) {
     }
     stats.maxC.push(maxC);
     apply(dl, gij, wallG, r2s);
+    if (params.coarse) coarseCorrection(s, rho, invM, params, walls, H, stats);
   }
   s._pbfLam = Lam; s._pbfDt = dt;
   // 4) Vloer (een rand: breekt de impuls bewust, de vloer duwt terug).

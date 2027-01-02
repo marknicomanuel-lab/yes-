@@ -25,6 +25,15 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
 | s_corr k = 0,03: rust \|v\| / M&M genorm. Z − 1 | 0,14 m/s / 7,6% (ΔT 0,26) | 0,09 m/s / 8,0% (ΔT 0,35) | r49 |
 | Rust 60 s: \|v\| gemiddeld | 0,15 m/s | 0,16 m/s | r46 |
 
+## Tweede niveau, grove drukcorrectie (r50, `params.coarse`)
+- Per grove cel (h = H) het residu C⁺, dan −ΔP = C⁺ (200 Jacobi-stappen; lucht P = 0, wand Neumann), en Δx = −κ∇P.
+- **Rust: geen winst** (κ 0,25/0,5/1: 0,145/0,158/0,170 m/s, tegen 0,175 zonder). Onderconvergentie is dus *niet* de oorzaak van de rustruis.
+- **M&M-frontvorm wordt veel beter** (genormaliseerd Z − 1: 11,9% → 1,3–3,9%), maar de vroege sprong groeit (ΔT 0,25 → 0,33–0,41), de hoogte wordt slechter (0,021 → 0,06–0,15) en de kosten ~+75%.
+- De impuls is niet antisymmetrisch (de wand draagt het): niet in gebruik.
+
+## Rustruis: conclusie (r50)
+Over 1 s is de netto verplaatsing gemiddeld 46 mm (≈ d), de afgelegde weg 151 mm. Dus een langzame herschikking plus jitter, met stabiele energie (E_kin ≈ 0,2% van Mgh). **Binnen alle limieten** (geen limiet voor stilte). Bekend verschijnsel (Gotoh, Kyoto). **Geparkeerd**; opnieuw bekijken als het zichtbaar stoort in de demo.
+
 ## Open
 - **Rustruis (r47–r49):** twee bronnen.
   - (1) Een substep-afhankelijke herschikking (trekinstabiliteit). **s_corr lost die op:** 8×2 gaat van 0,52 naar 0,055 m/s.
