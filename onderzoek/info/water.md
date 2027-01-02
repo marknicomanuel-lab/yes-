@@ -43,6 +43,13 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - De volumehoogte (zonder compressie) ligt ~17 mm hoger, dus het water is ~7% samengedrukt. Dat verklaart de bias niet, want compressie geeft juist méér opwaartse kracht.
 - **Vallende bol (r52):** ρ 500, 0,15 m boven het water, inslag 1,8 m/s. Geen tunneling; diepste punt onderkant 67–70 mm boven de vloer; max indringing 0,23 d (2×2) en 0,11 d (4×2). Daarna drijft hij op 50,5% (2×2).
 
+## SPHERIC 02, grof (r53, `code/spheric02.js`)
+- Koud PBF 2×2; obstakel als vaste grensdeeltjes (volumecorrectie) en water uit de doos geduwd. De geometrie komt deels uit secundaire bronnen (spheric-sph.org en arXiv zijn hier geblokkeerd).
+- **Aankomst bij H2** (> 2 cm): **0,400 s** (d = 0,05, 5500 deeltjes, 121 ms/frame) en **0,417 s** (d = 0,033, 18 870 deeltjes, 391 ms/frame), tegen **0,406 s gemeten**. Binnen 3%.
+- **H4** (in het reservoir) is bij beide resoluties gelijk (1,5 s: 0,186/0,185 m), dus geconvergeerd. Nog niet vergeleken met de gemeten curve.
+- **H1** (achter het obstakel): 0,88 s tegen 0,62 s, dus **niet geconvergeerd** (het splashgedrag rond het obstakel is grof).
+- **Open:** de echte meetcurves H1–H4 en druk P1 (SPHERIC_Test2.zip), met een toegestane host.
+
 ## Tweede niveau, grove drukcorrectie (r50, `params.coarse`)
 - Per grove cel (h = H) het residu C⁺, dan −ΔP = C⁺ (200 Jacobi-stappen; lucht P = 0, wand Neumann), en Δx = −κ∇P.
 - **Rust: geen winst** (κ 0,25/0,5/1: 0,145/0,158/0,170 m/s, tegen 0,175 zonder). Onderconvergentie is dus *niet* de oorzaak van de rustruis.

@@ -1,0 +1,53 @@
+// spheric02.js — draai met: node onderzoek/code/spheric02.js [d] [seconden]
+// Stap 9: SPHERIC-test 2 (MARIN, Kleefsman e.a. 2005), 3D-dambreak met obstakel, grof op de CPU.
+// Geometrie (x langs de tank, y omhoog, z dwars; meter):
+//   tank 3,22 × 1 × 1; waterkolom x ∈ [1,992; 3,22], hoogte 0,55, volle breedte;
+//   obstakel (doos) x ∈ [0,6635; 0,8245], z ∈ [0,295; 0,698], hoogte 0,161;
+//   hoogteprobes op z = 0,5: H1 x = 0,496, H2 x = 0,992, H3 x = 1,488, H4 x = 2,638.
+// H1, H2, H4, de tank en de kolomhoogte zijn bevestigd via secundaire bronnen (arXiv 2512.01027);
+// kolomlengte, obstakelpositie en H3 komen uit de SPHERIC-beschrijving (origineel niet bereikbaar).
+// Referentie (Fluidcraft-validatie van dezelfde proef): aankomst bij H2 gemeten 0,406 s.
+// Het obstakel: vaste grensdeeltjes (zoals de bol in float.js), plus water uit de doos duwen.
+import { createState, FRAME_DT } from './state.js';
+import { pbfStep } from './pbf.js';
+
+const d = +(process.argv[2] ?? 0.05), T = +(process.argv[3] ?? 1.5), H = 2 * d, g = -9.81, RHO = 1000;
+const rhoRel = 315 * (64 + 162 + 96 + 8) / (32768 * Math.PI);
+const LX = 3.22, LY = 1, LZ = 1, box = { x0: 0.6635, x1: 0.8245, z0: 0.295, z1: 0.698, y1: 0.161 };
+const walls = [{ n: [0, 1, 0], o: 0 }, { n: [0, -1, 0], o: -LY }, { n: [1, 0, 0], o: 0 }, { n: [-1, 0, 0], o: -LX }, { n: [0, 0, 1], o: 0 }, { n: [0, 0, -1], o: -LZ }];
+const water = [];
+for (let i = 0; i < Math.round(1.228 / d); i++) for (let j = 0; j < Math.round(0.55 / d); j++) for (let k = 0; k < Math.round(LZ / d); k++)
+  water.push([LX - (i + 0.5) * d, (j + 0.5) * d, (k + 0.5) * d]);
+const bnd = [];
+for (let x = box.x0 + d / 2; x < box.x1; x += d) for (let y = d / 2; y < box.y1; y += d) for (let z = box.z0 + d / 2; z < box.z1; z += d) bnd.push([x, y, z]);
+const nw = water.length, n = nw + bnd.length, s = createState(n, 0), fixed = new Uint8Array(n);
+const Vb = (box.x1 - box.x0) * box.y1 * (box.z1 - box.z0) / bnd.length; // volumecorrectie (Akinci)
+[...water, ...bnd].forEach(([x, y, z], i) => { s.x[i] = x; s.y[i] = y; s.z[i] = z; s.volume[i] = i < nw ? d ** 3 : Vb; s.mass[i] = RHO * s.volume[i]; if (i >= nw) fixed[i] = 1; });
+const P = { H, rhoRel, iters: 2, omega: 1, gravity: g, walls, fixed }, sub = 2, dt = FRAME_DT / sub;
+const probes = { H1: 0.496, H2: 0.992, H3: 1.488, H4: 2.638 };
+// Waterhoogte bij een probe: hoogste waterdeeltje binnen een kolom met straal d rond (x, z = 0,5), + d/2.
+const height = px => { let h = 0; for (let i = 0; i < nw; i++) if (Math.abs(s.x[i] - px) < d && Math.abs(s.z[i] - 0.5) < d) h = Math.max(h, s.y[i] + d / 2); return h; };
+const rows = [], arrive = {}; let tms = 0, inBox = 0;
+for (let f = 0; f * FRAME_DT < T; f++) {
+  const t0 = performance.now();
+  for (let k = 0; k < sub; k++) {
+    pbfStep(s, dt, P);
+    for (let i = 0; i < nw; i++) { // water uit de doos duwen, naar het dichtstbijzijnde vlak
+      const x = s.x[i], y = s.y[i], z = s.z[i];
+      if (x <= box.x0 || x >= box.x1 || z <= box.z0 || z >= box.z1 || y >= box.y1) continue;
+      inBox++;
+      const c = [[x - box.x0, 'x', box.x0], [box.x1 - x, 'x', box.x1], [z - box.z0, 'z', box.z0], [box.z1 - z, 'z', box.z1], [box.y1 - y, 'y', box.y1]].sort((a, b) => a[0] - b[0])[0];
+      const v = c[1] === 'x' ? 'vx' : c[1] === 'z' ? 'vz' : 'vy';
+      s[c[1]][i] = c[2]; s[v][i] = 0;
+    }
+    bnd.forEach(([x, y, z], k) => { const i = nw + k; s.x[i] = x; s.y[i] = y; s.z[i] = z; s.vx[i] = s.vy[i] = s.vz[i] = 0; });
+  }
+  tms += performance.now() - t0;
+  const t = (f + 1) * FRAME_DT, hs = Object.fromEntries(Object.entries(probes).map(([k, x]) => [k, height(x)]));
+  for (const k of ['H1', 'H2', 'H3']) if (arrive[k] === undefined && hs[k] > 0.02) arrive[k] = t;
+  if ((f + 1) % 6 === 0) rows.push([t, hs]);
+}
+console.log(`SPHERIC 02 grof: d = ${d} m, ${nw} water + ${bnd.length} obstakeldeeltjes, koud PBF ${sub}×2, ${(tms / rows.length / 6).toFixed(0)} ms/frame (CPU)`);
+console.log('t (s) | H1   H2   H3   H4 (m)');
+for (const [t, h] of rows) console.log(`${t.toFixed(2)} | ${['H1', 'H2', 'H3', 'H4'].map(k => h[k].toFixed(3)).join(' ')}`);
+console.log(`Aankomst (> 2 cm): H3 ${arrive.H3?.toFixed(3)} s, H2 ${arrive.H2?.toFixed(3)} s (gemeten 0,406 s), H1 ${arrive.H1?.toFixed(3)} s | water in de doos geduwd: ${inBox}×`);

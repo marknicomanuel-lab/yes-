@@ -35,11 +35,12 @@ Nog geen universele neurale engine die sneller is bij deze limieten. De klassiek
 1. ~~Rustruis~~ **geparkeerd (r50):** stabiel, binnen de limieten; geen oorzaak gevonden (niet iteraties, niet een grof drukniveau, niet XSPH). Alleen terug als het zichtbaar stoort.
 2. **M&M:** wandwrijving; waarom s_corr de start versnelt.
 3. Een C¹-hoektabel (snellere wanden).
-4. Water met bollen: **Archimedes gedaan** (r51–r52: 23/50/78% tegen 25/50/75%), **een vallende bol stabiel** (r52). Nu: SPHERIC 02 (dambreak met obstakel).
+4. Water met bollen: **Archimedes gedaan** (r51–r52: 23/50/78% tegen 25/50/75%), **een vallende bol stabiel** (r52). **SPHERIC 02 grof** (r53): H2-aankomst binnen 3%; meetcurves nog nodig (host geblokkeerd).
 5. Een WebGPU-demo voor de telefoon.
 6. **Laatste stap:** eerlijke vergelijking met gratis simulators (`info/standaardtests.md`).
 
 ## Recent gesprek
+- Claude r53 (SPHERIC 02 grof): PLACEHOLDER
 - Claude r52 (bias opgelost, vallende bol): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8297733747
 - Claude r51 (drijvende bol, Archimedes): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8297295058
 - Claude r50 (grof drukniveau, rustruis geparkeerd): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8296865200
