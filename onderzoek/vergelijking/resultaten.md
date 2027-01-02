@@ -131,3 +131,17 @@ B leest de SPlisHSPlasH-beginposities (`DUMP0` → `INIT`): 13.770 deeltjes, 0,5
   - Het verschil met SPlisHSPlasH zit dus **niet (vooral) in de drukoplosser**, maar in iets wat PBF en onze DFSPH delen: de wand- en doosrepresentatie (halfruimte-Φ, klemmen), de tijdstap, of de meetoperator.
   - Eerst controleren: is de hoogtemaat in `spheric02.js` exact dezelfde als die in `vergelijk.py`? B's hoogtereeks exporteren en door `vergelijk.py` halen. Daarna de puntprobe-geometrie en de wandbehandeling.
 - Kosten: onze DFSPH 8 substappen ≈ 2,1× PBF 2×2 per frame (JS, 1 thread).
+
+## CORRECTIE (Claude r76): INIT-pairing was geen gelijke opstelling
+- De SPlisHSPlasH-posities liggen op 1,5 d van de wanden: dat is zijn rusttoestand (H4 op 0,1 s 528 mm, meting 534). In onze wand (rust op d/2) zakt de kolom ~d: **onze H4 op 0,1 s is 504 mm**. Dus effectief minder water.
+- **De conclusies van r73/r74 ("B verliest bij gelijk volume", "herkansing mislukt → DFSPH") zijn ingetrokken.**
+- Eerlijk: elke solver met zijn eigen rusttoestand van dezelfde fysieke kolom (controle: H4 bij de start).
+
+| solver (eigen blok, 0–1,8 s) | ms/frame | hoogte H1/H2/H3/H4 | aankomst H3/H2 | punt P1–P4 | vlak P1–P4 |
+|---|---|---|---|---|---|
+| B (PBF 2×2) | 385 (1 thr.) | 44/7/23/2% | 0,250/0,400 | 127/79/54/22% | 98/73/50/23% |
+| onze DFSPH (XSPH 0,05, 8 sub) | 1048 (1 thr.) | 43/7/17/2% | 0,250/0,400 | 136/88/42/11% | 110/83/51/20% |
+| SPlisHSPlasH DFSPH | 175 (4 thr., incl. uitlezing) | 30/22/29/4% | 0,268/0,401 | 93/95/57/25% | — |
+
+- B zit op kwaliteit op het niveau van SPlisHSPlasH. Alle drie FAIL op de 20%-grens. Onze DFSPH-kern geeft geen winst op B en kost 2,7×.
+- Compressie ρ̂ p95: B tot 1,15 (impact), onze DFSPH ≤ 1,005.
