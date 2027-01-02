@@ -208,6 +208,12 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - het tekort zit in de eerste 0,15 s (tipsnelheid 1,33 m/s). Hypothese: compressie-only PBF geeft de teen pas laat een horizontale duw.
   - **Bezinken weerlegt de koude-start-hypothese:** `SETTLE=0.5` (poort, kolom eerst in rust) geeft nog steeds 0,250/0,400 s. De kolom zakt wel ~4% (0,55 → 0,53 m) onder eigen gewicht.
   - **4×1 injecteert energie** (E_kin 1627 J op 0,05 s) en is dus ongeldig. d 0,0229 met 2 substappen is instabiel (CFL).
+- **r69 (ChatGPT r56): GPU-foutpaden.**
+  - De snapshot is nu 80 B (alle 20 bolwoorden; eerst 56 B zonder tellers en wanddiagnose).
+  - try/finally om de foutscope. Bij een validatiefout, throw of apparaatverlies: vergrendelen en reads weigeren (tainted); de demo valt terug naar de CPU.
+  - Bij een pipeline- of layoutfout wordt de scope gesloten en worden de buffers opgeruimd.
+  - Negatieve toetsen: ongeldige entry point → afgewezen; ongeldige submit → vergrendeld + read geweigerd; device.destroy() → vergrendeld + read geweigerd.
+  - Correcties van r68: P2 73–76% is FAIL; gemeten P4 0,50–0,60 s = 443 Pa·s (niet 790); stagnatiedruk bij v = 0 is mogelijk, dus de "3 m/s nodig" is ingetrokken.
 - **r69: goedkope divergentiestap `divStep`** (projectie op x + v·dt, daarna Δv = Δx/dt). SPHERIC bij gelijk budget 2×(1 + div): impuls 94/79/56/25%, hoogten 64/11/25/2%, 386 ms/frame, dus ≈ 2×2. **32k: explodeert** (v_max 113 m/s, energie-injectie in de hoeken). Weerlegd.
 - **r69: XSPH 0,05 / 0,2:** P3/P4-impuls 49/22% en 49/24%, dus ongewijzigd. Hoogten iets beter (H3 21/20%, H1 65/49%), kosten +38%. Viscositeit is niet de oorzaak.
 - **r69: gradiënt.** Spiky tegen de echte Poly6-afgeleide (eindige verschillen): de verhouding is 27,6 / 5,3 / 1,9 / 1,0 / 0,59 / 0,40 bij r/H 0,05 / 0,2 / 0,4 / 0,6 / 0,8 / 0,97. Over een rustrooster met H = 2d is de som 0,96: in rust klopt de Newtonstap gemiddeld, onder compressie niet.

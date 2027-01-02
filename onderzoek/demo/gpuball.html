@@ -74,6 +74,15 @@ try {
     log(`  controle zonder bol-wandimpuls: max ${(100 * rel2[119]).toExponential(2)}% (moet duidelijk groter zijn als de bol de vloer raakt)`);
     g4.destroy();
   }
+  { // r69 (ChatGPT r56): negatieve toetsen; elk moet expliciet afwijzen of vergrendelen en read weigeren, nooit stil doorgaan.
+    const sc6 = makeScene(), base = { n: sc6.nw, x: sc6.s.x, y: sc6.s.y, z: sc6.s.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel: P.rhoRel, gravity: -9.81, walls: sc6.P.walls, box: [sc6.Lx, sc6.Ly, sc6.Lz], iters: 2 };
+    const { makeGpuPbf: mk } = await import('./gpu.js'); let r1; try { await mk({ ...base, _badEntry: true }); r1 = 'NIET afgewezen (FOUT)'; } catch (e) { r1 = 'afgewezen: ' + e.message.slice(0, 60); }
+    log(`negatief 1, ongeldige entry point: ${r1}`);
+    for (const k of ['submit', 'destroy']) { const gs = await makeSafeGpuPbf(base); let okF = 0; for (let f = 0; f < 5; f++) if ((await gs.frame(FRAME_DT / 2, 2)).ok) okF++;
+      await gs.read('pos'); gs._inject(k); const o = await gs.frame(FRAME_DT / 2, 2); let rd; try { await gs.read('pos'); rd = 'read TOEGESTAAN (FOUT)'; } catch (e) { rd = 'read geweigerd'; }
+      const o2 = await gs.frame(FRAME_DT / 2, 2);
+      log(`negatief ${k === 'submit' ? '2, ongeldige submit na geldige stap' : '3, device.destroy()'}: ${okF}/5 geldige frames vooraf; frame ok=${o.ok}, ${o.locked ?? '-'}; ${rd}; volgend frame ok=${o2.ok}`); }
+  }
   window.ballTest = { ysC, ysG, bad };
 } catch (e) { log('FOUT: ' + e.message + '\n' + e.stack); window.ballTest = { error: e.message }; }
 </script></body></html>

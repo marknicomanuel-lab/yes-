@@ -237,16 +237,17 @@ export async function makeGpuPbf(opts, shared = null) {
   const module = device.createShaderModule({ code: WGSL.replace('__FLAGS__', String(nc * (MAXC + 1))).replaceAll('__MAXC__', String(MAXC)).replaceAll('__MAXN__', String(MAXN)) });
   const info = await module.getCompilationInfo();
   const errs = info.messages.filter(m => m.type === 'error');
-  if (errs.length) throw new Error('WGSL: ' + errs.map(m => `${m.lineNum}:${m.linePos} ${m.message}`).join('; '));
+  if (errs.length) { Object.values(B).forEach(b => b.destroy()); uni.destroy(); } if (errs.length) throw new Error('WGSL: ' + errs.map(m => `${m.lineNum}:${m.linePos} ${m.message}`).join('; '));
   // r68 (ChatGPT r54): layout, pipelines en bindgroep in een eigen foutscope; pipelines async, zodat een mislukte pipeline expliciet wordt afgewezen (r66: een 9e binding faalde stil).
   device.pushErrorScope('validation');
   const layout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
     ...Array.from({ length: 8 }, (_, k) => ({ binding: k + 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } }))] });
   const pl = device.createPipelineLayout({ bindGroupLayouts: [layout] });
-  const pipe = Object.fromEntries(await Promise.all(['ballPredict', 'placeFixed', 'pushout', 'ballCorrect', 'predict', 'clearCells', 'insert', 'neighbours', 'lambda', 'delta', 'applyDx', 'velocity']
-    .map(async e => { try { return [e, await device.createComputePipelineAsync({ layout: pl, compute: { module, entryPoint: e, constants: { WALLDIAG: opts.wallDiag ? 1 : 0 } } })]; } catch (err) { throw new Error(`pipeline ${e}: ${err.message}`); } })));
+  const cleanup = () => { Object.values(B).forEach(b => b.destroy()); uni.destroy(); }; // r69 (ChatGPT r56): halfgebouwde buffers opruimen bij een fout
+  let pipe; try { pipe = Object.fromEntries(await Promise.all(['ballPredict', 'placeFixed', 'pushout', 'ballCorrect', 'predict', 'clearCells', 'insert', 'neighbours', 'lambda', 'delta', 'applyDx', 'velocity', ...(opts._badEntry ? ['bestaatNiet'] : [])] /* r69: negatieve toets */
+    .map(async e => { try { return [e, await device.createComputePipelineAsync({ layout: pl, compute: { module, entryPoint: e, constants: { WALLDIAG: opts.wallDiag ? 1 : 0 } } })]; } catch (err) { throw new Error(`pipeline ${e}: ${err.message}`); } }))); } catch (err) { await device.popErrorScope(); cleanup(); throw err; }
   const bg = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uni } }, ...['pos', 'vel', 'x0', 'aux', 'tab', 'dX', 'cells', 'nbr'].map((k, q) => ({ binding: q + 1, resource: { buffer: B[k] } }))] });
-  { const ev = await device.popErrorScope(); if (ev) throw new Error('layout/bindgroep: ' + ev.message); }
+  { const ev = await device.popErrorScope(); if (ev) { cleanup(); throw new Error('layout/bindgroep: ' + ev.message); } }
   // r68: apparaatverlies opvangen; frame()/step() weigeren daarna in plaats van stil niets te doen.
   let lost = null; device.lost.then(info => { lost = info.reason + ': ' + info.message; });
   let lastDt = 0, JSCALE = 0;
@@ -294,12 +295,12 @@ export async function makeGpuPbf(opts, shared = null) {
     return { x: f[3], y: f[4], z: f[5], vx: f[6], vy: f[7], vz: f[8], convOverflow: u[14], sumOverflow: u[15], wallJ: [f[16], f[17], f[18]] };
   };
   // Snapshot bevat ook de boltoestand (ChatGPT r46/r47: herstel moet volledig zijn).
-  const ballSnap = ball ? buf(56) : null;
-  const copyBall = back => { if (!ball) return; const enc = device.createCommandEncoder(); back ? enc.copyBufferToBuffer(ballSnap, 0, B.cells, BALLOFF, 56) : enc.copyBufferToBuffer(B.cells, BALLOFF, ballSnap, 0, 56); device.queue.submit([enc.finish()]); };
+  const ballSnap = ball ? buf(80) : null; // r69 (ChatGPT r56): alle 20 bolwoorden, incl. overlooptellers (14–15) en wanddiagnose (16–18)
+  const copyBall = back => { if (!ball) return; const enc = device.createCommandEncoder(); back ? enc.copyBufferToBuffer(ballSnap, 0, B.cells, BALLOFF, 80) : enc.copyBufferToBuffer(B.cells, BALLOFF, ballSnap, 0, 80); device.queue.submit([enc.finish()]); };
   const snapshot = () => { copy('pos', 'posB'); copy('vel', 'velB'); copyBall(false); };
   const restore = () => { copy('posB', 'pos'); copy('velB', 'vel'); copyBall(true); };
   const destroy = () => { Object.values(B).forEach(b => b.destroy()); uni.destroy(); ballSnap?.destroy(); };
-  return { step, read, readBall, device, clearWallJ, readWallJ, nw, n, jscale: () => JSCALE, overflow, done, upload, snapshot, restore, destroy, adapterInfo: adapter.info ?? {}, grid: [gx, gy, gz], shared: { adapter, device }, limits: device.limits };
+  return { step, read, readBall, device, isLost: () => lost, clearWallJ, readWallJ, nw, n, jscale: () => JSCALE, overflow, done, upload, snapshot, restore, destroy, adapterInfo: adapter.info ?? {}, grid: [gx, gy, gz], shared: { adapter, device }, limits: device.limits };
 }
 
 // Veilige simulator (ChatGPT r45): na elk frame de vlaggen lezen. Bij overloop of deeltjes buiten
@@ -311,14 +312,19 @@ export async function makeSafeGpuPbf(opts) {
   // Ongeldig frame → altijd eerst herstellen (read geeft nooit een ongeldige toestand).
   // Overloop → grenzen verdubbelen: één keer de herstelde toestand lezen, oude buffers vernietigen,
   // nieuwe instantie op hetzelfde device. Buiten rooster of NaN → herstellen en vergrendelen.
-  let o = { ...opts }, g = await makeGpuPbf(o), locked = null;
+  let o = { ...opts }, g = await makeGpuPbf(o), locked = null, tainted = false, inject = null;
   const log = [];
   const frame = async (dt, sub) => {
     if (locked) return { ok: false, locked };
     for (let attempt = 0; attempt < 4; attempt++) {
-      g.device?.pushErrorScope('validation'); g.snapshot(); g.step(dt, sub); const ov = await g.overflow();
-      const ve = g.device ? await g.device.popErrorScope() : null; // r68 (ChatGPT r54): validatiefout bij dispatch = vergrendelen, niet stil doorgaan
-      if (ve) { locked = 'validatie: ' + ve.message; log.push({ action: 'vergrendeld: ' + locked }); return { ok: false, locked }; }
+      // r69 (ChatGPT r56): scope altijd sluiten (try/finally); bij validatiefout, throw of apparaatverlies is de toestand
+      // onbetrouwbaar (snapshot en step zijn aparte submits): vergrendelen EN read weigeren (tainted). Herstel = nieuwe instantie vanuit een CPU-checkpoint.
+      let ov, ve = null, err = null; g.device.pushErrorScope('validation');
+      try { g.snapshot(); g.step(dt, sub);
+        if (inject === 'submit') { inject = null; const enc = g.device.createCommandEncoder(), ps = enc.beginComputePass(); ps.dispatchWorkgroups(1); ps.end(); g.device.queue.submit([enc.finish()]); } // r69: negatieve toets, dispatch zonder pipeline
+        if (inject === 'destroy') { inject = null; g.device.destroy(); await new Promise(r => setTimeout(r, 50)); }
+        ov = await g.overflow(); } catch (e) { err = e; } finally { try { ve = await g.device.popErrorScope(); } catch (e) { err = err ?? e; } }
+      if (err || ve || g.isLost()) { locked = g.isLost() ? 'apparaat verloren: ' + g.isLost() : ve ? 'validatie: ' + ve.message : 'fout: ' + err.message; tainted = true; log.push({ action: 'vergrendeld, toestand onbetrouwbaar: ' + locked }); return { ok: false, locked }; }
       if (ov.ok) return { ok: true, ...ov };
       g.restore();
       if (ov.outside > 0 || ov.nan > 0) { locked = ov.nan ? 'NaN/Inf' : 'buiten rooster'; log.push({ ...ov, action: `hersteld en vergrendeld: ${locked}` }); return { ok: false, locked, ...ov }; }
@@ -338,5 +344,5 @@ export async function makeSafeGpuPbf(opts) {
   };
   // Frame en read na elkaar (één rij beloftes): read ziet nooit een half gevalideerd frame.
   let queue = Promise.resolve(); const serial = f => (queue = queue.then(f, f));
-  return { frame: (dt, sub) => serial(() => frame(dt, sub)), read: w => serial(() => g.read(w)), readBall: () => serial(() => g.readBall()), jscale: () => g.jscale(), destroy: () => serial(() => g.destroy()), log, limits: () => ({ maxc: o.maxc ?? 32, maxn: o.maxn ?? 80 }), isLocked: () => locked };
+  return { frame: (dt, sub) => serial(() => frame(dt, sub)), read: w => serial(() => { if (tainted) throw new Error('read geweigerd: ' + locked); return g.read(w); }), readBall: () => serial(() => { if (tainted) throw new Error('read geweigerd: ' + locked); return g.readBall(); }), jscale: () => g.jscale(), destroy: () => serial(() => g.destroy()), log, limits: () => ({ maxc: o.maxc ?? 32, maxn: o.maxn ?? 80 }), isLocked: () => locked, _inject: k => { inject = k; } };
 }

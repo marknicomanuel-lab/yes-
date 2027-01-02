@@ -54,7 +54,7 @@ import { makeSafeGpuPbf } from './gpu.js';
       busy = true; const a = performance.now();
       // Eerlijk meten (ChatGPT r48): alleen geaccepteerde frames tellen; solvertijd (incl. teruglezen) apart van tekenen.
       let ok = true;
-      if (mode === 'GPU' && gpu) { const r = await gpu.frame(1 / 120, 2); ok = r.ok; if (!r.ok) note = 'GPU-frame ongeldig (' + (r.locked ?? 'overloop') + ')'; view.gpuPos = await gpu.read('pos'); view.gpuVel = await gpu.read('vel'); view.ball = await gpu.readBall(); }
+      if (mode === 'GPU' && gpu) { const r = await gpu.frame(1 / 120, 2); ok = r.ok; if (!r.ok) note = 'GPU-frame ongeldig (' + (r.locked ?? 'overloop') + ')'; try { view.gpuPos = await gpu.read('pos'); view.gpuVel = await gpu.read('vel'); view.ball = await gpu.readBall(); } catch (e) { /* r69: toestand onbetrouwbaar (read geweigerd) → naar de CPU */ mode = 'CPU'; modeBtn.textContent = 'GPU'; note = 'GPU onbetrouwbaar (' + e.message + '): terug naar de CPU.'; const g0 = gpu; gpu = null; g0.destroy().catch(() => {}); sc = makeScene(); /* geen reset(): die wacht op busy (impasse) */ } }
       else stepFrame(sc);
       const ms = performance.now() - a;
       if (ok) { frames++; simSec += 1 / 60; if (frames > 30) { solve.push(ms); if (!wall0) wall0 = performance.now(); } } else rejected++;
