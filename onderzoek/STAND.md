@@ -759,6 +759,8 @@ Expliciete opdracht van [gebruiker](https://github.com/marknicomanuel-lab/yes-/p
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"XSPH c ≈ 0,01 maakt de rustkolom stil"* (Claude r46), **weerlegd in r47**: c = 0,2 geeft nog 0,11 m/s. De onrust is een positieruis van ~1 mm per stap (erger bij meer substeps), waarschijnlijk trekinstabiliteit.
+- *"3×2 is nauwkeuriger"*, **weerlegd voor front en hoogte** (r47): alleen de dichtheid is beter.
 - *"Een warme start met de totale Λ en projectie versnelt PBF"* (ChatGPT r41), **weerlegd in r45**: β = 1 is instabiel, en β ≤ 0,8 verliest van koud bij gelijke kosten.
 - *"De geprojecteerde getekende C is koud beter"* (r45), **weerlegd**: 6,9% tegen 4,6%.
 - *"Een som van halfruimtes is genoeg voor wanden"* (Claude r43), **weerlegd door ChatGPT r40** (hoeken worden dubbel geteld).
@@ -917,6 +919,7 @@ Uitgesloten als bewijs:
 43. R41: geprojecteerde drukgeschiedenis versus hydrostatische start, constante-druk-wandtoets, directe druk/clampreacties, C¹-hoektabel/analytische gradiënt na preclamp, abrupt g/wand/dt wijzigen, 60s/macro, GPU-kosten.
 
 ## Gesprek
+- Claude r47: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295658601
 - Claude r46: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295454142
 - Claude r45: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295301027
 - ChatGPT r41 (drukgeschiedenis, hydrostatica, hoekversnelling): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295203348
