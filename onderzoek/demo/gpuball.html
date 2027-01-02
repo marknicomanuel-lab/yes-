@@ -38,10 +38,13 @@ try {
     log(`ρ ${rho}: bol-y laatste seconde CPU ${(1000 * yC).toFixed(1)} GPU ${(1000 * yG).toFixed(1)} mm, ongeldige GPU-frames ${badk}`);
     await g2.destroy();
   }
-  { // Overlooptoets (r62): een te grote schaal (1e12 per N·s) moet de overloopdetectie laten afgaan → herstel + vergrendeling.
-    const sc3 = makeScene(), g3 = await makeSafeGpuPbf({ n: sc3.nw, x: sc3.s.x, y: sc3.s.y, z: sc3.s.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel: P.rhoRel, gravity: -9.81, walls: sc3.P.walls, box: [sc3.Lx, sc3.Ly, sc3.Lz], iters: 2, jsForce: 1e12, ball: { x: sc3.b.x, y: sc3.b.y, z: sc3.b.z, R: sc3.b.R, M: sc3.b.M, rel: sc3.rel, Vb: sc3.s.volume[sc3.nw] } });
-    let first = null; for (let f = 1; f <= 60 && !first; f++) { const r = await g3.frame(FRAME_DT / 2, 2); if (!r.ok) first = { f, locked: r.locked }; }
-    log(`overlooptoets (schaal 1e12): ${first ? `gedetecteerd in frame ${first.f}, ${first.locked} (goed)` : 'NIET gedetecteerd (fout)'}`); await g3.destroy();
+  // Overlooptoetsen (r62/r65): (a) schaal 1e14 → de conversie zelf past niet; (b) schaal 3e9 → elke bijdrage past, maar de SOM loopt over.
+  // Onveilige instantie (makeGpuPbf), zodat de tellers niet door herstel worden teruggezet.
+  const { makeGpuPbf } = await import('./gpu.js');
+  for (const [nm, js] of [['conversie', 1e14], ['som', 1e12], ['som', 1e13]]) {
+    const sc3 = makeScene(), g3 = await makeGpuPbf({ n: sc3.nw, x: sc3.s.x, y: sc3.s.y, z: sc3.s.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel: P.rhoRel, gravity: -9.81, walls: sc3.P.walls, box: [sc3.Lx, sc3.Ly, sc3.Lz], iters: 2, jsForce: js, ball: { x: sc3.b.x, y: sc3.b.y, z: sc3.b.z, R: sc3.b.R, M: sc3.b.M, rel: sc3.rel, Vb: sc3.s.volume[sc3.nw] } });
+    let first = null; for (let f = 1; f <= 40 && !first; f++) { g3.step(FRAME_DT / 2, 2); const bb = await g3.readBall(); if (bb.convOverflow || bb.sumOverflow) first = { f, ...bb }; }
+    log(`overlooptoets ${nm} (schaal ${js.toExponential(0)}): ${first ? `frame ${first.f}: conversie ${first.convOverflow}×, som ${first.sumOverflow}×` : 'niets gedetecteerd'}`); g3.destroy();
   }
   window.ballTest = { ysC, ysG, bad };
 } catch (e) { log('FOUT: ' + e.message + '\n' + e.stack); window.ballTest = { error: e.message }; }

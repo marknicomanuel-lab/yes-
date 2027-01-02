@@ -41,9 +41,9 @@ fn bsv(k: u32, v: vec3f) { bs(k, v.x); bs(k + 1u, v.y); bs(k + 2u, v.z); }
 // (zelfde teken in, ander teken uit). Elke vlag → NaN-vlag → herstel en vergrendeling (rollback in makeSafeGpuPbf).
 fn addJ(J: vec3f) { for (var c = 0u; c < 3u; c++) {
   let xs = J[c] * p.js;
-  if (!(abs(xs) < 1073741824.0)) { atomicAdd(&cells[FLAGS + 3u], 1u); continue; }
+  if (!(abs(xs) < 1073741824.0)) { atomicAdd(&cells[FLAGS + 3u], 1u); atomicAdd(&cells[BALL + 14u], 1u); continue; } // BALL+14: conversieteller (r65)
   let inc = i32(round(xs)); let old = bitcast<i32>(atomicAdd(&cells[BALL + c], bitcast<u32>(inc))); let nw2 = old + inc;
-  if ((old >= 0) == (inc >= 0) && (nw2 >= 0) != (old >= 0)) { atomicAdd(&cells[FLAGS + 3u], 1u); }
+  if ((old >= 0) == (inc >= 0) && (nw2 >= 0) != (old >= 0)) { atomicAdd(&cells[FLAGS + 3u], 1u); atomicAdd(&cells[BALL + 15u], 1u); } // BALL+15: somoverloopteller (r65)
 } }
 fn volOf(j: u32) -> f32 { return select(p.V, bitcast<f32>(p.vbBits), j >= p.nw); }
 fn invMOf(j: u32) -> f32 { return select(p.invM, 0.0, j >= p.nw); } const N2 = ${N2}u; const N3 = ${N3}u;
@@ -203,9 +203,9 @@ export async function makeGpuPbf(opts, shared = null) {
   const buf = (bytes, usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST) => device.createBuffer({ size: Math.max(16, bytes), usage });
   TABLES = TABLES ?? buildTables();
   { const L = device.limits, lim = Math.min(L.maxStorageBufferBindingSize, L.maxBufferSize); // eerste allocatie ook toetsen (ChatGPT r48)
-    if (4 * n * (MAXN + 1) > lim || 4 * (nc * (MAXC + 1) + 18) > lim || 4 * TABLES.length > lim) throw new Error('apparaatlimiet: buffer te groot'); }
+    if (4 * n * (MAXN + 1) > lim || 4 * (nc * (MAXC + 1) + 20) > lim || 4 * TABLES.length > lim) throw new Error('apparaatlimiet: buffer te groot'); }
   device.pushErrorScope('out-of-memory'); device.pushErrorScope('validation');
-  const B = { pos: buf(16 * n), vel: buf(16 * n), x0: buf(16 * n), aux: buf(16 * n), tab: buf(4 * TABLES.length), dX: buf(16 * n), cells: buf(4 * (nc * (MAXC + 1) + 4 + 14)) /* + 4 vlaggen (cel, buren, buiten rooster, NaN) + 14 voor de bol */, nbr: buf(4 * n * (MAXN + 1)),
+  const B = { pos: buf(16 * n), vel: buf(16 * n), x0: buf(16 * n), aux: buf(16 * n), tab: buf(4 * TABLES.length), dX: buf(16 * n), cells: buf(4 * (nc * (MAXC + 1) + 4 + 16)) /* + 4 vlaggen (cel, buren, buiten rooster, NaN) + 14 voor de bol + 2 overlooptellers */, nbr: buf(4 * n * (MAXN + 1)),
     posB: buf(16 * n), velB: buf(16 * n) }; // GPU-residente snapshot (ChatGPT r46)
   const uni = device.createBuffer({ size: 32 + 32 + 96 + 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const setParams = dt => {
@@ -273,10 +273,10 @@ export async function makeGpuPbf(opts, shared = null) {
     // Snapshot en herstel op de GPU zelf (copyBufferToBuffer, geen readback).
   const copy = (a, b) => { const enc = device.createCommandEncoder(); enc.copyBufferToBuffer(B[a], 0, B[b], 0, 16 * n); device.queue.submit([enc.finish()]); };
   const readBall = async () => {
-    const rb = device.createBuffer({ size: 56, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
-    const enc = device.createCommandEncoder(); enc.copyBufferToBuffer(B.cells, BALLOFF, rb, 0, 56); device.queue.submit([enc.finish()]);
-    await rb.mapAsync(GPUMapMode.READ); const f = new Float32Array(rb.getMappedRange().slice(0)); rb.unmap(); rb.destroy();
-    return { x: f[3], y: f[4], z: f[5], vx: f[6], vy: f[7], vz: f[8] };
+    const rb = device.createBuffer({ size: 64, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = device.createCommandEncoder(); enc.copyBufferToBuffer(B.cells, BALLOFF, rb, 0, 64); device.queue.submit([enc.finish()]);
+    await rb.mapAsync(GPUMapMode.READ); const ab = rb.getMappedRange().slice(0), f = new Float32Array(ab), u = new Uint32Array(ab); rb.unmap(); rb.destroy();
+    return { x: f[3], y: f[4], z: f[5], vx: f[6], vy: f[7], vz: f[8], convOverflow: u[14], sumOverflow: u[15] };
   };
   // Snapshot bevat ook de boltoestand (ChatGPT r46/r47: herstel moet volledig zijn).
   const ballSnap = ball ? buf(56) : null;
@@ -308,7 +308,7 @@ export async function makeSafeGpuPbf(opts) {
       const maxc = 2 * (o.maxc ?? 32), maxn = 2 * (o.maxn ?? 80);
       // Beide groeiende buffers tegen BEIDE limieten, vóór allocatie (ChatGPT r47).
       const L = g.limits, lim = Math.min(L.maxStorageBufferBindingSize, L.maxBufferSize), nc = g.grid[0] * g.grid[1] * g.grid[2];
-      if (4 * g.n * (maxn + 1) > lim || 4 * (nc * (maxc + 1) + 18) > lim) { locked = 'apparaatlimiet'; log.push({ ...ov, action: 'vergrendeld: apparaatlimiet' }); return { ok: false, locked }; }
+      if (4 * g.n * (maxn + 1) > lim || 4 * (nc * (maxc + 1) + 20) > lim) { locked = 'apparaatlimiet'; log.push({ ...ov, action: 'vergrendeld: apparaatlimiet' }); return { ok: false, locked }; }
       log.push({ ...ov, action: `hersteld, MAXC ${o.maxc ?? 32}→${maxc}, MAXN ${o.maxn ?? 80}→${maxn}` });
       const bs = o.ball ? await g.readBall() : null;
       const x = await g.read('pos'), v = await g.read('vel'), X = new Float64Array(o.n), Y = new Float64Array(o.n), Z = new Float64Array(o.n), VX = new Float64Array(o.n), VY = new Float64Array(o.n), VZ = new Float64Array(o.n);
