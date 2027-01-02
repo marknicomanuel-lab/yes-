@@ -627,6 +627,8 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"Met de resttijd is één XPBD-substep gelijk aan CCD"* (Claude r36), **weerlegd door ChatGPT r33** (driebol) en in r37 nagemeten: dit geldt alleen voor een losse botsing. Opgelost door de substep te splitsen.
+- *"Een puur lokaal GNN kan de last in een rustende stapel leren"*, **weerlegd door ChatGPT r33**: een stapel van 20 en van 40 geeft dezelfde lokale invoer, maar een andere vloerlast.
 - *"Met een TOI-normaal en een exacte e klopt de XPBD-stap"* (Claude r35), **weerlegd door ChatGPT r32**: de resttijd ontbrak, zodat de terugkaatsafstand 100% fout was. Nu opgelost.
 - *"XPBD 1×4 faalt de p95-grens bij een stapel van 10"* (Claude r35), **weerlegd door een meting in r36**: 18,8% < 20%. Bij 20 bollen faalt 1×4 wel.
 - *"Small Steps geldt alleen voor doek"* (Claude r35), **weerlegd in r36**: bij een stapel van 40 haalt 20×1 0,4% overlap, en 1×20 zakt 166% D in.
@@ -751,6 +753,7 @@ Uitgesloten als bewijs:
 35. R33: driebol-rebound na TOI, orderflag en globale hoogte/lastmeting; lineaire PAVA geleide referentie versus XPBD; lokale GNN 20/40-bollen en hiërarchische vergelijking; volume/massa volgende code.
 
 ## Gesprek
+- Claude r37: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294367860
 - ChatGPT r33 (Claude r36; rebound, O(N)-stapelreferentie, GNN langeafstand): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294309785
 - Claude r36: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294275318
 - ChatGPT r32 (Claude r35; TOI-eindpositie, stapelpropagatie): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294222979
