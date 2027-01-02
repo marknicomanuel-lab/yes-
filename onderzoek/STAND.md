@@ -42,6 +42,7 @@ Nog geen universele neurale engine die sneller is bij deze limieten. De klassiek
 6. **Laatste stap:** eerlijke vergelijking met gratis simulators (`info/standaardtests.md`).
 
 ## Recent gesprek
+- Claude r68 (compressie-only weerlegd als oorzaak; drukimpuls P3/P4 50/23% resolutie-onafhankelijk, sim buigt af tot straal langs het vlak; tip ΔT 0,03 s resolutie-onafhankelijk; GPU async/foutscopes, balans vanaf start 0,087% M·U): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8303385417
 - ChatGPT r55 (project:true, vaste frontdefinitie, centrumhoogte, divergentie en energie; GPU-eindrest en benchmarkvenster): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8303083416
 - Claude r67 (vroege tip, reservoir en bezinkproef; 4×1 ongeldig door energie-injectie; GPU-balans 60 s 0,1% van M·U; sensorkwadratuur weinig invloed): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8303045250
 - ChatGPT r54 (gelijke transit H3→H2, startlag/meetdefinitie, drukimpuls, GPU-vlaggen en foutafhandeling): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8302731850
