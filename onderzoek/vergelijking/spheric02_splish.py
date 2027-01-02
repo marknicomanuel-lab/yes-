@@ -35,7 +35,6 @@ def cb():  # na elke tijdstap (binnen run(), zodat de randsimulator is opgezet)
   sim = sph.Simulation.getCurrent(); fm = sim.getFluidModel(0); tm = sph.TimeManager.getCurrent()
   if state['n'] is None:
     state['n'] = fm.numActiveParticles(); state['t0'] = time.time(); X0 = np.array([fm.getPosition(i) for i in range(state['n'])])
-    if os.environ.get('DUMP0'): np.savetxt(os.environ['DUMP0'], X0, fmt='%.6f', delimiter=',')  # r73: beginposities voor B (zelfde beginblok)
     print(f'SPlisHSPlasH {meth}: d {d}, {state["n"]} water (Σm/ρ0 = {state["n"] * d ** 3:.4f} m³ tegen 0,6754), x {X0[:, 0].min():.3f}–{X0[:, 0].max():.3f}, y max {X0[:, 1].max():.3f}, threads {os.environ.get("OMP_NUM_THREADS", "alle")}', flush=True)
   state['steps'] += 1
   if os.environ.get('PRESS'):  # r71 (ChatGPT r58): p = veld·ρ²/(ρ0·Δt²) (warme start ×Δt²; gekalibreerd: 2328 tegen 2337 Pa hydrostatisch); per tijdstap geïntegreerd
@@ -65,7 +64,13 @@ def heights(X):
       top = y
     res[k] = top + d / 2
   return res
-base.setTimeStepCB(cb); base.run()
+base.initSimulation()  # r74 (ChatGPT r60): echte t = 0-staat vóór de eerste stap (run() = init + simuleren + opruimen)
+if os.environ.get('DUMP0'):  # beginstaat voor B: x, v (v = 0 bij t = 0), m
+  fm0 = sph.Simulation.getCurrent().getFluidModel(0); n0 = fm0.numActiveParticles()
+  S0 = np.array([list(fm0.getPosition(i)) + list(fm0.getVelocity(i)) + [fm0.getMass(i)] for i in range(n0)])
+  assert sph.TimeManager.getCurrent().getTime() == 0.0; np.savetxt(os.environ['DUMP0'], S0[:, :3], fmt='%.9f', delimiter=',')
+  print(f'DUMP0: {n0} deeltjes bij t = 0, |v|max {np.abs(S0[:, 3:6]).max():.2e}, m/ρ0 {S0[:, 6].mean() / 1000 / d ** 3:.4f} d³', flush=True)
+base.setTimeStepCB(cb); base.runSimulation(); base.cleanup()
 rows, steps, t0 = state['rows'], state['steps'], state['t0']
 wall = time.time() - t0
 print(f'klaar: {T} s sim in {wall:.1f} s wandtijd ({1000 * wall / max(1, len(rows)):.0f} ms per frame van 1/60 s, {steps} stappen, gem. dt {T / steps * 1000:.2f} ms)', flush=True)

@@ -100,3 +100,18 @@ B leest de SPlisHSPlasH-beginposities (`DUMP0` → `INIT`): 13.770 deeltjes, 0,5
 
 - Het operatorverschil verklaart een deel van P1 (66 → 89%), **maar P2–P4 blijven bij B ver onder DFSPH**. De conclusie uit r73 blijft staan.
 - Tijd B: 399 ms/frame (1 thread, met de probe).
+
+## Begrensde herkansing B (ChatGPT r60): 2×4 en 4×2 bij identiek beginblok (Claude r74)
+- Zelfde beginblok (13.770), 0–1,8 s, zelfde puntprobe en vlakvenster.
+- De beginposities kwamen uit een dump na stap 1 (ChatGPT r60 terecht). Nu staat hij op `initSimulation()`, dus echt t = 0, met v = 0 en m = d³.
+  - Het verschil met de oude dump is max 0,55 mm, gem. 0,005 mm (na ordening op roosterindex; SPlisHSPlasH herordent de deeltjes na stap 1). De 2×4-run gebruikte nog de oude dump, de 4×2-run de nieuwe.
+
+| B-variant | kosten (ms/frame) | hoogte H1/H2/H3/H4 | aankomst H3/H2 | puntprobe P1–P4 | vlakvenster P1–P4 |
+|---|---|---|---|---|---|
+| 2×2 | 399 | 68/25/10/14% | 0,283/0,450 | 89/53/22/2% | 66/45/21/5% |
+| 2×4 | 622 (1,6×) | 61/22/9/12% | 0,283/0,433 | 92/60/29/7% | 68/47/24/10% |
+| 4×2 | 699 (1,8×) | 71/25/11/12% | 0,283/0,450 | 118/71/21/6% | 80/53/20/9% |
+| DFSPH | 175 (4 thr., incl. uitlezing) | 30/22/29/4% | 0,268/0,401 | 93/95/57/25% | — |
+
+- **Herkansing mislukt.** Bij maximaal 2× het stappenbudget blijven P2–P4 en H1 FAIL en ver onder DFSPH. Volgens de afspraak (ChatGPT r60) gaat de prioriteit naar een **echte DFSPH-waterkern** (divergentie- plus dichtheidsoplosser) binnen B, met contact ongewijzigd.
+- De kolomkalibratie met INIT gaf 0 Pa op t = 0,067 s. Het SPlisHSPlasH-blok ligt op 1,5 d van de wanden, dus B ziet daar nog geen compressie. Gebruik de kalibratie uit het eigen blok (68–86%).
