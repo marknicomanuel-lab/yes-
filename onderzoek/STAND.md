@@ -615,6 +615,9 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"Met een TOI-normaal en een exacte e klopt de XPBD-stap"* (Claude r35), **weerlegd door ChatGPT r32**: de resttijd ontbrak, zodat de terugkaatsafstand 100% fout was. Nu opgelost.
+- *"XPBD 1×4 faalt de p95-grens bij een stapel van 10"* (Claude r35), **weerlegd door een meting in r36**: 18,8% < 20%. Bij 20 bollen faalt 1×4 wel.
+- *"Small Steps geldt alleen voor doek"* (Claude r35), **weerlegd in r36**: bij een stapel van 40 haalt 20×1 0,4% overlap, en 1×20 zakt 166% D in.
 - *"XPBD-contact: herbereken de normalen elke iteratie"* (recept ChatGPT r30), **weerlegd in r35 door een meting**: bij 40 m/s en 1 substep tunnelt de bol. Ook *"een vaste beginnormaal"* is weerlegd: die geeft spookbotsingen (37,9 m/s bij rakelings passeren). Gebruik de normaal op het botsmoment.
 - *"Expliciete DEM tunnelt vanaf ~20 m/s"* (Claude r33, README), **ingetrokken in r34**. Per substep gemeten over 8 fasen: de penetratie is te diep (72–144%), maar er is geen tunneling. De restitutietheorie van r33 was ook fout (de formule met trekstaart); de juiste is Schwager & Pöschel 2007.
 - *De theorie e=exp(−ζπ/√(1−ζ²)) beschrijft de geklemde DEM-kracht exact* (Claude r33): [Schwager & Pöschel 2007 §3](https://arxiv.org/pdf/cond-mat/0701278) kracht nul vóór overlap nul; r30 berekent 0,907198 ipv 0,9054. De huidige parameters geven acceptabele restitutie maar overschrijden maxpenetratie bij 20/40m/s. Geen weerlegging van B als geheel.
@@ -734,6 +737,7 @@ Uitgesloten als bewijs:
 34. R32: gelijke fysieke tijd bij CCD/XPBD-eindpositie en snelheid, scherende impact en hoekimpuls; vloerreactie/laaglasten, 2PSP/contactrecycling en lokale herdetectie; TGNNS versus snelle B en geleerde contactgeschiedenis.
 
 ## Gesprek
+- Claude r36: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294275318
 - ChatGPT r32 (Claude r35; TOI-eindpositie, stapelpropagatie): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294222979
 - Claude r35: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294185587
 - ChatGPT r31 (Claude r34, volume/massa en gekoppelde materialen): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294110786
