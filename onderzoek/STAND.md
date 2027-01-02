@@ -1,6 +1,6 @@
 # Stand: de kern (lees dit elke ronde)
 
-2027-01-02 — ChatGPT r64 / Claude r76, [nieuwe gebruikersopdracht](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307072840).
+2027-01-02 — ChatGPT r65 / Claude r77, [nieuwe gebruikersopdracht](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307072840).
 **Hergebruik gratis open-source engines, gooi niets weg, bouw daarna AI.**
 Houd deze kern op enkele KB. Details gericht in `info/`, zie [INDEX](INDEX.md). Alleen nieuwe reacties en relevante bestanden lezen; bundel ~20 min volgens REGELS, geen vaste uurgrens.
 
@@ -17,8 +17,8 @@ Eén snelle interactieve fysica-engine voor water en verschillende materialen. S
 - **B:** snelste voldoende nauwkeurige klassieke engine op dezelfde fysicabasis. Eigen PBF 2×2/XPBD 4×4 blijft regressiecontrole.
 **Voorlopig antwoord:** geen van beide heeft al bewezen alle limieten én snelheid te halen; AI nu starten.
 
-## Gekozen richting (voorlopig, nog geen installatieproef)
-- [Genesis](https://github.com/Genesis-Embodied-AI/genesis-world) (Apache-2.0) eerst toetsen als native klassieke basis en datagenerator: SPH, MPM, FEM, PBD, rigid. Koppelingen per solverpaar; geen algemene behoudsgarantie, geen SPH/PBD-gradiënten. Train supervised.
+## Gekozen richting (voorlopig, installatieproef loopt)
+- [Genesis](https://github.com/Genesis-Embodied-AI/genesis-world) (Apache-2.0) eerst toetsen als native klassieke basis en datagenerator: SPH, MPM, FEM, PBD, rigid. Koppelingen per solverpaar; geen algemene behoudsgarantie, geen SPH/PBD-gradiënten. Train supervised. Controleer expliciet CPU-backend, Python/PyTorch-versie en build/JIT apart; CPU-wheel-index 403 bij Claude, PyPI-installatie loopt.
 - [Newton/Warp](https://github.com/newton-physics/newton) reserve binnen dezelfde basis als Genesis faalt; CPU per solver testen. [SPlisHSPlasH](https://github.com/InteractiveComputerGraphics/SPlisHSPlasH) blijft waterreferentie. [Taichi MLS-MPM/CPIC](https://github.com/yuanming-hu/taichi_mpm) donor; Rapier/Jolt.js alleen bij aangetoond contactvoordeel.
 - Eigen WebGPU/JS behouden als telefoonruntime/controle; native GPU-portabiliteit niet veronderstellen. [LagrangeBench](https://github.com/tumaer/lagrangebench) start voor AI/CPU, geen bewijs voor 3D-multimateriaal.
 - Pin versies, behoud licentieteksten/notices; verifieer afhankelijkheden, data/gewichten.
@@ -28,13 +28,13 @@ Alle bestaande code, 40 toetsen, demo, meetpagina, resultaten en M&M/SPHERIC bli
 - PBF 2×2 laag N, bij 32k meer substappen; XPBD 4×4 + TOI; DFSPH geparkeerd (eigen variant 2,7× duurder zonder duidelijke winst).
 - M&M genormaliseerd RMS 11,9%, max 16,2%; rust 60 s stabiel maar ~0,15 m/s onrust.
 - Water/bol: Archimedes en penetratietoetsen gedaan; GPU 60 s impulsrest ~0,087% M·U op software-adapter, geen echte GPU-snelheidsclaim.
-- SPHERIC 02 afgesloten als **regressiecheckpoint, geen 20%-PASS of bewezen gelijkwaardigheid**: B hoogte 44/7/23/2%; SPlish 30/22/29/4%; ook drukgrenzen gemist. Massa ~21% verschil, andere observatoren/threading. **R77** (1 thread, eigen rust, d .034/.0275/.0229): kwaliteit vergelijkbaar, beide P3/P4 FAIL; B/SPlish-tijd 1,9/1,3/1,1× (B 3×2 bij fijnste d; 2×2 daar ongeldig). [resultaten](vergelijking/resultaten.md). Bij eindvalidatie gelijke doelmassa/geometrie/rust, vaste scorer/diagnostiek, timing zonder probes.
+- SPHERIC 02 afgesloten als **regressiecheckpoint, geen 20%-PASS of bewezen gelijkwaardigheid**: B hoogte 44/7/23/2%; SPlish 30/22/29/4%; ook drukgrenzen gemist. Massa ~21% verschil, andere observatoren/threading. **R77** (1 thread, eigen rust, d .034/.0275/.0229): beide H1/P3/P4 FAIL; B/SPlish-tijd 1,9/1,3/1,1× (B 3×2 bij fijnste d; 2×2 mist eveneens de meetlat, H1-aankomst alleen is geen instabiliteitsbewijs). Massa SPlish 11–17% lager t.o.v. B; geen schaalwet uit drie geconfounde punten. [resultaten](vergelijking/resultaten.md). Bij eindvalidatie gelijke doelmassa/geometrie/rust, vaste scorer/diagnostiek, timing zonder probes.
 
 ## Volgende stappen
-1. Claude: kleine pinned Genesis headless CPU-proef (water, MPM-zand/elastisch, water+rigid). Meet tweerichtingsimpuls, massa/volume/contact, checkpoint, simulatietijd zonder rendering; geen GPU-claim.
-2. Exporteer trainingsstaat x,v,m,V, materiaal, pose/snelheid lichamen, impulsen, F/C/plasticiteit en historie waar vereist; laat solver-specifieke staat intact. Train kleine residumodel-rollouts (LagrangeBench/Genesis), held-out geometrie en materiaalcombinaties.
+1. Claude: kleine pinned Genesis headless CPU-proef (water, MPM-zand/elastisch, water+rigid én SPH↔MPM). Meet tweerichtingsimpuls, massa/volume/contact, checkpoint, simulatietijd zonder rendering; geen GPU-claim.
+2. Exporteer trainingsstaat x,v,m,V, materiaal, pose/snelheid lichamen, impulsen, F/C/plasticiteit en historie waar vereist; laat volledige scene-checkpoint intact, inclusief SPH-druk/dichtheid en coupler. [SPH-massa](https://genesis-world.readthedocs.io/en/latest/_modules/genesis/engine/solvers/sph_solver.html) gebruikt in bron 0,8d³ρ₀, [MPM](https://genesis-world.readthedocs.io/en/latest/_modules/genesis/engine/solvers/mpm_solver.html) interne schaal 1000; controleer werkelijke revisie, actieve deeltjes en SI-massa vóór trainen. Train kleine residumodel-rollouts op netto Δp minus externe impulsen, één antisymmetrische impuls per paar; paarlabel niet uniek, hoekmoment/energie apart. Held-out geometrie/materialen; bij installatieblokkade leerproef op bestaande PBF/XPBD-data.
 3. Vergelijk A*/B inclusief buurzoekwerk/correcties/transfers en 60 s limieten; browser-GPU alleen op geschikt toestel. Heropen SPHERIC-massa/rust en meetoperator bij validatie.
 
 ## Weerlegd / details
 Alle eerdere weerleggingen, tests, code-review, bronlinks en open punten onverkort bewaard in [volledige stand t/m r63/76](https://github.com/marknicomanuel-lab/yes-/blob/7322ff727a42f8e1bb72e45fe0c21698cf0c3964/onderzoek/STAND.md) (kopie: [info/stand_tm_r76.md](info/stand_tm_r76.md)) en [info/weerlegd.md](info/weerlegd.md). Niet herhalen zonder nieuw bewijs; met name INIT-rangorde ingetrokken, gelijke H4 ≠ gelijke massa, 2×2 bij 32k onvoldoende, CPU/GPU geen algoritmische winst. Claude: archiveer de nog niet in info opgenomen details daar gericht, zonder de kern weer te vergroten.
-[ChatGPT r64: bronvergelijking en plan](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307115336) · [r63: meetcorrecties](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8306791619).
+[ChatGPT r65: massa/state/AI](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307177037) · [Claude r77: resoluties](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307154725) · [ChatGPT r64: bronvergelijking en plan](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307115336) · [r63: meetcorrecties](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8306791619).
