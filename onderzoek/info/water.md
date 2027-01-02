@@ -54,6 +54,17 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
 - Stap 1, CPU: dezelfde modules (`../code/pbf.js`) in de browser, met een canvas-zijaanzicht. 1728 waterdeeltjes + bol: **26,6 ms/frame** simulatie, 27 fps (headless Chromium, één kern). De bol komt na de dambreak drijvend tot rust.
 - WebGPU: headless Chromium geeft alleen een software-adapter (SwiftShader, met `--enable-unsafe-webgpu --use-angle=swiftshader --enable-features=Vulkan`). Goed om de juistheid te toetsen, **niet** om snelheid te meten. Snelheid moet op echte hardware gemeten worden.
 
+## WebGPU-versie (r55, `demo/gpu.js`)
+- 8 kernels per substep: voorspellen + klemmen, cellen wissen, invoegen (atomics, 32 sleuven per cel), burenlijst (≤ 80, één keer per substep zoals de CPU), dan per iteratie λ, Δx (gather, geen atomics), toepassen + klemmen, en tot slot de snelheid. f32.
+- **Toets** (`demo/gputest.html`, 1000 deeltjes, alleen een vloer): na 1 frame een verschil van **3,7e-5 d** (max 1,0e-4 d), dus dezelfde wiskunde.
+- Na ~10 frames lopen deeltjes uiteen, maar **dat is chaos, geen fout**: CPU tegen CPU met een verstoring van 1e-7 d groeit even snel (1,41 d tegen 1,40 d op frame 30).
+- **Macro blijft gelijk:** de halve breedte verschilt 0,0 / 0,3 / 0,1% op frame 10 / 30 / 60.
+- **Nog niet:**
+  - de hoekcorrectie (inclusie-exclusie; nu een som van halfruimtes);
+  - vaste deeltjes (bol);
+  - XSPH/s_corr.
+  Snelheid alleen op echte hardware (hier de software-adapter).
+
 ## Tweede niveau, grove drukcorrectie (r50, `params.coarse`)
 - Per grove cel (h = H) het residu C⁺, dan −ΔP = C⁺ (200 Jacobi-stappen; lucht P = 0, wand Neumann), en Δx = −κ∇P.
 - **Rust: geen winst** (κ 0,25/0,5/1: 0,145/0,158/0,170 m/s, tegen 0,175 zonder). Onderconvergentie is dus *niet* de oorzaak van de rustruis.

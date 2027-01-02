@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><title>GPU-toets PBF</title></head><body>
+<pre id="out">Bezig…</pre>
+<script type="module">
+// Toets (Claude r55): WebGPU-PBF tegen pbfStep (CPU, f64) op een waterblok op de vloer
+// (alleen een vloer: dan is de wandterm zonder hoekcorrectie exact gelijk).
+import { createState, FRAME_DT } from '../code/state.js';
+import { pbfStep } from '../code/pbf.js';
+import { makeGpuPbf } from './gpu.js';
+const out = document.getElementById('out'), log = t => { out.textContent += '\n' + t; };
+try {
+  const d = 0.025, H = 2 * d, rhoRel = 315 * (64 + 162 + 96 + 8) / (32768 * Math.PI), box = [1, 0.6, 1], N = 10;
+  const s = createState(N ** 3, 0); let i = 0;
+  for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) for (let c = 0; c < N; c++, i++) {
+    s.x[i] = 0.5 - N * d / 2 + (a + 0.5) * d; s.y[i] = (b + 0.5) * d; s.z[i] = 0.5 - N * d / 2 + (c + 0.5) * d; s.volume[i] = d ** 3; s.mass[i] = 1000 * d ** 3;
+  }
+  const walls = [{ n: [0, 1, 0], o: 0 }], P = { H, rhoRel, iters: 2, omega: 1, gravity: -9.81, walls };
+  const gpu = await makeGpuPbf({ n: s.n, x: s.x, y: s.y, z: s.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls, box, iters: 2 });
+  out.textContent = `adapter: ${JSON.stringify(gpu.adapterInfo)} | ${s.n} deeltjes, koud 2×2, alleen vloer`;
+  const res = [];
+  const compare = async f => {
+    const g = await gpu.read(); let se = 0, mx = 0;
+    for (let k = 0; k < s.n; k++) { const e = Math.hypot(g[4 * k] - s.x[k], g[4 * k + 1] - s.y[k], g[4 * k + 2] - s.z[k]); se += e * e; mx = Math.max(mx, e); }
+    // Macro (chaos maakt deeltje-voor-deeltje vergelijken zinloos na ~10 frames): halve breedte (p95 |x − 0,5|) en gemiddelde hoogte.
+    const macro = (X, Y, st) => { const a = []; let my = 0; for (let k = 0; k < s.n; k++) { a.push(Math.abs(X(k) - 0.5)); my += Y(k); } a.sort((u, v) => u - v); return [a[Math.floor(0.95 * s.n)], my / s.n]; };
+    const [wc, yc] = macro(k => s.x[k], k => s.y[k]), [wg, yg] = macro(k => g[4 * k], k => g[4 * k + 1]);
+    const r = { frame: f, rms_d: Math.sqrt(se / s.n) / d, max_d: mx / d, width: [wc, wg], meanY: [yc, yg] }; res.push(r);
+    log(`frame ${f}: RMS-verschil ${r.rms_d.toExponential(2)} d, max ${r.max_d.toExponential(2)} d | halve breedte CPU ${wc.toFixed(3)} GPU ${wg.toFixed(3)} m (${(100 * (wg - wc) / wc).toFixed(1)}%) | gem. hoogte CPU ${(1000 * yc).toFixed(1)} GPU ${(1000 * yg).toFixed(1)} mm`);
+  };
+  let cpuMs = 0, gpuMs = 0;
+  for (let f = 1; f <= 60; f++) {
+    let t = performance.now(); for (let k = 0; k < 2; k++) pbfStep(s, FRAME_DT / 2, P); cpuMs += performance.now() - t;
+    t = performance.now(); gpu.step(FRAME_DT / 2, 2); await gpu.done(); gpuMs += performance.now() - t;
+    if ([1, 5, 10, 30, 60].includes(f)) await compare(f);
+  }
+  const ov = await gpu.overflow();
+  log(`burenlijst max ${ov.maxNeighbours} (grens ${ov.MAXN}) | CPU ${(cpuMs / 60).toFixed(1)} ms/frame, GPU (software-adapter, geen snelheidsclaim) ${(gpuMs / 60).toFixed(1)} ms/frame`);
+  window.gpuTest = { res, ov, cpuMs: cpuMs / 60, gpuMs: gpuMs / 60 };
+} catch (e) { log('FOUT: ' + e.message); window.gpuTest = { error: e.message }; }
+</script></body></html>
