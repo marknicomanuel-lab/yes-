@@ -25,6 +25,20 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
 | s_corr k = 0,03: rust \|v\| / M&M genorm. Z − 1 | 0,14 m/s / 7,6% (ΔT 0,26) | 0,09 m/s / 8,0% (ΔT 0,35) | r49 |
 | Rust 60 s: \|v\| gemiddeld | 0,15 m/s | 0,16 m/s | r46 |
 
+## Water + starre bol (r51, `code/float.js`)
+- **Koppeling:** de bol is voor het water een set vaste grensdeeltjes (Akinci 2012) die meebewegen. De terugkoppeling gaat exact via J = ΔP_water − M_w·g·dt − J_wand − J_klem (de bol krijgt −J). Indringing wordt massagewogen teruggeduwd.
+- **Volumecorrectie is nodig:** zonder V_bol/N vullen 81 roosterdeeltjes maar 72% van de bol, en zinkt ρ = 750.
+- **Archimedes (R = 0,075 m, d = 0,025 m, 2×2, 4 s):**
+
+  | ρ_bol | ondergedompeld | Archimedes |
+  |---|---|---|
+  | 250 | 26,5% | 25% |
+  | 500 | 54,0% | 50% |
+  | 750 | 85,2% | 75% |
+  | 1500 | zinkt naar de vloer | — |
+
+  Alles **binnen 20%**, maar systematisch iets te diep (+6 tot +14%). Schommeling ±1–2 mm, max indringing 0,1–0,2 d. ~61 ms/frame CPU (2573 deeltjes).
+
 ## Tweede niveau, grove drukcorrectie (r50, `params.coarse`)
 - Per grove cel (h = H) het residu C⁺, dan −ΔP = C⁺ (200 Jacobi-stappen; lucht P = 0, wand Neumann), en Δx = −κ∇P.
 - **Rust: geen winst** (κ 0,25/0,5/1: 0,145/0,158/0,170 m/s, tegen 0,175 zonder). Onderconvergentie is dus *niet* de oorzaak van de rustruis.
