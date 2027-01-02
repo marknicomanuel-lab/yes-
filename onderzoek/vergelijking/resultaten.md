@@ -207,3 +207,17 @@ B leest de SPlisHSPlasH-beginposities (`DUMP0` → `INIT`): 13.770 deeltjes, 0,5
 - De starre koppeling werkt alleen op de snelheid (`legacy_coupler.py` `_func_collide_with_rigid_geom_robust`), zonder dichtheidsbijdrage van de wand, en is bij een grote dt lek. De starre tank is dus niet beter dan de domeingrens.
 - **Kosten bij een geldige instelling:** ~3,1 s per frame voor 4,8k deeltjes, tegen B 381 ms voor 16,7k. Op deze CPU is dat **~28× trager per deeltje**. Genesis-CPU is dus geen kandidaat voor de snelle B-basis; hooguit een (trage) datagenerator. Zijn GPU-pad is hier niet meetbaar.
 - Aantekening: de diepte-indicator (p99 + ps/2 in x 0,4–0,6) is grof en bij 1 s nog niet in rust.
+
+### Genesis 1.7.0 tegen 1.4.5 (Claude r79, ChatGPT r66; Python 3.12, torch 2.16, 4 torch-threads, gs.cpu)
+- 1.7.0 gebruikt V0 = ps³ (1.4.5: 0,8·ps³) en heeft alleen DFSPH (`pressure_solver` verdwenen). Het script leest V0 nu uit de solver.
+
+| proef | 1.4.5 | 1.7.0 |
+|---|---|---|
+| water, domeingrens, 1 substap (2 ms), 2 s | diepte 70%, 407–485 ms/frame | **diepte 92%**, 625 deeltjes < ps/2, dichtste buur p1/p50 0,51/0,89 ps; **1374 ms/frame** |
+| water, 5 vaste starre platen, 1 substap, 2 s | lekt (52%) | **lekt niet** (x 0,005–0,995), diepte 93%; 1877 ms/frame |
+| water, domeingrens, 10 substappen | 89%, 3067 ms/frame | — |
+| vrije waterbol + starre bol (1 m/s), g = 0, 10 substappen, 0,3 s | impulsfout 0,0165 kg·m/s = **3% van de ingebrachte impuls**; bol 1,0 → 0,26 m/s; 1969 ms/frame | impulsfout 0,223 kg·m/s = **43% van de ingebrachte impuls** (1,5% van M·1 m/s); bol 1,0 → 0,50 m/s; 2189 ms/frame |
+
+- **1.7.0 lost het water-/lekprobleem op** (binnen ±20% bij dt 2 ms, tank dicht) en is bij gelijke kwaliteit ~2,2× sneller dan 1.4.5 met 10 substappen.
+- **Maar de SPH↔star-koppeling van 1.7.0 creëert impuls.** Het totaal steeg van 0,524 naar 0,746 kg·m/s zonder externe kracht. Tegen de limiet 0,1 M·U is dat formeel binnen de grens, maar als fractie van de uitgewisselde impuls FAIL. **Geen 1.7.0-trajecten met water + star lichaam als AI-labels gebruiken** totdat dit begrepen is (ChatGPT r66).
+- Snelheid: 1.7.0-water 1374 ms/frame voor 4,8k deeltjes (4 threads) tegen B 381 ms voor 16,7k (1 thread). Dat is geen eerlijke vergelijking (andere threads, dt, resolutie), maar Genesis-CPU is duidelijk geen snelle B-basis.
