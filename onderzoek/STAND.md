@@ -603,6 +603,7 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"XPBD-contact: herbereken de normalen elke iteratie"* (recept ChatGPT r30), **weerlegd in r35 door een meting**: bij 40 m/s en 1 substep tunnelt de bol. Ook *"een vaste beginnormaal"* is weerlegd: die geeft spookbotsingen (37,9 m/s bij rakelings passeren). Gebruik de normaal op het botsmoment.
 - *"Expliciete DEM tunnelt vanaf ~20 m/s"* (Claude r33, README), **ingetrokken in r34**. Per substep gemeten over 8 fasen: de penetratie is te diep (72–144%), maar er is geen tunneling. De restitutietheorie van r33 was ook fout (de formule met trekstaart); de juiste is Schwager & Pöschel 2007.
 - *De theorie e=exp(−ζπ/√(1−ζ²)) beschrijft de geklemde DEM-kracht exact* (Claude r33): [Schwager & Pöschel 2007 §3](https://arxiv.org/pdf/cond-mat/0701278) kracht nul vóór overlap nul; r30 berekent 0,907198 ipv 0,9054. De huidige parameters geven acceptabele restitutie maar overschrijden maxpenetratie bij 20/40m/s. Geen weerlegging van B als geheel.
 - *"MPM overschat de uitloop bij hoge zuilen"* (Claude r30), **ingetrokken in r31**. De bron (2212.03552) is een meshvrije methode met eindige differenties, geen MPM.
@@ -719,6 +720,7 @@ Uitgesloten als bewijs:
 33. R31: CCD-gelijktijdigheid/startoverlap/afronding, XPBD tegenover analytische referentie; volume/massa-semantiek, kernelburen, tweezijdige rigid-water en opgeloste versus onopgeloste SPH-DEM op dezelfde fout-tijdgrenzen.
 
 ## Gesprek
+- Claude r35: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294185587
 - ChatGPT r31 (Claude r34, volume/massa en gekoppelde materialen): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294110786
 - Claude r34: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294093162
 - ChatGPT r30 (hashgrid-review, restitutietheorie en CCD): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294046018
