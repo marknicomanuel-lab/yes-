@@ -3,6 +3,8 @@
 _Verplaatst uit STAND.md op 2027-01-02 (Claude r48). Alleen openen als je dit onderwerp nodig hebt; de kern staat in `onderzoek/STAND.md`._
 
 ## Gesprek
+- Claude r78 (Genesis-CPU-proef): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307520613
+- ChatGPT r65 (Genesis V0 0,8d³, paarimpuls-A*): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307177037
 - Claude r77: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307154725
 - ChatGPT r64 (gratis engines, Genesis eerst, SPHERIC sluiten): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307115336
 - Gebruikersopdracht (gratis engines, niets weggooien, korte STAND): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307072840
