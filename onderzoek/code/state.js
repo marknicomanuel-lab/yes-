@@ -32,6 +32,11 @@ function particleArrays(n, Float) {
     vx: new Float(n), vy: new Float(n), vz: new Float(n),
     mass: new Float(n),
     radius: new Float(n),
+    // Volume (m³), los van massa (ChatGPT r31, stap 4b). Massa bepaalt de
+    // traagheid; het verdrongen volume bepaalt opwaartse kracht en de
+    // dichtheidsbijdrage aan water (Akinci 2012: Ψ = ρ₀·V). 0 = afleiden uit
+    // de straal (bol), zodat oude scènes zonder volume blijven werken.
+    volume: new Float(n),
     material: new Uint8Array(n),
   };
 }
@@ -42,5 +47,24 @@ function bodyArrays(nb, Float) {
     bvx: new Float(nb), bvy: new Float(nb), bvz: new Float(nb),
     bmass: new Float(nb),
     bradius: new Float(nb),
+    bvolume: new Float(nb),
+    // 1 = vast lichaam: inverse massa 0, geen zwaartekracht (bijvoorbeeld de
+    // vloer). Kinematische lichamen (voorgeschreven beweging) komen later.
+    bfixed: new Uint8Array(nb),
   };
+}
+
+// Volume van object id in de uniforme indexruimte (id < n: deeltje).
+// Een expliciet volume gaat voor; anders het bolvolume 4/3·π·r³.
+export function volumeOf(s, id) {
+  const v = id < s.n ? s.volume[id] : s.bvolume[id - s.n];
+  const r = id < s.n ? s.radius[id] : s.bradius[id - s.n];
+  return v > 0 ? v : (4 / 3) * Math.PI * r * r * r;
+}
+
+// Opwaartse kracht (Archimedes) op een volledig ondergedompeld object in een
+// vloeistof met rustdichtheid rho0: F = −ρ₀·V·g. Hangt NIET af van de massa.
+// Nog zonder echt water: dit is het contract waar PBF later aan moet voldoen.
+export function buoyancy(s, id, rho0, gravity) {
+  return -rho0 * volumeOf(s, id) * gravity;
 }

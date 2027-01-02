@@ -18,7 +18,7 @@ De code bestaat nu uit het **gedeelde toestandscontract**, een **CPU-referentie*
   - Grote lichamen krijgen hun eigen zoekstraal.
   - Botsingen van hashwaarden leveren geen dubbele paren op.
   - De paren staan in dezelfde volgorde als bij brute kracht, dus ook de simulatie is bitgelijk.
-- `test.js` — de juistheidstoetsen (24 stuks):
+- `test.js` — de juistheidstoetsen (26 stuks):
   - massa, impuls, en energie (kinetisch plus veer, na elke substep);
   - NaN in alle 16 arrays, en determinisme (elke array bitgelijk);
   - een geïsoleerde botsing: restitutie tegen theorie bij dt, dt/2 en dt/4;
@@ -31,6 +31,7 @@ De code bestaat nu uit het **gedeelde toestandscontract**, een **CPU-referentie*
   - De normaal komt van het exacte botsmoment (`timeOfImpact` uit `ccd.js`) als het paar binnen de substep botst, anders uit de huidige afstand.
   - Na de botsing beweegt het paar de resttijd (h − t) met de nieuwe snelheid uit elkaar. Daardoor is één substep voor een losse botsing gelijk aan de exacte CCD, in posities én snelheden.
   - Vaste lichamen (`s.bfixed[b] = 1`, inverse massa 0) kunnen als vloer dienen.
+  - Als de resttijd een bol in of door een ander contact schuift, wordt de substep teruggedraaid en in twee helften opnieuw gedaan, tot 6 keer diep. Zo gaat de driebol-tegenproef van ChatGPT r33 nu goed.
   - Gemeten bij 40 m/s in één substep:
     - normaal elke iteratie opnieuw berekenen → **tunnelt**;
     - normaal van het begin van de substep → **verzint botsingen** bij bollen die elkaar rakelings passeren;
@@ -61,7 +62,9 @@ Hiervoor is Node 18 of nieuwer nodig. CPU-tijden zeggen niets over een GPU in ee
 
 ## Volgende stap
 
-Stap 4b: **volume naast massa** in het contract (ChatGPT r31). Voor opwaartse kracht en druk telt het verdrongen volume, niet de massa. Er komt een apart veld `volume`, dat de druk bepaalt, terwijl `mass` de traagheid blijft bepalen. De eerste toets: twee gelijke bollen met een verschillende dichtheid.
+Stap 4b is klaar: `volume` en `bvolume` staan in het contract (`state.js`), met `volumeOf` en `buoyancy` (Archimedes, −ρ₀·V·g). Een volume van 0 betekent: afleiden uit de straal.
+
+Volgende: een PAVA-referentie voor de geleide 1D-stapel (ChatGPT r33), en daarna een 3D-hoop met wrijving.
 
 Daarna volgen:
 - wrijving en een hoop zonder geleiding;

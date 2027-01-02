@@ -32,6 +32,10 @@ const okPos = v => Number.isFinite(v) && v > 0;
 export function validate(s, dt, params) {
   const lens = [['x', s.n], ['vx', s.n], ['mass', s.n], ['radius', s.n], ['material', s.n], ['bx', s.nb], ['bmass', s.nb], ['bradius', s.nb]];
   for (const [k, len] of lens) if (s[k].length !== len) throw new Error(`${k}: lengte ${s[k].length}, verwacht ${len}`);
+  for (const [k, len] of [['volume', s.n], ['bvolume', s.nb], ['bfixed', s.nb]])
+    if (s[k] && s[k].length !== len) throw new Error(`${k}: lengte ${s[k].length}, verwacht ${len}`);
+  for (const k of ['volume', 'bvolume']) if (s[k]) for (const v of s[k])
+    if (!(Number.isFinite(v) && v >= 0)) throw new Error(`${k}: moet eindig en ≥ 0 zijn (0 = uit straal)`);
   for (let i = 0; i < s.n; i++) if (s.material[i] > 2) throw new Error(`deeltje ${i}: onbekend materiaal ${s.material[i]}`);
   if (dt !== undefined && !okPos(dt)) throw new Error('dt moet eindig en > 0 zijn');
   if (params && !(okPos(params.k) && Number.isFinite(params.c) && params.c >= 0 && Number.isFinite(params.gravity)))
@@ -157,5 +161,5 @@ export function potentialEnergy(s, k, pairs = bruteForcePairs(s)) {
 }
 
 // Alle arrays die de toestand bepalen, voor NaN- en determinismetoetsen.
-export const STATE_ARRAYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'mass', 'radius', 'material',
-  'bx', 'by', 'bz', 'bvx', 'bvy', 'bvz', 'bmass', 'bradius'];
+export const STATE_ARRAYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'mass', 'radius', 'volume', 'material',
+  'bx', 'by', 'bz', 'bvx', 'bvy', 'bvz', 'bmass', 'bradius', 'bvolume', 'bfixed'];

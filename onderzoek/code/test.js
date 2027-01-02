@@ -9,6 +9,7 @@ import {
 import { gridPairs } from './hashgrid.js';
 import { ccdStep } from './ccd.js';
 import { xpbdStep } from './xpbd.js';
+import { volumeOf, buoyancy } from './state.js';
 
 import { rng } from './test-rng.js';
 
@@ -327,6 +328,16 @@ function randomScene(seed, n, nb) {
   check("XPBD ('toi', 1×1) = CCD na één frame: posities, snelheden en hoekimpuls, geen spookbotsing",
     worstX < 1e-9 && worstV < 1e-9 && worstL < 1e-9 && !tunnel && m.vx[1] === 0 && m.vy[0] === 0,
     `${cases} gevallen (frontaal en schuin, 4 fasen, e = 1/0,5/0): max |Δx| ${worstX.toExponential(1)} m, |Δv| ${worstV.toExponential(1)} m/s, |ΔL| ${worstL.toExponential(1)}`);
+  // Driebol-tegenproef (ChatGPT r33): C ligt stil achter A. Na de botsing met B
+  // schuift de resttijd A door C heen, tenzij de substep gesplitst wordt.
+  {
+    const mk3 = () => { const s = createState(2, 1); s.x[0] = -0.2; s.vx[0] = 40; s.x[1] = -0.5;
+      for (const i of [0, 1]) { s.radius[i] = 0.03; s.mass[i] = 1; } s.bmass[0] = 50; s.bradius[0] = 0.1; return s; };
+    const c3 = mk3(), x3 = mk3(); ccdStep(c3, FRAME_DT, 1); const st3 = xpbdStep(x3, FRAME_DT, 1, 1, { e: 1 });
+    const d = Math.max(Math.abs(c3.x[0] - x3.x[0]), Math.abs(c3.x[1] - x3.x[1]), Math.abs(c3.vx[0] - x3.vx[0]), Math.abs(c3.vx[1] - x3.vx[1]));
+    check('XPBD 1×1 driebol (A–B en daarna A–C in één frame) = CCD, A niet door C', d < 1e-9 && x3.x[0] > x3.x[1],
+      `A ${x3.x[0].toFixed(4)} m (CCD ${c3.x[0].toFixed(4)}), C ${x3.vx[1].toFixed(3)} m/s; ${st3.splits} substep-splitsingen, max |Δ| ${d.toExponential(1)}`);
+  }
   // Ketting: één CCD-frame tegen één XPBD-frame (4×4).
   const chain = (f) => {
     const s = createState(3, 0);
@@ -339,6 +350,24 @@ function randomScene(seed, n, nb) {
   const dvC = Math.max(...cc.v.map((v, i) => Math.abs(v - xc.v[i]))), dxC = Math.max(...cc.x.map((v, i) => Math.abs(v - xc.x[i])));
   check('XPBD 4×4 ketting na één frame: snelheden als CCD, impuls exact', dvC < 1e-6 && xc.dp < 1e-12,
     `CCD v ${cc.v.map(v => v.toFixed(2))}, XPBD v ${xc.v.map(v => v.toFixed(2))}; |Δv| ${dvC.toExponential(1)}, positieverschil ${dxC.toFixed(4)} m, E ${xc.Er.toFixed(3)}`);
+}
+
+// ---------------------------------------------------------------------------
+// 11) Volume los van massa (stap 4b, gedachte-experiment ChatGPT r31).
+{
+  const s = createState(2, 0);
+  for (const i of [0, 1]) s.radius[i] = 0.05;
+  s.mass[0] = 0.2; s.mass[1] = 2; // gelijke bollen, dichtheid 382 en 3820 kg/m³
+  const rho0 = 1000, g = -9.81;
+  const B0 = buoyancy(s, 0, rho0, g), B1 = buoyancy(s, 1, rho0, g);
+  const a = [0, 1].map(i => g + buoyancy(s, i, rho0, g) / s.mass[i]); // netto versnelling onder water
+  // Een expliciet volume gaat voor de straal: een holle schil met half volume.
+  s.volume[1] = volumeOf(s, 0) / 2;
+  const Bhalf = buoyancy(s, 1, rho0, g);
+  let bad = 0; s.volume[0] = -1; try { validate(s); } catch { bad++; } s.volume[0] = NaN; try { validate(s); } catch { bad++; }
+  check('volume ≠ massa: gelijke bollen krijgen dezelfde opwaartse kracht, de lichte stijgt, de zware zinkt',
+    Math.abs(B0 - B1) < 1e-12 && a[0] > 0 && a[1] < 0 && Math.abs(Bhalf - B0 / 2) < 1e-12 && bad === 2,
+    `F_op ${B0.toFixed(3)} en ${B1.toFixed(3)} N; a ${a[0].toFixed(2)} en ${a[1].toFixed(2)} m/s²; half volume → ${Bhalf.toFixed(3)} N; ongeldig volume ${bad}/2 geweigerd`);
 }
 
 process.exit(fail ? 1 : 0);

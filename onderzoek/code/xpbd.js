@@ -25,7 +25,7 @@ function views(s) {
     VX: pick(s.vx, s.bvx), VY: pick(s.vy, s.bvy), VZ: pick(s.vz, s.bvz),
     // Inverse massa; 0 voor een vast lichaam (s.bfixed[b] = 1), bijvoorbeeld de
     // vloer (ChatGPT r32: w = 0, geen zwaartekrachtintegratie voor de vloer).
-    w: id => (id >= n && s.bfixed && s.bfixed[id - n]) ? 0 : 1 / (id < n ? s.mass[id] : s.bmass[id - n]),
+    w: id => (id >= n && s.bfixed[id - n]) ? 0 : 1 / (id < n ? s.mass[id] : s.bmass[id - n]),
   };
 }
 const rd = ([a, i]) => a[i];
@@ -53,125 +53,168 @@ export function xpbdStep(s, dt, sub, iters, params, stats = {}) {
   //     paar binnen deze substep botst; anders 'recompute'. Beide problemen weg.
   const { gravity = 0, e = 0, compliance = 0, normal = 'toi' } = params;
   const V = views(s), N = count(s);
-  const h = dt / sub, aTilde = compliance / (h * h); // α̃ = α/h²
-  const x0 = new Float64Array(3 * N), v0 = new Float64Array(3 * N);
   stats.maxPen = stats.maxPen ?? 0;       // diepste overlap (m)
   stats.maxPenRel = stats.maxPenRel ?? 0; // diepste overlap / (r_a + r_b), per paar
   stats.pairs = 0;
 
-  for (let k = 0; k < sub; k++) {
-    // 1) Zwaartekracht en voorspelling; bewaar x en v van vóór de solve.
-    for (let id = 0; id < N; id++) {
-      if (V.w(id) > 0) wr(V.VY(id), rd(V.VY(id)) + h * gravity);
-      v0[3 * id] = rd(V.VX(id)); v0[3 * id + 1] = rd(V.VY(id)); v0[3 * id + 2] = rd(V.VZ(id));
-      x0[3 * id] = rd(V.X(id)); x0[3 * id + 1] = rd(V.Y(id)); x0[3 * id + 2] = rd(V.Z(id));
-    }
-    // 2) Kandidaten vóór de voorspelling zoeken, met het hele traject erin.
-    const pairs = sweptPairs(s, h);
-    stats.pairs += pairs.length / 2;
-    for (let id = 0; id < N; id++) {
-      wr(V.X(id), rd(V.X(id)) + h * rd(V.VX(id)));
-      wr(V.Y(id), rd(V.Y(id)) + h * rd(V.VY(id)));
-      wr(V.Z(id), rd(V.Z(id)) + h * rd(V.VZ(id)));
-    }
-    // 3) Iteraties. λ per paar, bewaard over de iteraties van deze substep.
-    const lambda = new Float64Array(pairs.length / 2);
-    const nrm = new Float64Array(pairs.length * 1.5); // normaal per paar
-    const mode = new Uint8Array(pairs.length / 2); // 1 = vaste normaal, 0 = opnieuw berekenen
-    const toi = new Float64Array(pairs.length / 2).fill(Infinity);
+  stats.splits = 0;
+  for (let k = 0; k < sub; k++) substep(s, V, N, dt / sub, iters, params, normal, stats, 0);
+  return stats;
+}
+
+// Maximale splitsdiepte: een substep wordt hooguit 2^MAX_SPLIT keer kleiner.
+const MAX_SPLIT = 6;
+
+// Eén substep van lengte h. Als de resttijdstap (6) een bol door een ander
+// paar heen schuift dat bij het begin nog niet aan het botsen was (driebol-
+// tegenproef van ChatGPT r33), wordt de substep teruggedraaid en in twee
+// helften opnieuw gedaan. Zo wordt de botsing met de derde bol in de tweede
+// helft gewoon gevonden. Kosten: alleen waar echt een snelle keten zit.
+function substep(s, V, N, h, iters, params, normal, stats, depth) {
+  const { gravity = 0, e = 0, compliance = 0 } = params;
+  const aTilde = compliance / (h * h); // α̃ = α/h²
+  const x0 = new Float64Array(3 * N), v0 = new Float64Array(3 * N);
+  const moved = new Uint8Array(N); // 1 = verschoven door de resttijdstap
+  // 1) Zwaartekracht en voorspelling; bewaar x en v van vóór de solve.
+  for (let id = 0; id < N; id++) {
+    if (V.w(id) > 0) wr(V.VY(id), rd(V.VY(id)) + h * gravity);
+    v0[3 * id] = rd(V.VX(id)); v0[3 * id + 1] = rd(V.VY(id)); v0[3 * id + 2] = rd(V.VZ(id));
+    x0[3 * id] = rd(V.X(id)); x0[3 * id + 1] = rd(V.Y(id)); x0[3 * id + 2] = rd(V.Z(id));
+  }
+  // 2) Kandidaten vóór de voorspelling zoeken, met het hele traject erin.
+  const pairs = sweptPairs(s, h);
+  stats.pairs += pairs.length / 2;
+  for (let id = 0; id < N; id++) {
+    wr(V.X(id), rd(V.X(id)) + h * rd(V.VX(id)));
+    wr(V.Y(id), rd(V.Y(id)) + h * rd(V.VY(id)));
+    wr(V.Z(id), rd(V.Z(id)) + h * rd(V.VZ(id)));
+  }
+  // 3) Iteraties. λ per paar, bewaard over de iteraties van deze substep.
+  const lambda = new Float64Array(pairs.length / 2);
+  const nrm = new Float64Array(pairs.length * 1.5); // normaal per paar
+  const mode = new Uint8Array(pairs.length / 2); // 1 = vaste normaal, 0 = opnieuw berekenen
+  const toi = new Float64Array(pairs.length / 2).fill(Infinity);
+  for (let p = 0; p < pairs.length; p += 2) {
+    const a = pairs[p], b = pairs[p + 1], q = p / 2;
+    let dx = x0[3 * a] - x0[3 * b], dy = x0[3 * a + 1] - x0[3 * b + 1], dz = x0[3 * a + 2] - x0[3 * b + 2];
+    if (normal === 'toi') {
+      const ux = v0[3 * a] - v0[3 * b], uy = v0[3 * a + 1] - v0[3 * b + 1], uz = v0[3 * a + 2] - v0[3 * b + 2];
+      const t = timeOfImpact(dx, dy, dz, ux, uy, uz, rad(s, a) + rad(s, b));
+      if (t > h) continue;               // geen botsing in deze substep: mode 0
+      toi[q] = t;
+      dx += t * ux; dy += t * uy; dz += t * uz; // relatieve positie op het botsmoment
+    } else if (normal !== 'fixed') continue;
+    const d = Math.hypot(dx, dy, dz);
+    mode[q] = 1;
+    nrm[3 * q] = d > 0 ? dx / d : 1; nrm[3 * q + 1] = d > 0 ? dy / d : 0; nrm[3 * q + 2] = d > 0 ? dz / d : 0;
+  }
+  for (let it = 0; it < iters; it++) {
     for (let p = 0; p < pairs.length; p += 2) {
       const a = pairs[p], b = pairs[p + 1], q = p / 2;
-      let dx = x0[3 * a] - x0[3 * b], dy = x0[3 * a + 1] - x0[3 * b + 1], dz = x0[3 * a + 2] - x0[3 * b + 2];
-      if (normal === 'toi') {
-        const ux = v0[3 * a] - v0[3 * b], uy = v0[3 * a + 1] - v0[3 * b + 1], uz = v0[3 * a + 2] - v0[3 * b + 2];
-        const t = timeOfImpact(dx, dy, dz, ux, uy, uz, rad(s, a) + rad(s, b));
-        if (t > h) continue;               // geen botsing in deze substep: mode 0
-        toi[q] = t;
-        dx += t * ux; dy += t * uy; dz += t * uz; // relatieve positie op het botsmoment
-      } else if (normal !== 'fixed') continue;
-      const d = Math.hypot(dx, dy, dz);
-      mode[q] = 1;
-      nrm[3 * q] = d > 0 ? dx / d : 1; nrm[3 * q + 1] = d > 0 ? dy / d : 0; nrm[3 * q + 2] = d > 0 ? dz / d : 0;
-    }
-    for (let it = 0; it < iters; it++) {
-      for (let p = 0; p < pairs.length; p += 2) {
-        const a = pairs[p], b = pairs[p + 1], q = p / 2;
-        const dx = rd(V.X(a)) - rd(V.X(b)), dy = rd(V.Y(a)) - rd(V.Y(b)), dz = rd(V.Z(a)) - rd(V.Z(b));
-        let nx, ny, nz, C;
-        if (!mode[q]) {
-          // Samenvallend: vaste richting +x, zoals reference.js.
-          const d = Math.hypot(dx, dy, dz);
-          nx = d > 0 ? dx / d : 1; ny = d > 0 ? dy / d : 0; nz = d > 0 ? dz / d : 0;
-          C = d - (rad(s, a) + rad(s, b));
-        } else {
-          // Afstand langs de vaste normaal: negatief zodra de bol te ver
-          // doorschiet, OOK als hij al voorbij het middelpunt is.
-          nx = nrm[3 * q]; ny = nrm[3 * q + 1]; nz = nrm[3 * q + 2];
-          C = dx * nx + dy * ny + dz * nz - (rad(s, a) + rad(s, b));
-        }
-        const wa = V.w(a), wb = V.w(b);
-        if (wa + wb === 0) continue;       // twee vaste lichamen
-        // Δλ = (−C − α̃λ)/(w_a + w_b + α̃), dan de TOTALE λ begrenzen op ≥ 0
-        // (unilateraal contact, zoals Box2D) en alleen het werkelijke verschil toepassen.
-        const dl = (-C - aTilde * lambda[q]) / (wa + wb + aTilde);
-        const lNew = Math.max(0, lambda[q] + dl), step = lNew - lambda[q];
-        lambda[q] = lNew;
-        if (!mode[q]) { nrm[3 * q] = nx; nrm[3 * q + 1] = ny; nrm[3 * q + 2] = nz; }
-        if (step === 0) continue;
-        // Massagewogen verschuiving: m_a·w_a·Δλ = Δλ = m_b·w_b·Δλ, dus actie = reactie.
-        wr(V.X(a), rd(V.X(a)) + wa * step * nx); wr(V.Y(a), rd(V.Y(a)) + wa * step * ny); wr(V.Z(a), rd(V.Z(a)) + wa * step * nz);
-        wr(V.X(b), rd(V.X(b)) - wb * step * nx); wr(V.Y(b), rd(V.Y(b)) - wb * step * ny); wr(V.Z(b), rd(V.Z(b)) - wb * step * nz);
+      const dx = rd(V.X(a)) - rd(V.X(b)), dy = rd(V.Y(a)) - rd(V.Y(b)), dz = rd(V.Z(a)) - rd(V.Z(b));
+      let nx, ny, nz, C;
+      if (!mode[q]) {
+        // Samenvallend: vaste richting +x, zoals reference.js.
+        const d = Math.hypot(dx, dy, dz);
+        nx = d > 0 ? dx / d : 1; ny = d > 0 ? dy / d : 0; nz = d > 0 ? dz / d : 0;
+        C = d - (rad(s, a) + rad(s, b));
+      } else {
+        // Afstand langs de vaste normaal: negatief zodra de bol te ver
+        // doorschiet, OOK als hij al voorbij het middelpunt is.
+        nx = nrm[3 * q]; ny = nrm[3 * q + 1]; nz = nrm[3 * q + 2];
+        C = dx * nx + dy * ny + dz * nz - (rad(s, a) + rad(s, b));
       }
-    }
-    // 4) Snelheid uit de verplaatsing.
-    for (let id = 0; id < N; id++) {
-      wr(V.VX(id), (rd(V.X(id)) - x0[3 * id]) / h);
-      wr(V.VY(id), (rd(V.Y(id)) - x0[3 * id + 1]) / h);
-      wr(V.VZ(id), (rd(V.Z(id)) - x0[3 * id + 2]) / h);
-    }
-    // 5) Restitutie (Müller 2020, vgl. 34): zet de normaalsnelheid na de solve
-    //    op −e × die van vóór de solve. Bij kleine inslagsnelheid e = 0, anders
-    //    blijven rustende bollen trillen. Alleen voor paren die echt duwden.
-    const eMin = 2 * Math.abs(gravity) * h;
-    for (let p = 0; p < pairs.length; p += 2) {
-      const q = p / 2;
-      if (lambda[q] <= 0) continue;
-      const a = pairs[p], b = pairs[p + 1];
-      const nx = nrm[3 * q], ny = nrm[3 * q + 1], nz = nrm[3 * q + 2];
-      const vnPre = (v0[3 * a] - v0[3 * b]) * nx + (v0[3 * a + 1] - v0[3 * b + 1]) * ny + (v0[3 * a + 2] - v0[3 * b + 2]) * nz;
-      const vn = (rd(V.VX(a)) - rd(V.VX(b))) * nx + (rd(V.VY(a)) - rd(V.VY(b))) * ny + (rd(V.VZ(a)) - rd(V.VZ(b))) * nz;
-      const ee = Math.abs(vnPre) <= eMin ? 0 : e;
-      const dvn = -vn + Math.max(-ee * vnPre, 0);
       const wa = V.w(a), wb = V.w(b);
-      if (wa + wb === 0) continue;
-      const P = dvn / (wa + wb); // impuls, gelijk en tegengesteld
-      wr(V.VX(a), rd(V.VX(a)) + wa * P * nx); wr(V.VY(a), rd(V.VY(a)) + wa * P * ny); wr(V.VZ(a), rd(V.VZ(a)) + wa * P * nz);
-      wr(V.VX(b), rd(V.VX(b)) - wb * P * nx); wr(V.VY(b), rd(V.VY(b)) - wb * P * ny); wr(V.VZ(b), rd(V.VZ(b)) - wb * P * nz);
-      // 6) Resttijd (ChatGPT r32): de projectie zet het paar op het contactvlak,
-      //    maar na de botsing op tijdstip t bewegen ze nog (h − t) met de nieuwe
-      //    snelheid uit elkaar. Zonder deze stap is de opening na een frame 0 m
-      //    in plaats van 0,597 m bij 40 m/s. Massagewogen, dus impulsneutraal.
-      //    Exact voor een losse botsing; in een cluster kan dit nieuwe overlap
-      //    maken (lokaal opnieuw detecteren is een open punt).
-      if (mode[q] && toi[q] <= h) {
-        const vnPost = vn + dvn, gap = vnPost * (h - toi[q]);
-        if (gap > 0) {
-          const fa = wa / (wa + wb) * gap, fb = wb / (wa + wb) * gap;
-          wr(V.X(a), rd(V.X(a)) + fa * nx); wr(V.Y(a), rd(V.Y(a)) + fa * ny); wr(V.Z(a), rd(V.Z(a)) + fa * nz);
-          wr(V.X(b), rd(V.X(b)) - fb * nx); wr(V.Y(b), rd(V.Y(b)) - fb * ny); wr(V.Z(b), rd(V.Z(b)) - fb * nz);
-        }
+      if (wa + wb === 0) continue;       // twee vaste lichamen
+      // Δλ = (−C − α̃λ)/(w_a + w_b + α̃), dan de TOTALE λ begrenzen op ≥ 0
+      // (unilateraal contact, zoals Box2D) en alleen het werkelijke verschil toepassen.
+      const dl = (-C - aTilde * lambda[q]) / (wa + wb + aTilde);
+      const lNew = Math.max(0, lambda[q] + dl), step = lNew - lambda[q];
+      lambda[q] = lNew;
+      if (!mode[q]) { nrm[3 * q] = nx; nrm[3 * q + 1] = ny; nrm[3 * q + 2] = nz; }
+      if (step === 0) continue;
+      // Massagewogen verschuiving: m_a·w_a·Δλ = Δλ = m_b·w_b·Δλ, dus actie = reactie.
+      wr(V.X(a), rd(V.X(a)) + wa * step * nx); wr(V.Y(a), rd(V.Y(a)) + wa * step * ny); wr(V.Z(a), rd(V.Z(a)) + wa * step * nz);
+      wr(V.X(b), rd(V.X(b)) - wb * step * nx); wr(V.Y(b), rd(V.Y(b)) - wb * step * ny); wr(V.Z(b), rd(V.Z(b)) - wb * step * nz);
+    }
+  }
+  // 4) Snelheid uit de verplaatsing.
+  for (let id = 0; id < N; id++) {
+    wr(V.VX(id), (rd(V.X(id)) - x0[3 * id]) / h);
+    wr(V.VY(id), (rd(V.Y(id)) - x0[3 * id + 1]) / h);
+    wr(V.VZ(id), (rd(V.Z(id)) - x0[3 * id + 2]) / h);
+  }
+  // 5) Restitutie (Müller 2020, vgl. 34): zet de normaalsnelheid na de solve
+  //    op −e × die van vóór de solve. Bij kleine inslagsnelheid e = 0, anders
+  //    blijven rustende bollen trillen. Alleen voor paren die echt duwden.
+  const eMin = 2 * Math.abs(gravity) * h;
+  for (let p = 0; p < pairs.length; p += 2) {
+    const q = p / 2;
+    if (lambda[q] <= 0) continue;
+    const a = pairs[p], b = pairs[p + 1];
+    const nx = nrm[3 * q], ny = nrm[3 * q + 1], nz = nrm[3 * q + 2];
+    const vnPre = (v0[3 * a] - v0[3 * b]) * nx + (v0[3 * a + 1] - v0[3 * b + 1]) * ny + (v0[3 * a + 2] - v0[3 * b + 2]) * nz;
+    const vn = (rd(V.VX(a)) - rd(V.VX(b))) * nx + (rd(V.VY(a)) - rd(V.VY(b))) * ny + (rd(V.VZ(a)) - rd(V.VZ(b))) * nz;
+    const ee = Math.abs(vnPre) <= eMin ? 0 : e;
+    const dvn = -vn + Math.max(-ee * vnPre, 0);
+    const wa = V.w(a), wb = V.w(b);
+    if (wa + wb === 0) continue;
+    const P = dvn / (wa + wb); // impuls, gelijk en tegengesteld
+    wr(V.VX(a), rd(V.VX(a)) + wa * P * nx); wr(V.VY(a), rd(V.VY(a)) + wa * P * ny); wr(V.VZ(a), rd(V.VZ(a)) + wa * P * nz);
+    wr(V.VX(b), rd(V.VX(b)) - wb * P * nx); wr(V.VY(b), rd(V.VY(b)) - wb * P * ny); wr(V.VZ(b), rd(V.VZ(b)) - wb * P * nz);
+    // 6) Resttijd (ChatGPT r32): de projectie zet het paar op het contactvlak,
+    //    maar na de botsing op tijdstip t bewegen ze nog (h − t) met de nieuwe
+    //    snelheid uit elkaar. Zonder deze stap is de opening na een frame 0 m
+    //    in plaats van 0,597 m bij 40 m/s. Massagewogen, dus impulsneutraal.
+    //    Exact voor een losse botsing; in een cluster kan dit nieuwe overlap
+    //    maken (lokaal opnieuw detecteren is een open punt).
+    if (mode[q] && toi[q] <= h) {
+      const vnPost = vn + dvn, gap = vnPost * (h - toi[q]);
+      if (gap > 0) {
+        const fa = wa / (wa + wb) * gap, fb = wb / (wa + wb) * gap;
+        if (fa > 0) moved[a] = 1;
+        if (fb > 0) moved[b] = 1;
+        wr(V.X(a), rd(V.X(a)) + fa * nx); wr(V.Y(a), rd(V.Y(a)) + fa * ny); wr(V.Z(a), rd(V.Z(a)) + fa * nz);
+        wr(V.X(b), rd(V.X(b)) - fb * nx); wr(V.Y(b), rd(V.Y(b)) - fb * ny); wr(V.Z(b), rd(V.Z(b)) - fb * nz);
       }
     }
-    // Meten: diepste overlap na deze substep.
-    for (let p = 0; p < pairs.length; p += 2) {
-      const a = pairs[p], b = pairs[p + 1];
-      const R = rad(s, a) + rad(s, b);
-      const pen = R - Math.hypot(rd(V.X(a)) - rd(V.X(b)), rd(V.Y(a)) - rd(V.Y(b)), rd(V.Z(a)) - rd(V.Z(b)));
-      if (pen > stats.maxPen) stats.maxPen = pen;
-      if (pen / R > stats.maxPenRel) stats.maxPenRel = pen / R;
-    }
-    // Voor de stapeltoets: contactkracht ≈ λ/h² per paar in de laatste substep.
-    stats.lastPairs = pairs; stats.lastLambda = lambda; stats.h = h;
   }
-  return stats;
+  // Meten: diepste overlap na deze substep.
+  for (let p = 0; p < pairs.length; p += 2) {
+    const a = pairs[p], b = pairs[p + 1];
+    const R = rad(s, a) + rad(s, b);
+    const pen = R - Math.hypot(rd(V.X(a)) - rd(V.X(b)), rd(V.Y(a)) - rd(V.Y(b)), rd(V.Z(a)) - rd(V.Z(b)));
+    if (pen > stats.maxPen) stats.maxPen = pen;
+    if (pen / R > stats.maxPenRel) stats.maxPenRel = pen / R;
+  }
+  // Voor de stapeltoets: contactkracht ≈ λ/h² per paar in de laatste substep.
+  stats.lastPairs = pairs; stats.lastLambda = lambda; stats.h = h;
+  // 7) Controle: kruist een door de resttijd verschoven bol een kandidaatpaar
+  //    dat in deze substep niet als botsing behandeld is? Toets het werkelijke
+  //    rechte pad van begin- naar eindpositie met timeOfImpact.
+  if (depth < MAX_SPLIT) {
+    for (let p = 0; p < pairs.length; p += 2) {
+      const a = pairs[p], b = pairs[p + 1], q = p / 2;
+      if (!(moved[a] || moved[b]) || mode[q]) continue;
+      const R = rad(s, a) + rad(s, b);
+      const rx = x0[3 * a] - x0[3 * b], ry = x0[3 * a + 1] - x0[3 * b + 1], rz = x0[3 * a + 2] - x0[3 * b + 2];
+      const ex = rd(V.X(a)) - rd(V.X(b)), ey = rd(V.Y(a)) - rd(V.Y(b)), ez = rd(V.Z(a)) - rd(V.Z(b));
+      const ux = (ex - rx) / h, uy = (ey - ry) / h, uz = (ez - rz) / h;
+      // Twee fouten: (a) de resttijd duwt een bol in een ander contact
+      // (eindoverlap), of (b) er doorheen (pad kruist, eindpunt weer vrij).
+      const endPen = R - Math.hypot(ex, ey, ez) > 1e-9 * R;
+      const crossed = lambda[q] === 0 && timeOfImpact(rx, ry, rz, ux, uy, uz, R) <= h;
+      if (endPen || crossed) {
+        // Terugdraaien naar het begin van de substep (vóór de zwaartekracht).
+        for (let id = 0; id < N; id++) {
+          wr(V.X(id), x0[3 * id]); wr(V.Y(id), x0[3 * id + 1]); wr(V.Z(id), x0[3 * id + 2]);
+          wr(V.VX(id), v0[3 * id]); wr(V.VY(id), v0[3 * id + 1] - (V.w(id) > 0 ? h * gravity : 0)); wr(V.VZ(id), v0[3 * id + 2]);
+        }
+        stats.splits++;
+        substep(s, V, N, h / 2, iters, params, normal, stats, depth + 1);
+        substep(s, V, N, h / 2, iters, params, normal, stats, depth + 1);
+        return;
+      }
+    }
+  }
 }
