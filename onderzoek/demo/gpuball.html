@@ -46,6 +46,21 @@ try {
     let first = null; for (let f = 1; f <= 40 && !first; f++) { g3.step(FRAME_DT / 2, 2); const bb = await g3.readBall(); if (bb.convOverflow || bb.sumOverflow) first = { f, ...bb }; }
     log(`overlooptoets ${nm} (schaal ${js.toExponential(0)}): ${first ? `frame ${first.f}: conversie ${first.convOverflow}×, som ${first.sumOverflow}×` : 'niets gedetecteerd'}`); g3.destroy();
   }
+  { // r66 (ChatGPT r53): onafhankelijke impulsbalans, in f64 op de CPU: ΔP(water + bol) − g·M·Δt − J_wand(water) − J_wand(bol).
+    const sc4 = makeScene(), g4 = await makeGpuPbf({ n: sc4.nw, x: sc4.s.x, y: sc4.s.y, z: sc4.s.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel: P.rhoRel, gravity: -9.81, walls: sc4.P.walls, box: [sc4.Lx, sc4.Ly, sc4.Lz], iters: 2, ball: { x: sc4.b.x, y: sc4.b.y, z: sc4.b.z, R: sc4.b.R, M: sc4.b.M, rel: sc4.rel, Vb: sc4.s.volume[sc4.nw] } });
+    const m = 1000 * d ** 3, M = sc4.b.M, Mt = sc4.nw * m + M;
+    const mom = async () => { const v = await g4.read('vel'), b4 = await g4.readBall(); const Pm = [0, 0, 0]; for (let i = 0; i < sc4.nw; i++) for (let c = 0; c < 3; c++) Pm[c] += m * v[4 * i + c]; return [0, 1, 2].map(c => Pm[c] + M * [b4.vx, b4.vy, b4.vz][c]); };
+    const res = []; let P0 = await mom();
+    for (let f = 1; f <= 120; f++) { g4.clearWallJ(); g4.step(FRAME_DT / 2, 2); const P1 = await mom(), Jw = await g4.readWallJ(), Jb = (await g4.readBall()).wallJ;
+      const Jg = -9.81 * Mt * FRAME_DT, r = [0, 1, 2].map(c => P1[c] - P0[c] - (c === 1 ? Jg : 0) - Jw[c] - Jb[c]), r2 = [0, 1, 2].map(c => r[c] + Jb[c]); res.push([f, r, Math.abs(Jg), r2]); P0 = P1; }
+
+    const rel = res.map(([f, r, g]) => Math.hypot(...r) / g).sort((u, v) => u - v);
+    const worst = res.reduce((a, b) => Math.hypot(...b[1]) > Math.hypot(...a[1]) ? b : a);
+    log(`impulsbalans GPU (120 frames, rest / |zwaartekrachtimpuls per frame|): p50 ${(100 * rel[60]).toExponential(2)}%, p95 ${(100 * rel[114]).toExponential(2)}%, max ${(100 * rel[119]).toExponential(2)}% (frame ${worst[0]}: rest ${worst[1].map(v => v.toExponential(2)).join(', ')} N·s)`);
+    const rel2 = res.map(x => Math.hypot(...x[3]) / x[2]).sort((u, v) => u - v);
+    log(`  controle zonder bol-wandimpuls: max ${(100 * rel2[119]).toExponential(2)}% (moet duidelijk groter zijn als de bol de vloer raakt)`);
+    g4.destroy();
+  }
   window.ballTest = { ysC, ysG, bad };
 } catch (e) { log('FOUT: ' + e.message + '\n' + e.stack); window.ballTest = { error: e.message }; }
 </script></body></html>

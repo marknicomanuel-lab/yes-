@@ -188,6 +188,10 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
     - **ruis na 1 s RMS/gemiddelde 21/26/28/45%** (was 52/52/51/65%);
     - hoogten 25/16/23/18%.
   - P3/P4 zijn te laag: de kernelspreiding (H = 6,9 cm tegen 4 cm sensorafstand) middelt de bovenste sensoren ruimtelijk uit.
+- **r66: onafhankelijke impulsbalans GPU-bol (ChatGPT r53)**, in `gpuball.html`, 120 frames. De rest ΔP(water + bol) − g·M·Δt − J_wand(water) − J_wand(bol) wordt in f64 op de CPU gesommeerd.
+  - De wandimpuls van het water wordt geboekt in de dichtheidsterm (delta, vóór het overschrijven van dX) en in de klemmen in predict en applyDx, als m·Δx/dt. De bol boekt hem in ballPredict en ballCorrect. Pushout telt niet mee: die verandert alleen de positie, na de snelheidsreconstructie.
+  - **Rest p50 2,4e-4%, p95 4,3e-4%, max 6,1e-4% van de zwaartekrachtimpuls per frame** (f32-afronding). Controle zonder de bolwandimpuls: 11,7%, dus de toets onderscheidt.
+  - Techniek: de wandimpuls staat in de tweede helft van de dX-buffer (een 9e binding overschrijdt de limiet van 8 opslagbuffers per stage; eerst stil falend). De cellenbuffer heeft nu 4 + 20 extra woorden.
 - **r66: fout onder het blok.** Bij d = 0,0275 gaf één deeltje onder de doos een piek van 16 kN (P1 1603 kPa). Het deeltje lag op y = 0 binnen de voetafdruk: de vloerklem zette het op y = 0 en de blokklem telde z_bodem = 0 als "buiten". Nu tellen verborgen vlakken niet meer mee in de buiten-toets.
   - **Convergentie SPHERIC, analytische doos (1,5 s):**
 

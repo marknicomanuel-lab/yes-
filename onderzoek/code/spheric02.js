@@ -64,7 +64,7 @@ const sensW = (yc, zc, dz) => { const R2 = H * H - dz * dz; if (R2 <= 0) return 
     const Y = yc + u, Z = zc + v; if (Z < faceWin[0] || Z > faceWin[1] || Y < faceWin[2] || Y > faceWin[3]) continue; const k = (R2 - r2) ** 3; tot += k;
     for (let m = 0; m < 4; m++) if (Math.abs(Y - sensY[m]) < 0.02 && Math.abs(Z - sensZ) < 0.02) w[m] += k; }
   return tot > 0 ? w.map(x => x / tot) : null; };
-if (ANA) SOL[0].probe = (f, i, Jn) => { if (f !== 1) return; const w = sensW(s.y[i], s.z[i], Math.max(0, s.x[i] - box.x1)); if (w) for (let m = 0; m < 4; m++) Jsens[m] -= w[m] * Jn; };
+if (ANA) SOL[0].probe = (f, i, Jn) => { if (f !== 1) return; const w = sensW(s.y[i], s.z[i], s.x[i] - box.x1); /* r66 (ChatGPT r53): werkelijke getekende afstand tot het vlak (kwadraat), niet max(0, …) */ if (w) for (let m = 0; m < 4; m++) Jsens[m] -= w[m] * Jn; };
 const nearestFront = (y, z) => front.reduce((b, [p, i]) => { const dd = Math.hypot(p[1] - y, p[2] - z); return dd < b[0] ? [dd, i] : b; }, [Infinity, -1])[1];
 const runup = [], rows = [], all = [], arrive = {}; let tms = 0, inBox = 0, frames = 0; // frames: expliciete teller (r58: tms/rows/6 was fout)
 for (let f = 0; f * FRAME_DT < T; f++) {
