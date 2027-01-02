@@ -9,6 +9,8 @@ import {
 import { gridPairs } from './hashgrid.js';
 import { ccdStep } from './ccd.js';
 import { xpbdStep } from './xpbd.js';
+import { pavaStack } from './pava.js';
+import { relativeDensity, kernelPairs, poly6 } from './pbf.js';
 import { volumeOf, buoyancy, submergedSphereVolume } from './state.js';
 
 import { rng } from './test-rng.js';
@@ -382,8 +384,14 @@ function randomScene(seed, n, nb) {
   const cc = chain(s => ccdStep(s, FRAME_DT, 1));
   const xc = chain(s => xpbdStep(s, FRAME_DT, 4, 4, { e: 1 }));
   const dvC = Math.max(...cc.v.map((v, i) => Math.abs(v - xc.v[i]))), dxC = Math.max(...cc.x.map((v, i) => Math.abs(v - xc.x[i])));
-  check('XPBD 4×4 ketting na één frame: snelheden als CCD, impuls exact', dvC < 1e-6 && xc.dp < 1e-12,
-    `CCD v ${cc.v.map(v => v.toFixed(2))}, XPBD v ${xc.v.map(v => v.toFixed(2))}; |Δv| ${dvC.toExponential(1)}, positieverschil ${dxC.toFixed(4)} m, E ${xc.Er.toFixed(3)}`);
+  check('XPBD 4×4 ketting na één frame: posities (tot 10 µm) en snelheden als CCD, impuls exact', dvC < 1e-6 && dxC < 1e-5 && xc.dp < 1e-12,
+    `CCD v ${cc.v.map(v => v.toFixed(2))}, XPBD v ${xc.v.map(v => v.toFixed(2))}; |Δv| ${dvC.toExponential(1)}, positieverschil ${dxC.toExponential(1)} m, E ${xc.Er.toFixed(3)}`);
+  // Bij 1×1 liggen de twee inslagen 2,5 µs uit elkaar: kleiner dan h/64. Dan
+  // moet de code dat als onopgelost MELDEN (ChatGPT r34), niet verzwijgen.
+  const x1 = chain(s => { const st = xpbdStep(s, FRAME_DT, 1, 1, { e: 1 }); s.st = st; });
+  const dx1 = Math.max(...cc.x.map((v, i) => Math.abs(v - x1.x[i])));
+  check('XPBD 1×1 ketting: restfout wordt gemeld als onopgelost', x1.s.st.unresolved > 0 && x1.dp < 1e-12,
+    `positiefout ${dx1.toFixed(4)} m, ${x1.s.st.unresolved} onopgelost na ${x1.s.st.splits} splitsingen (diepte ${x1.s.st.maxDepth})`);
 }
 
 // ---------------------------------------------------------------------------
@@ -414,6 +422,57 @@ function randomScene(seed, n, nb) {
   const edges = [submergedSphereVolume(R, 0), submergedSphereVolume(R, R) / Vfull, submergedSphereVolume(R, 2 * R) / Vfull];
   check('drijfdiepte: droog 0, half 50%, vol 100%, bol van 0,2 kg drijft op ~38,2% volume', edges[0] === 0 && Math.abs(edges[1] - 0.5) < 1e-12 && Math.abs(edges[2] - 1) < 1e-12 && Math.abs(frac - 0.382) < 0.001,
     `ondergedompeld ${(100 * frac).toFixed(1)}% van het volume, diepte ${(lo / (2 * R) * 100).toFixed(1)}% van de diameter`);
+}
+
+// ---------------------------------------------------------------------------
+// 12) PAVA: exacte projectie van een geleide 1D-stapel (pava.js), met ongelijke
+//     stralen en massa's. XPBD met veel iteraties moet ernaartoe convergeren.
+{
+  const R = rng(7), N = 40, h = FRAME_DT;
+  const r = Array.from({ length: N }, () => 0.02 + 0.02 * R()), m = Array.from({ length: N }, () => 0.5 + 3 * R());
+  const y0 = []; let c = 0;
+  for (let i = 0; i < N; i++) { c += (i ? r[i - 1] : 0) + r[i] + 0.002 * R(); y0.push(c); }
+  const v = Array.from({ length: N }, () => (R() - 0.5) * 2);
+  const P = pavaStack(y0.map((y, i) => y + h * v[i]), r, m);
+  // Geldig: geen overlap, vloer gerespecteerd.
+  let okP = P[0] >= r[0] - 1e-15;
+  for (let i = 1; i < N; i++) okP &&= P[i] - P[i - 1] >= r[i - 1] + r[i] - 1e-12;
+  const rows = []; let last = 0;
+  for (const it of [4, 100, 1000]) {
+    const s = createState(N, 1);
+    for (let i = 0; i < N; i++) { s.y[i] = y0[i]; s.vy[i] = v[i]; s.radius[i] = r[i]; s.mass[i] = m[i]; }
+    s.by[0] = -1000; s.bradius[0] = 1000; s.bmass[0] = 1; s.bfixed[0] = 1;
+    xpbdStep(s, h, 1, it, { e: 0 });
+    last = Math.max(...P.map((p, i) => Math.abs(s.y[i] - p)));
+    rows.push(`${it} iteraties: ${last.toExponential(1)} m`);
+  }
+  check('PAVA: geldige stapel, en XPBD 1×N convergeert naar de exacte PAVA-projectie', okP && last < 1e-10, rows.join(', '));
+}
+
+// ---------------------------------------------------------------------------
+// 13) Dichtheid van een rustend kubisch rooster (ChatGPT r36, analytisch).
+//     Afstand d, V = d³, H = 2d. Binnen H liggen 26 buren: 6 op d, 12 op √2·d,
+//     8 op √3·d. Verwacht Σ V·W = 315·(64+162+96+8)/(32768π) = 1,009775.
+{
+  const d = 0.1, n = 7, H = 2 * d, s = createState(n ** 3, 0);
+  let k = 0;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (let l = 0; l < n; l++, k++) {
+    s.x[k] = i * d; s.y[k] = j * d; s.z[k] = l * d; s.radius[k] = d / 2; s.mass[k] = 1000 * d ** 3; s.volume[k] = d ** 3;
+  }
+  const mid = 3 * n * n + 3 * n + 3; // middelste deeltje: alle buren binnen H aanwezig
+  const exact = 315 * (64 + 162 + 96 + 8) / (32768 * Math.PI);
+  const full = relativeDensity(s, H)[mid];
+  const noSelf = relativeDensity(s, H, kernelPairs(s, H), { self: false })[mid];
+  const contact = relativeDensity(s, H, gridPairs(s))[mid]; // FOUT: de contactlijst (afstand < r_a + r_b = d, strikt)
+  // Analytisch (ChatGPT r36): zelfterm + de 6 buren op precies d = 0,691543.
+  // Maar 'raken' is strikt <, en i·d in Float64 ligt soms net onder, soms net
+  // boven d: welke van de 6 meetellen hangt van afronding af.
+  const selfOnly = d ** 3 * poly6(0, H), six = selfOnly + 6 * d ** 3 * poly6(d * d, H);
+  const nCounted = Math.round((contact - selfOnly) / (d ** 3 * poly6(d * d, H)));
+  const sphere = (() => { const t = { ...s, volume: new Float64Array(s.n) }; return relativeDensity(t, H)[mid]; })(); // FOUT: bolvolume
+  check('dichtheid rooster: volledige buurlijst 1,009775; de contactlijst hergebruiken faalt de 20%-grens',
+    Math.abs(full - exact) < 1e-9 && Math.abs(six - 0.691543) < 1e-6 && Math.abs(noSelf - 0.813940) < 1e-6 && contact < 0.8,
+    `volledig ${full.toFixed(6)} (analytisch ${exact.toFixed(6)}); contactlijst ${contact.toFixed(6)} (zelfterm + ${nCounted} van de 6 buren op afstand d, door afronding; alle 6: ${six.toFixed(6)}); zonder zelfterm ${noSelf.toFixed(6)}; bolvolume πd³/6 ${sphere.toFixed(6)}`);
 }
 
 process.exit(fail ? 1 : 0);

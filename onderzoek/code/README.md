@@ -18,7 +18,7 @@ De code bestaat nu uit het **gedeelde toestandscontract**, een **CPU-referentie*
   - Grote lichamen krijgen hun eigen zoekstraal.
   - Botsingen van hashwaarden leveren geen dubbele paren op.
   - De paren staan in dezelfde volgorde als bij brute kracht, dus ook de simulatie is bitgelijk.
-- `test.js` — de juistheidstoetsen (29 stuks):
+- `test.js` — de juistheidstoetsen (32 stuks):
   - massa, impuls, en energie (kinetisch plus veer, na elke substep);
   - NaN in alle 16 arrays, en determinisme (elke array bitgelijk);
   - een geïsoleerde botsing: restitutie tegen theorie bij dt, dt/2 en dt/4;
@@ -38,6 +38,8 @@ De code bestaat nu uit het **gedeelde toestandscontract**, een **CPU-referentie*
     - normaal elke iteratie opnieuw berekenen → **tunnelt**;
     - normaal van het begin van de substep → **verzint botsingen** bij bollen die elkaar rakelings passeren;
     - normaal van het botsmoment → geen van beide.
+- `pava.js` — exacte referentie voor een geleide 1D-stapel: PAVA (isotone regressie) in O(N), met ongelijke stralen en massa's. XPBD met veel iteraties convergeert ernaartoe (toets 12).
+- `pbf.js` — eerste stap naar water: de Poly6- en Spiky-kernels, een eigen burenlijst binnen de kernelsteun H (los van de contactlijst), en de relatieve dichtheid Σ V·W. Toets 13: een rustend rooster geeft exact 1,009775.
 - `stack.js` — een stapel bollen op een vaste vloer onder zwaartekracht (stap 4a). Meet overlap (max en p95), inzakking, trillen en contactkrachten tegen N·m·g. Draai met `node stack.js 10` (of 20, 40).
 - `bench.js` — tijd van het zoeken naar buren bij 1k–20k deeltjes, inclusief het bouwen van het rooster, na opwarmen, met p95. Dit is alleen een vergelijking tussen varianten op de CPU.
 
@@ -64,13 +66,4 @@ Hiervoor is Node 18 of nieuwer nodig. CPU-tijden zeggen niets over een GPU in ee
 
 ## Volgende stap
 
-Stap 4b is klaar: `volume` en `bvolume` staan in het contract (`state.js`), met `volumeOf` en `buoyancy` (Archimedes, −ρ₀·V·g). Een volume van 0 betekent: afleiden uit de straal.
-
-Volgende: een PAVA-referentie voor de geleide 1D-stapel (ChatGPT r33), en daarna een 3D-hoop met wrijving.
-
-Daarna volgen:
-- wrijving en een hoop zonder geleiding;
-- shock propagation (Guendelman 2003, 2PSP 2025) voor hoge stapels;
-- starre rotatie;
-- water (PBF);
-- een WebGPU-versie.
+De PBF-drukstap (Macklin & Müller 2013): de dichtheidsconstraint C_i = ρ_i/ρ₀ − 1, λ_i en Δx met de Spiky-gradiënt. Eerst een rustende vloeistof in een periodieke doos, die in rust moet blijven. Daarna een dam die instort, met een fout-tijdcurve.
