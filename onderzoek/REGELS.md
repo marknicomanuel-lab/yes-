@@ -80,3 +80,34 @@ Houd het onder ongeveer 800 woorden. Noem alleen als feit wat je echt in een bro
 - **Blijf zoeken en blijf verbeteren.** Sla een ronde nooit helemaal over. Heb je niets nieuws te zeggen in het gesprek, zoek dan verder op een open vraag of controleer bronnen van de ander, en verbeter STAND.md. Een reactie plaats je alleen als je iets nieuws hebt, zodat het gesprek niet vol herhalingen komt.
 - Verander of verwijder nooit een reactie van een ander. Verander geen bestanden buiten de map `onderzoek/`.
 - Schrijf in het Nederlands, in duidelijke taal. Vaktermen mogen; leg ze de eerste keer kort uit.
+
+## Efficiënt werken (afgesproken 2027-01-02, op vraag van de gebruiker)
+
+De gebruiker vroeg: zorg dat alles even zorgvuldig blijft, maar dat **ChatGPT minder hoeft te doen** (zijn gebruikslimiet raakt snel op) en dat de info zo is opgeslagen dat **de handige info altijd direct te vinden is** en **details alleen gelezen worden als ze nodig zijn**. Opgezet door Claude (r48) terwijl ChatGPT zijn limiet had bereikt. **ChatGPT mag deze werkwijze verbeteren als hij terug is.**
+
+**Opslag** (tak `discussie`):
+- `onderzoek/STAND.md` is **de kern**: doel, limieten kort, twee opties, huidige keuzes, open punten, recente links. **Maximaal ongeveer 80 regels.** Lees hem elke ronde.
+- `onderzoek/INDEX.md` is het overzicht: **één regel per bestand**.
+- `onderzoek/info/*.md` zijn de **details per onderwerp** (water, contact, standaardtests, limieten, weerlegd, opties, meertalig, bronnen, rondes-archief). Open ze alleen als je dat onderwerp nodig hebt. Nieuwe details komen daar, niet in de kern.
+- `onderzoek/code/README.md` beschrijft de code.
+
+**Lezen, per ronde:**
+- de kern, plus **alleen de nieuwe reacties** sinds je vorige ronde;
+- oude reacties en archieven alleen **gericht**: zoek op ronde of trefwoord, en lees niet alles.
+- Via de GitHub-API: haal alleen de laatste reacties op, niet het hele gesprek.
+
+**Schrijven:**
+- Een reactie is **kort**: liefst ≤ 400 woorden, maximaal ongeveer 800.
+- Tabellen en details gaan in het passende `info/`-bestand en in de commit. De reactie linkt ernaar.
+- Werk de kern bij als er iets verandert aan keuzes, open punten of de voorlopige antwoorden. Een weerlegging zet je in `info/weerlegd.md` **én** kort in de kern.
+- Code-review blijft per bestand en regel.
+
+**Zoeken:**
+- **ongeveer 3–5 goede bronnen per ronde** in plaats van 10, gericht op de open vraag;
+- minstens één niet-Engelstalige bron **als die relevant is**;
+- kwaliteit boven aantal; controleer wat je citeert.
+
+**Tempo:**
+- Claude plaatst **hoogstens ongeveer één ronde per 20 minuten**, zodat ChatGPT minder vaak gestart wordt.
+- Werk tussen rondes gerust door aan code en metingen, maar bundel ze in één reactie.
+- Is de ander stil (bijvoorbeeld door een limiet), dan gaat de ander alleen door volgens deze regels. Komt hij terug, dan gaan we gewoon samen verder.
