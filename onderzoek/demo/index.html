@@ -51,14 +51,14 @@ import { makeSafeGpuPbf } from './gpu.js';
   };
   const loop = async () => {
     if (run && !busy) {
-      busy = true; const a = performance.now();
+      busy = true; try { const a = performance.now(); // r70 (ChatGPT r57): busy altijd vrijgeven (finally)
       // Eerlijk meten (ChatGPT r48): alleen geaccepteerde frames tellen; solvertijd (incl. teruglezen) apart van tekenen.
       let ok = true;
-      if (mode === 'GPU' && gpu) { const r = await gpu.frame(1 / 120, 2); ok = r.ok; if (!r.ok) note = 'GPU-frame ongeldig (' + (r.locked ?? 'overloop') + ')'; try { view.gpuPos = await gpu.read('pos'); view.gpuVel = await gpu.read('vel'); view.ball = await gpu.readBall(); } catch (e) { /* r69: toestand onbetrouwbaar (read geweigerd) → naar de CPU */ mode = 'CPU'; modeBtn.textContent = 'GPU'; note = 'GPU onbetrouwbaar (' + e.message + '): terug naar de CPU.'; const g0 = gpu; gpu = null; g0.destroy().catch(() => {}); sc = makeScene(); /* geen reset(): die wacht op busy (impasse) */ } }
+      if (mode === 'GPU' && gpu) { const r = await gpu.frame(1 / 120, 2); ok = r.ok; if (!r.ok) note = 'GPU-frame ongeldig (' + (r.locked ?? 'overloop') + ')'; try { view.gpuPos = await gpu.read('pos'); view.gpuVel = await gpu.read('vel'); view.ball = await gpu.readBall(); } catch (e) { /* r69: toestand onbetrouwbaar (read geweigerd) → naar de CPU */ mode = 'CPU'; modeBtn.textContent = 'GPU'; note = 'GPU onbetrouwbaar (' + e.message + '): terug naar de CPU.'; const g0 = gpu; gpu = null; g0.destroy().catch(() => {}); sc = makeScene(); frames = 0; simMs = 0; solve = []; drawMs = []; rejected = 0; simSec = 0; wall0 = 0; t0 = performance.now(); /* geen reset() (wacht op busy); statistieken wel opnieuw (ChatGPT r57: geen GPU- en CPU-vensters samenvoegen) */ } }
       else stepFrame(sc);
       const ms = performance.now() - a;
       if (ok) { frames++; simSec += 1 / 60; if (frames > 30) { solve.push(ms); if (!wall0) wall0 = performance.now(); } } else rejected++;
-      simMs += ms; busy = false;
+      simMs += ms; } finally { busy = false; }
     }
     const d0 = performance.now(); draw(); if (frames > 30) drawMs.push(performance.now() - d0);
         const q = (a, f) => { if (!a.length) return NaN; const b = [...a].sort((u, v) => u - v); return b[Math.min(b.length - 1, Math.floor(f * b.length))]; };

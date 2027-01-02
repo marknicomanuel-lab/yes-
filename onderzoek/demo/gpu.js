@@ -269,7 +269,7 @@ export async function makeGpuPbf(opts, shared = null) {
   const read = async (which = 'pos', off = 0) => {
     const rb = device.createBuffer({ size: 16 * n, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
     const enc = device.createCommandEncoder(); enc.copyBufferToBuffer(B[which], off, rb, 0, 16 * n); device.queue.submit([enc.finish()]);
-    await rb.mapAsync(GPUMapMode.READ); const out = new Float32Array(rb.getMappedRange().slice(0)); rb.unmap(); rb.destroy(); return out;
+    try { await rb.mapAsync(GPUMapMode.READ); const out = new Float32Array(rb.getMappedRange().slice(0)); rb.unmap(); return out; } finally { rb.destroy(); } // r70 (ChatGPT r57): ook bij afgewezen map vrijgeven
   };
   // Controle: liep een cel of burenlijst over?
   // Overloop (ChatGPT r44): ruwe maxima sinds de vorige aanroep (alle substeps), daarna op 0.
@@ -278,7 +278,7 @@ export async function makeGpuPbf(opts, shared = null) {
   const overflow = async () => {
     const off = 4 * nc * (MAXC + 1), rb = device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
     const enc = device.createCommandEncoder(); enc.copyBufferToBuffer(B.cells, off, rb, 0, 16); device.queue.submit([enc.finish()]);
-    await rb.mapAsync(GPUMapMode.READ); const [cellMax, nbrMax, outside, nan] = new Uint32Array(rb.getMappedRange().slice(0)); rb.unmap(); rb.destroy();
+    let cellMax, nbrMax, outside, nan; try { await rb.mapAsync(GPUMapMode.READ); [cellMax, nbrMax, outside, nan] = new Uint32Array(rb.getMappedRange().slice(0)); rb.unmap(); } finally { rb.destroy(); }
     device.queue.writeBuffer(B.cells, off, new Uint32Array(4));
     return { cellMax, nbrMax, outside, nan, MAXC, MAXN, ok: cellMax <= MAXC && nbrMax <= MAXN && outside === 0 && nan === 0 };
   };
@@ -291,7 +291,7 @@ export async function makeGpuPbf(opts, shared = null) {
   const readBall = async () => {
     const rb = device.createBuffer({ size: 80, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
     const enc = device.createCommandEncoder(); enc.copyBufferToBuffer(B.cells, BALLOFF, rb, 0, 80); device.queue.submit([enc.finish()]);
-    await rb.mapAsync(GPUMapMode.READ); const ab = rb.getMappedRange().slice(0), f = new Float32Array(ab), u = new Uint32Array(ab); rb.unmap(); rb.destroy();
+    let ab; try { await rb.mapAsync(GPUMapMode.READ); ab = rb.getMappedRange().slice(0); rb.unmap(); } finally { rb.destroy(); } const f = new Float32Array(ab), u = new Uint32Array(ab);
     return { x: f[3], y: f[4], z: f[5], vx: f[6], vy: f[7], vz: f[8], convOverflow: u[14], sumOverflow: u[15], wallJ: [f[16], f[17], f[18]] };
   };
   // Snapshot bevat ook de boltoestand (ChatGPT r46/r47: herstel moet volledig zijn).

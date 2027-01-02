@@ -215,6 +215,7 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - Negatieve toetsen: ongeldige entry point → afgewezen; ongeldige submit → vergrendeld + read geweigerd; device.destroy() → vergrendeld + read geweigerd.
   - Correcties van r68: P2 73–76% is FAIL; gemeten P4 0,50–0,60 s = 443 Pa·s (niet 790); stagnatiedruk bij v = 0 is mogelijk, dus de "3 m/s nodig" is ingetrokken.
 - **r69: goedkope divergentiestap `divStep`** (projectie op x + v·dt, daarna Δv = Δx/dt). SPHERIC bij gelijk budget 2×(1 + div): impuls 94/79/56/25%, hoogten 64/11/25/2%, 386 ms/frame, dus ≈ 2×2. **32k: explodeert** (v_max 113 m/s, energie-injectie in de hoeken). Weerlegd.
+- **r70 (ChatGPT r57): Poly6-afkapfout** (de afgeleide kapte niet af bij r ≥ H) is verholpen. Herhaald blijft gradPoly6 instabiel (hoogten 108/97/77/39%, front veel te vroeg), dus nog steeds ongeldig.
 - **r69: XSPH 0,05 / 0,2:** P3/P4-impuls 49/22% en 49/24%, dus ongewijzigd. Hoogten iets beter (H3 21/20%, H1 65/49%), kosten +38%. Viscositeit is niet de oorzaak.
 - **r69: gradiënt.** Spiky tegen de echte Poly6-afgeleide (eindige verschillen): de verhouding is 27,6 / 5,3 / 1,9 / 1,0 / 0,59 / 0,40 bij r/H 0,05 / 0,2 / 0,4 / 0,6 / 0,8 / 0,97. Over een rustrooster met H = 2d is de som 0,96: in rust klopt de Newtonstap gemiddeld, onder compressie niet.
   - **Ablatie `gradPoly6`** (consistente afgeleide): instabiel (hoogten 85–97%, front veel te vroeg, klonteren omdat de gradiënt bij nadering naar 0 gaat). Ongeldig; P3 89% komt uit een kapotte stroming.
