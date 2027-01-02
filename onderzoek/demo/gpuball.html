@@ -47,7 +47,7 @@ try {
     log(`overlooptoets ${nm} (schaal ${js.toExponential(0)}): ${first ? `frame ${first.f}: conversie ${first.convOverflow}×, som ${first.sumOverflow}×` : 'niets gedetecteerd'}`); g3.destroy();
   }
   { // r66 (ChatGPT r53): onafhankelijke impulsbalans, in f64 op de CPU: ΔP(water + bol) − g·M·Δt − J_wand(water) − J_wand(bol).
-    const sc4 = makeScene(), g4 = await makeGpuPbf({ n: sc4.nw, x: sc4.s.x, y: sc4.s.y, z: sc4.s.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel: P.rhoRel, gravity: -9.81, walls: sc4.P.walls, box: [sc4.Lx, sc4.Ly, sc4.Lz], iters: 2, ball: { x: sc4.b.x, y: sc4.b.y, z: sc4.b.z, R: sc4.b.R, M: sc4.b.M, rel: sc4.rel, Vb: sc4.s.volume[sc4.nw] } });
+    const sc4 = makeScene(), g4 = await makeGpuPbf({ n: sc4.nw, x: sc4.s.x, y: sc4.s.y, z: sc4.s.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel: P.rhoRel, gravity: -9.81, walls: sc4.P.walls, box: [sc4.Lx, sc4.Ly, sc4.Lz], iters: 2, wallDiag: true, ball: { x: sc4.b.x, y: sc4.b.y, z: sc4.b.z, R: sc4.b.R, M: sc4.b.M, rel: sc4.rel, Vb: sc4.s.volume[sc4.nw] } });
     const m = 1000 * d ** 3, M = sc4.b.M, Mt = sc4.nw * m + M;
     const mom = async () => { const v = await g4.read('vel'), b4 = await g4.readBall(); const Pm = [0, 0, 0]; for (let i = 0; i < sc4.nw; i++) for (let c = 0; c < 3; c++) Pm[c] += m * v[4 * i + c]; return [0, 1, 2].map(c => Pm[c] + M * [b4.vx, b4.vy, b4.vz][c]); };
     const res = []; let P0 = await mom();

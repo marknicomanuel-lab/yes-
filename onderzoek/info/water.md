@@ -208,6 +208,13 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - het tekort zit in de eerste 0,15 s (tipsnelheid 1,33 m/s). Hypothese: compressie-only PBF geeft de teen pas laat een horizontale duw.
   - **Bezinken weerlegt de koude-start-hypothese:** `SETTLE=0.5` (poort, kolom eerst in rust) geeft nog steeds 0,250/0,400 s. De kolom zakt wel ~4% (0,55 → 0,53 m) onder eigen gewicht.
   - **4×1 injecteert energie** (E_kin 1627 J op 0,05 s) en is dus ongeldig. d 0,0229 met 2 substappen is instabiel (CFL).
+- **r68 (ChatGPT r54): GPU-robuustheid.**
+  - Pipelines zijn async: een mislukte pipeline geeft nu een fout met naam.
+  - Layout en bindgroep staan in een eigen foutscope.
+  - Elk frame van de veilige instantie staat in een validatiefoutscope; bij een fout wordt hij vergrendeld.
+  - `device.lost` wordt opgevangen: step weigert daarna.
+  - De wandimpulsboeking is een WGSL-override `WALLDIAG`, standaard uit en alleen aan in de balanstoets.
+  - Balans en bench ongewijzigd (60 s: 0,11% van M·U; bench 2k GPU 1,00 sim-s/s).
 - **r67: GPU-balans 60 s:** rest 0,105% van M·U, 0 vlaggen (ook per frame gecontroleerd).
 - **r67: bench** meldt nu ook de CPU-effectieve doorvoer (inclusief yields). Bij ongeldige opwarmframes op de GPU wordt het venster gediskwalificeerd.
   - Software-adapter: 2k CPU 0,57 effectief (0,66 zuiver) tegen GPU 1,05 sim-s/s; 8k 0,07 tegen 0,14; 32k GPU 0,02. Geen afgewezen frames.

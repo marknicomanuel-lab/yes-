@@ -12,6 +12,7 @@ const WG = 64; // MAXC (sleuven per cel) en MAXN (buren) zijn per instantie (opt
 let TABLES = null; // één keer per pagina (~2 s op de CPU)
 
 const WGSL = /* wgsl */`
+override WALLDIAG: u32 = 0u; // r68: wandimpulsboeking voor de balanstoets; standaard uit (productiebenchmark)
 struct P { n: u32, nwalls: u32, gx: u32, gy: u32, gz: u32, nw: u32, vbBits: u32, hasBall: u32, // nw: aantal water; i ≥ nw: vaste bol-deeltjes (r60)
   H: f32, dt: f32, g: f32, rhoRel: f32, omega: f32, V: f32, invM: f32, eps: f32,
   walls: array<vec4f, 6>,
@@ -86,7 +87,7 @@ fn cid(c: vec3i) -> u32 { return (u32(c.z) * p.gy + u32(c.y)) * p.gx + u32(c.x);
   var v = bv(6u); v.y += p.dt * p.g; let x = bv(3u); bsv(9u, x); var xn = x + p.dt * v; let R = bl(13u);
   // Ook in de voorspelling tegen de wanden klemmen (r61): anders liggen de vaste deeltjes van een zware bol onder de vloer.
   let xu = xn; for (var w = 0u; w < p.nwalls; w++) { let W = p.walls[w]; let z = dot(W.xyz, xn) - W.w; if (z < R) { xn += (R - z) * W.xyz; } }
-  bsv(16u, bv(16u) + bl(12u) * (xn - xu) / p.dt); // r66: wandimpuls bol (BALL+16..18)
+  if (WALLDIAG == 1u) { bsv(16u, bv(16u) + bl(12u) * (xn - xu) / p.dt); } // r66: wandimpuls bol (BALL+16..18)
   bsv(3u, xn); bsv(6u, v);
 }
 @compute @workgroup_size(${WG}) fn placeFixed(@builtin(global_invocation_id) id: vec3u) {
@@ -98,7 +99,7 @@ fn cid(c: vec3i) -> u32 { return (u32(c.z) * p.gy + u32(c.y)) * p.gx + u32(c.x);
   var v = vel[i].xyz; v.y += p.dt * p.g;
   x0[i] = pos[i];
   let xu = pos[i].xyz + p.dt * v; let xc = clampWalls(xu); pos[i] = vec4f(xc, 0.0); vel[i] = vec4f(v, 0.0);
-  dX[p.n + i] = dX[p.n + i] + vec4f((xc - xu) / (p.invM * p.dt), 0.0); // klemimpuls m·Δx/dt
+  if (WALLDIAG == 1u) { dX[p.n + i] = dX[p.n + i] + vec4f((xc - xu) / (p.invM * p.dt), 0.0); } // klemimpuls m·Δx/dt
   aux[i] = vec4f(0.0);
 }
 @compute @workgroup_size(${WG}) fn clearCells(@builtin(global_invocation_id) id: vec3u) {
@@ -154,13 +155,13 @@ fn cid(c: vec3i) -> u32 { return (u32(c.z) * p.gy + u32(c.y)) * p.gx + u32(c.x);
   }
   // Directe tegenimpuls op de bol (zoals stats.Jfixed op de CPU): water krijgt t/dt, bol −t/dt.
   if (p.hasBall != 0u && dot(react, react) > 0.0) { addJ(-react / p.dt); }
-  dX[p.n + i] = dX[p.n + i] + vec4f(dli * dX[i].xyz / p.dt, 0.0); // wandimpuls dichtheidsterm: m·invM·dλ·∇Φ/dt, vóór overschrijven
+  if (WALLDIAG == 1u) { dX[p.n + i] = dX[p.n + i] + vec4f(dli * dX[i].xyz / p.dt, 0.0); } // wandimpuls dichtheidsterm: m·invM·dλ·∇Φ/dt, vóór overschrijven
   dX[i] = vec4f(p.invM * (dx + dli * dX[i].xyz), 0.0); // dX[i] hield de wandgradiënt (alleen eigen index)
 }
 @compute @workgroup_size(${WG}) fn applyDx(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= p.nw) { return; }
   let xu = pos[i].xyz + dX[i].xyz; let xc = clampWalls(xu); pos[i] = vec4f(xc, 0.0);
-  dX[p.n + i] = dX[p.n + i] + vec4f((xc - xu) / (p.invM * p.dt), 0.0);
+  if (WALLDIAG == 1u) { dX[p.n + i] = dX[p.n + i] + vec4f((xc - xu) / (p.invM * p.dt), 0.0); }
 }
 @compute @workgroup_size(${WG}) fn velocity(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= p.nw) { return; }
@@ -190,7 +191,7 @@ fn cid(c: vec3i) -> u32 { return (u32(c.z) * p.gy + u32(c.y)) * p.gx + u32(c.x);
   var J = vec3f(0.0); for (var c = 0u; c < 3u; c++) { J[c] = f32(bitcast<i32>(atomicLoad(&cells[BALL + c]))) / p.js; atomicStore(&cells[BALL + c], 0u); }
   var x = bv(3u) + J * p.dt / bl(12u); let R = bl(13u);
   let xu = x; for (var w = 0u; w < p.nwalls; w++) { let W = p.walls[w]; let z = dot(W.xyz, x) - W.w; if (z < R) { x += (R - z) * W.xyz; } }
-  bsv(16u, bv(16u) + bl(12u) * (x - xu) / p.dt);
+  if (WALLDIAG == 1u) { bsv(16u, bv(16u) + bl(12u) * (x - xu) / p.dt); }
   let vb = (x - bv(9u)) / p.dt; bsv(3u, x); bsv(6u, vb);
   // Eindcontrole bol (ChatGPT r48): bits en snelheidsgrens.
   var bad = false; for (var c = 0u; c < 3u; c++) { if ((bitcast<u32>(x[c]) & 0x7f800000u) == 0x7f800000u || (bitcast<u32>(vb[c]) & 0x7f800000u) == 0x7f800000u) { bad = true; } }
@@ -237,15 +238,21 @@ export async function makeGpuPbf(opts, shared = null) {
   const info = await module.getCompilationInfo();
   const errs = info.messages.filter(m => m.type === 'error');
   if (errs.length) throw new Error('WGSL: ' + errs.map(m => `${m.lineNum}:${m.linePos} ${m.message}`).join('; '));
+  // r68 (ChatGPT r54): layout, pipelines en bindgroep in een eigen foutscope; pipelines async, zodat een mislukte pipeline expliciet wordt afgewezen (r66: een 9e binding faalde stil).
+  device.pushErrorScope('validation');
   const layout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
     ...Array.from({ length: 8 }, (_, k) => ({ binding: k + 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } }))] });
   const pl = device.createPipelineLayout({ bindGroupLayouts: [layout] });
-  const pipe = Object.fromEntries(['ballPredict', 'placeFixed', 'pushout', 'ballCorrect', 'predict', 'clearCells', 'insert', 'neighbours', 'lambda', 'delta', 'applyDx', 'velocity']
-    .map(e => [e, device.createComputePipeline({ layout: pl, compute: { module, entryPoint: e } })]));
+  const pipe = Object.fromEntries(await Promise.all(['ballPredict', 'placeFixed', 'pushout', 'ballCorrect', 'predict', 'clearCells', 'insert', 'neighbours', 'lambda', 'delta', 'applyDx', 'velocity']
+    .map(async e => { try { return [e, await device.createComputePipelineAsync({ layout: pl, compute: { module, entryPoint: e, constants: { WALLDIAG: opts.wallDiag ? 1 : 0 } } })]; } catch (err) { throw new Error(`pipeline ${e}: ${err.message}`); } })));
   const bg = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uni } }, ...['pos', 'vel', 'x0', 'aux', 'tab', 'dX', 'cells', 'nbr'].map((k, q) => ({ binding: q + 1, resource: { buffer: B[k] } }))] });
+  { const ev = await device.popErrorScope(); if (ev) throw new Error('layout/bindgroep: ' + ev.message); }
+  // r68: apparaatverlies opvangen; frame()/step() weigeren daarna in plaats van stil niets te doen.
+  let lost = null; device.lost.then(info => { lost = info.reason + ': ' + info.message; });
   let lastDt = 0, JSCALE = 0;
   // steps substeps van dt, in één command buffer.
   const step = (dt, steps = 1) => {
+    if (lost) throw new Error('GPU-apparaat verloren: ' + lost);
     if (dt !== lastDt) { setParams(dt); lastDt = dt; }
     const enc = device.createCommandEncoder(), pass = enc.beginComputePass(); pass.setBindGroup(0, bg);
     const run = (e, count) => { pass.setPipeline(pipe[e]); pass.dispatchWorkgroups(Math.ceil(count / WG)); };
@@ -292,7 +299,7 @@ export async function makeGpuPbf(opts, shared = null) {
   const snapshot = () => { copy('pos', 'posB'); copy('vel', 'velB'); copyBall(false); };
   const restore = () => { copy('posB', 'pos'); copy('velB', 'vel'); copyBall(true); };
   const destroy = () => { Object.values(B).forEach(b => b.destroy()); uni.destroy(); ballSnap?.destroy(); };
-  return { step, read, readBall, clearWallJ, readWallJ, nw, n, jscale: () => JSCALE, overflow, done, upload, snapshot, restore, destroy, adapterInfo: adapter.info ?? {}, grid: [gx, gy, gz], shared: { adapter, device }, limits: device.limits };
+  return { step, read, readBall, device, clearWallJ, readWallJ, nw, n, jscale: () => JSCALE, overflow, done, upload, snapshot, restore, destroy, adapterInfo: adapter.info ?? {}, grid: [gx, gy, gz], shared: { adapter, device }, limits: device.limits };
 }
 
 // Veilige simulator (ChatGPT r45): na elk frame de vlaggen lezen. Bij overloop of deeltjes buiten
@@ -309,7 +316,9 @@ export async function makeSafeGpuPbf(opts) {
   const frame = async (dt, sub) => {
     if (locked) return { ok: false, locked };
     for (let attempt = 0; attempt < 4; attempt++) {
-      g.snapshot(); g.step(dt, sub); const ov = await g.overflow();
+      g.device?.pushErrorScope('validation'); g.snapshot(); g.step(dt, sub); const ov = await g.overflow();
+      const ve = g.device ? await g.device.popErrorScope() : null; // r68 (ChatGPT r54): validatiefout bij dispatch = vergrendelen, niet stil doorgaan
+      if (ve) { locked = 'validatie: ' + ve.message; log.push({ action: 'vergrendeld: ' + locked }); return { ok: false, locked }; }
       if (ov.ok) return { ok: true, ...ov };
       g.restore();
       if (ov.outside > 0 || ov.nan > 0) { locked = ov.nan ? 'NaN/Inf' : 'buiten rooster'; log.push({ ...ov, action: `hersteld en vergrendeld: ${locked}` }); return { ok: false, locked, ...ov }; }
