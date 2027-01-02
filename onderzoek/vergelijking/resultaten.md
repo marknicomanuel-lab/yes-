@@ -180,6 +180,12 @@ B leest de SPlisHSPlasH-beginposities (`DUMP0` → `INIT`): 13.770 deeltjes, 0,5
 | elastisch MPM (kubus) | 8.182 | 2 ms / 10 | 45 s | 756 | valt, geen NaN |
 | water SPH + star blok (ρ 500) | 4.788 + 1 | 2 ms / 10 | 194 s | 3225 | blok wordt door het water verplaatst (x 0,70 → 0,93 m); bouwen 46 s |
 
+- **Diagnose van het volumeverlies (1 s, DFSPH):**
+  - 1.855 van de 4.788 deeltjes liggen op z < ps/2;
+  - dichtste-buurafstand mediaan 0,67 ps, p1 0,07 ps;
+  - de oorzaak: de domeingrens klemt alleen posities en draagt geen druk bij, zodat water op de bodem in elkaar wordt gedrukt.
+  - WCSPH is nog slechter: diepte 10% van verwacht, 1013 ms/frame.
+  - Vermoedelijk moet de tank een eigen (star) entiteit met koppeling zijn in plaats van `lower_bound`/`upper_bound`. Dit is nog niet getest.
 - Vergelijking (zelfde machine, 1 CPU-proces): onze B doet 16,7k waterdeeltjes in 381 ms/frame; Genesis-SPH 4,8k in ~450 ms/frame. **Per deeltje is Genesis-CPU hier ~4× trager dan onze JS-PBF, en het water verliest bij standaardinstellingen veel volume.**
 - Genesis is gemaakt voor de GPU. Deze CPU-meting zegt niets over zijn GPU-snelheid.
 - Nog niet gedaan:

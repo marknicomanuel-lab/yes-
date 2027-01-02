@@ -11,7 +11,7 @@ dt = 2e-3
 def to_np(x): return x.detach().cpu().numpy() if hasattr(x, 'detach') else np.asarray(x)
 if case in ('water', 'star'):
   scene = gs.Scene(sim_options=gs.options.SimOptions(dt=dt, substeps=1 if case == 'water' else 10),
-                   sph_options=gs.options.SPHOptions(lower_bound=(0.0, 0.0, 0.0), upper_bound=(1.0, 0.4, 0.8), particle_size=ps, pressure_solver='DFSPH'),
+                   sph_options=gs.options.SPHOptions(lower_bound=(0.0, 0.0, 0.0), upper_bound=(1.0, 0.4, 0.8), particle_size=ps, pressure_solver=__import__('os').environ.get('PSOLVER', 'DFSPH')),
                    show_viewer=False)
   fluid = scene.add_entity(morph=gs.morphs.Box(lower=(0.0 + ps, 0.0 + ps, 0.0 + ps), upper=(0.4, 0.4 - ps, 0.3)), material=gs.materials.SPH.Liquid())
   body = None
@@ -46,5 +46,9 @@ print(f'  zwaartepunt z {z0:.3f} → {x[:, 2].mean():.3f} m, x-bereik {x[:, 0].m
 if case == 'water':  # r78: volumecontrole na bezinken: waterdiepte in het midden (x 0,4–0,6) tegen de verwachte diepte N·ps³ / bodemoppervlak
   m = (x[:, 0] > 0.4) & (x[:, 0] < 0.6); top = np.percentile(x[m, 2], 99) + ps / 2 if m.any() else float('nan')
   print(f'  volume: N·ps³ = {n * ps ** 3:.4f} m³; verwachte diepte over 1,0 × 0,4 m {n * ps ** 3 / 0.4:.3f} m; gemeten diepte (p99 + ps/2, x 0,4–0,6) {top:.3f} m ({100 * top / (n * ps ** 3 / 0.4):.0f}%)')
+if case == 'water':  # r78: diagnose van het volumeverlies: z-kwantielen, deeltjes op de bodem, kleinste onderlinge afstand
+  from scipy.spatial import cKDTree
+  dd, _ = cKDTree(x).query(x, k=2)
+  print(f'  z p1/p50/p99 {np.percentile(x[:, 2], 1):.4f}/{np.median(x[:, 2]):.4f}/{np.percentile(x[:, 2], 99):.4f} m; z < ps/2: {int((x[:, 2] < ps / 2).sum())}; y-bereik {x[:, 1].min():.3f}–{x[:, 1].max():.3f}; dichtste buur p1/p50 {np.percentile(dd[:, 1], 1) / ps:.2f}/{np.median(dd[:, 1]) / ps:.2f} ps')
 if body is not None:
   print(f'  star lichaam: positie {np.round(to_np(body.get_pos()).ravel(), 3)}, snelheid {np.round(to_np(body.get_vel()).ravel(), 3)}')
