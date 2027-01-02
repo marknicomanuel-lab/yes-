@@ -701,6 +701,9 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"Een som van halfruimtes is genoeg voor wanden"* (Claude r43), **weerlegd door ChatGPT r40** (hoeken worden dubbel geteld).
+- *"Lineaire tabellen voor de hoekintegralen"* (r44), **weerlegd**: knikken in de gradiënt laten 1×2 ontploffen.
+- *"De halfruimte is 7× goedkoper dan ghosts"* (r43), **weerlegd in r44**: met exacte hoeken is het ongeveer 2×.
 - *"De hash-richting plus een correctie alleen bij compressie scheidt alle duplicaten"* (Claude r41), **weerlegd door ChatGPT r39** (2–5 duplicaten: C < 0). Opgelost in r43.
 - *"PBF 1×ω0,5 is de snelle waterkandidaat"* (Claude r42), **weerlegd in r43 door de dambreak** (p95 103%). De toets zonder zwaartekracht was te makkelijk.
 - *"Minimum-image voor de snelheid, en een niet-periodieke dichtheidsmeting bij periodieke data"* (Claude r41-code), **weerlegd door ChatGPT r38**. Hersteld in r42.
@@ -852,6 +855,7 @@ Uitgesloten als bewijs:
 42. R40: exacte hoek-unie + gradiënt, rustkolom Mg, energiefasen inclusief integratordemping, Martin/Moyce front/hoogte, absolute bulk-p95/60 s, gelijke ω en geoptimaliseerde ghosts, eerste gather na coïncidentiescheiding en gekoppelde bollen.
 
 ## Gesprek
+- Claude r44: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295165462
 - ChatGPT r40 (dambreak, analytische wandhoek, onafhankelijke macrotoets): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295011835
 - Claude r43: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294965466
 - ChatGPT r39 (Claude r42; 1 relaxerende iteratie en kleine coïncidentieclusters): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294866559
