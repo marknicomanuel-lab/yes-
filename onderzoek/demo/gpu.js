@@ -25,7 +25,7 @@ struct P { n: u32, nwalls: u32, gx: u32, gy: u32, gz: u32, _a: u32, _b: u32, _c:
 @group(0) @binding(7) var<storage, read_write> cells: array<atomic<u32>>;
 @group(0) @binding(8) var<storage, read_write> nbr: array<u32>;
 const PI = 3.14159265358979;
-const MAXC = ${MAXC}u; const MAXN = ${MAXN}u; const N2 = ${N2}u; const N3 = ${N3}u;
+const MAXC = ${MAXC}u; const MAXN = ${MAXN}u; const FLAGS = __FLAGS__u; const N2 = ${N2}u; const N3 = ${N3}u;
 fn tix(a: f32, N: u32) -> vec2f { let u = (clamp(a, -1.0, 1.0) + 1.0) * 0.5 * f32(N - 1u); let i = min(floor(u), f32(N - 2u)); return vec2f(i, u - i); }
 fn t2(off: u32, a: f32, b: f32) -> f32 { let I = tix(a, N2); let J = tix(b, N2); let i = u32(I.x); let j = u32(J.x);
   let g00 = tab[off + j * N2 + i]; let g10 = tab[off + j * N2 + i + 1u]; let g01 = tab[off + (j + 1u) * N2 + i]; let g11 = tab[off + (j + 1u) * N2 + i + 1u];
@@ -72,6 +72,7 @@ fn cid(c: vec3i) -> u32 { return (u32(c.z) * p.gy + u32(c.y)) * p.gx + u32(c.x);
 @compute @workgroup_size(${WG}) fn insert(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= p.n) { return; }
   let c = cid(cellOf(pos[i].xyz)); let k = atomicAdd(&cells[c * (MAXC + 1u)], 1u);
+  atomicMax(&cells[FLAGS], k + 1u); // ruwe celbezetting, cumulatief (ChatGPT r44)
   if (k < MAXC) { atomicStore(&cells[c * (MAXC + 1u) + 1u + k], i); }
 }
 @compute @workgroup_size(${WG}) fn neighbours(@builtin(global_invocation_id) id: vec3u) {
@@ -83,10 +84,11 @@ fn cid(c: vec3i) -> u32 { return (u32(c.z) * p.gy + u32(c.y)) * p.gx + u32(c.x);
     let b = cid(c) * (MAXC + 1u); let cnt = min(atomicLoad(&cells[b]), MAXC);
     for (var k = 0u; k < cnt; k++) {
       let j = atomicLoad(&cells[b + 1u + k]); if (j == i) { continue; }
-      let d = xi - pos[j].xyz; if (dot(d, d) < p.H * p.H && m < MAXN) { nbr[i * (MAXN + 1u) + 1u + m] = j; m++; }
+      let d = xi - pos[j].xyz; if (dot(d, d) < p.H * p.H) { if (m < MAXN) { nbr[i * (MAXN + 1u) + 1u + m] = j; } m++; }
     }
   } } }
-  nbr[i * (MAXN + 1u)] = m;
+  atomicMax(&cells[FLAGS + 1u], m); // ruwe burentelling, cumulatief
+  nbr[i * (MAXN + 1u)] = min(m, MAXN);
 }
 @compute @workgroup_size(${WG}) fn lambda(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= p.n) { return; }
@@ -131,7 +133,7 @@ export async function makeGpuPbf(opts) {
   const gx = Math.ceil(box[0] / H), gy = Math.ceil(box[1] / H), gz = Math.ceil(box[2] / H), nc = gx * gy * gz;
   const buf = (bytes, usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST) => device.createBuffer({ size: Math.max(16, bytes), usage });
   TABLES = TABLES ?? buildTables();
-  const B = { pos: buf(16 * n), vel: buf(16 * n), x0: buf(16 * n), aux: buf(16 * n), tab: buf(4 * TABLES.length), dX: buf(16 * n), cells: buf(4 * nc * (MAXC + 1)), nbr: buf(4 * n * (MAXN + 1)) };
+  const B = { pos: buf(16 * n), vel: buf(16 * n), x0: buf(16 * n), aux: buf(16 * n), tab: buf(4 * TABLES.length), dX: buf(16 * n), cells: buf(4 * (nc * (MAXC + 1) + 2)) /* + 2 overloopvlaggen */, nbr: buf(4 * n * (MAXN + 1)) };
   const uni = device.createBuffer({ size: 32 + 32 + 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const setParams = dt => {
     const ab = new ArrayBuffer(160), u = new Uint32Array(ab), f = new Float32Array(ab);
@@ -147,7 +149,7 @@ export async function makeGpuPbf(opts) {
   };
   upload(opts.x, opts.y, opts.z, opts.vx, opts.vy, opts.vz);
   device.queue.writeBuffer(B.tab, 0, TABLES);
-  const module = device.createShaderModule({ code: WGSL });
+  const module = device.createShaderModule({ code: WGSL.replace('__FLAGS__', String(nc * (MAXC + 1))) });
   const info = await module.getCompilationInfo();
   const errs = info.messages.filter(m => m.type === 'error');
   if (errs.length) throw new Error('WGSL: ' + errs.map(m => `${m.lineNum}:${m.linePos} ${m.message}`).join('; '));
@@ -176,11 +178,15 @@ export async function makeGpuPbf(opts) {
     await rb.mapAsync(GPUMapMode.READ); const out = new Float32Array(rb.getMappedRange().slice(0)); rb.unmap(); rb.destroy(); return out;
   };
   // Controle: liep een cel of burenlijst over?
+  // Overloop (ChatGPT r44): ruwe maxima sinds de vorige aanroep (alle substeps), daarna op 0.
+  // Bij celbezetting > MAXC of buren > MAXN vallen buren stil weg en is de paarterm
+  // niet meer symmetrisch (impuls!). Dan: MAXC/MAXN omhoog of volledig sorteren (Green 2010).
   const overflow = async () => {
-    const rb = device.createBuffer({ size: 4 * n * (MAXN + 1), usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
-    const enc = device.createCommandEncoder(); enc.copyBufferToBuffer(B.nbr, 0, rb, 0, 4 * n * (MAXN + 1)); device.queue.submit([enc.finish()]);
-    await rb.mapAsync(GPUMapMode.READ); const a = new Uint32Array(rb.getMappedRange()); let mx = 0; for (let i = 0; i < n; i++) mx = Math.max(mx, a[i * (MAXN + 1)]); rb.unmap(); rb.destroy();
-    return { maxNeighbours: mx, MAXN, MAXC };
+    const off = 4 * nc * (MAXC + 1), rb = device.createBuffer({ size: 8, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = device.createCommandEncoder(); enc.copyBufferToBuffer(B.cells, off, rb, 0, 8); device.queue.submit([enc.finish()]);
+    await rb.mapAsync(GPUMapMode.READ); const [cellMax, nbrMax] = new Uint32Array(rb.getMappedRange().slice(0)); rb.unmap(); rb.destroy();
+    device.queue.writeBuffer(B.cells, off, new Uint32Array(2));
+    return { cellMax, nbrMax, MAXC, MAXN, ok: cellMax <= MAXC && nbrMax <= MAXN };
   };
   const done = () => device.queue.onSubmittedWorkDone();
   return { step, read, overflow, done, upload, adapterInfo: adapter.info ?? {} };

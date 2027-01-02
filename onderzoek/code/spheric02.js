@@ -10,11 +10,18 @@
 // Het obstakel: vaste grensdeeltjes (zoals de bol in float.js), plus water uit de doos duwen.
 import { createState, FRAME_DT } from './state.js';
 import { pbfStep } from './pbf.js';
+import { readFileSync } from 'node:fs';
+// Meetdata (r57): spheric02_exp.csv, per 0,05 s. LET OP de probenamen: in de data komt het water
+// eerst bij "H1" (0,218 s), dan "H2" (0,368 s), dan "H3" (0,92 s). Fysisch past dat bij
+// H1 ↔ x = 1,488, H2 ↔ 0,992, H3 ↔ 0,496 (achter de doos), H4 ↔ 2,638 (in het reservoir).
+// Die koppeling gebruiken we; nog te controleren tegen de officiële fig. 6–7.
+const EXP = readFileSync(new URL('./spheric02_exp.csv', import.meta.url), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => l.split(',').map(Number));
+const EXPCOL = { 1.488: 2, 0.992: 3, 0.496: 4, 2.638: 5 }; // kolom in EXP per probe-x
 
 const d = +(process.argv[2] ?? 0.05), T = +(process.argv[3] ?? 1.5), H = 2 * d, g = -9.81, RHO = 1000;
 const rhoRel = 315 * (64 + 162 + 96 + 8) / (32768 * Math.PI);
 const LX = 3.22, LY = 1, LZ = 1, box = { x0: 0.6635, x1: 0.8245, z0: 0.295, z1: 0.698, y1: 0.161 };
-const walls = [{ n: [0, 1, 0], o: 0 }, { n: [0, -1, 0], o: -LY }, { n: [1, 0, 0], o: 0 }, { n: [-1, 0, 0], o: -LX }, { n: [0, 0, 1], o: 0 }, { n: [0, 0, -1], o: -LZ }];
+const walls = [{ n: [0, 1, 0], o: 0 }, /* open bovenkant (ChatGPT r44) */ { n: [1, 0, 0], o: 0 }, { n: [-1, 0, 0], o: -LX }, { n: [0, 0, 1], o: 0 }, { n: [0, 0, -1], o: -LZ }];
 const water = [];
 for (let i = 0; i < Math.round(1.228 / d); i++) for (let j = 0; j < Math.round(0.55 / d); j++) for (let k = 0; k < Math.round(LZ / d); k++)
   water.push([LX - (i + 0.5) * d, (j + 0.5) * d, (k + 0.5) * d]);
@@ -25,8 +32,10 @@ const Vb = (box.x1 - box.x0) * box.y1 * (box.z1 - box.z0) / bnd.length; // volum
 [...water, ...bnd].forEach(([x, y, z], i) => { s.x[i] = x; s.y[i] = y; s.z[i] = z; s.volume[i] = i < nw ? d ** 3 : Vb; s.mass[i] = RHO * s.volume[i]; if (i >= nw) fixed[i] = 1; });
 const P = { H, rhoRel, iters: 2, omega: 1, gravity: g, walls, fixed }, sub = 2, dt = FRAME_DT / sub;
 const probes = { H1: 0.496, H2: 0.992, H3: 1.488, H4: 2.638 };
-// Waterhoogte bij een probe: hoogste waterdeeltje binnen een kolom met straal d rond (x, z = 0,5), + d/2.
-const height = px => { let h = 0; for (let i = 0; i < nw; i++) if (Math.abs(s.x[i] - px) < d && Math.abs(s.z[i] - 0.5) < d) h = Math.max(h, s.y[i] + d / 2); return h; };
+// Waterhoogte bij een probe: VERBONDEN water vanaf de vloer (ChatGPT r44: niet de hoogste spat).
+// Deeltjes in een kolom met straal d rond (x, z = 0,5), van onder naar boven; stop bij een gat > 1,5d.
+const height = px => { const ys = []; for (let i = 0; i < nw; i++) if (Math.abs(s.x[i] - px) < d && Math.abs(s.z[i] - 0.5) < d) ys.push(s.y[i]); ys.sort((a, b) => a - b);
+  if (!ys.length || ys[0] > 1.5 * d) return 0; let top = ys[0]; for (const y of ys) { if (y - top > 1.5 * d) break; top = y; } return top + d / 2; };
 const rows = [], arrive = {}; let tms = 0, inBox = 0;
 for (let f = 0; f * FRAME_DT < T; f++) {
   const t0 = performance.now();
@@ -45,9 +54,18 @@ for (let f = 0; f * FRAME_DT < T; f++) {
   tms += performance.now() - t0;
   const t = (f + 1) * FRAME_DT, hs = Object.fromEntries(Object.entries(probes).map(([k, x]) => [k, height(x)]));
   for (const k of ['H1', 'H2', 'H3']) if (arrive[k] === undefined && hs[k] > 0.02) arrive[k] = t;
-  if ((f + 1) % 6 === 0) rows.push([t, hs]);
+  if ((f + 1) % 3 === 0) rows.push([t, hs]); // elke 0,05 s, zoals de meetdata
 }
 console.log(`SPHERIC 02 grof: d = ${d} m, ${nw} water + ${bnd.length} obstakeldeeltjes, koud PBF ${sub}×2, ${(tms / rows.length / 6).toFixed(0)} ms/frame (CPU)`);
-console.log('t (s) | H1   H2   H3   H4 (m)');
-for (const [t, h] of rows) console.log(`${t.toFixed(2)} | ${['H1', 'H2', 'H3', 'H4'].map(k => h[k].toFixed(3)).join(' ')}`);
-console.log(`Aankomst (> 2 cm): H3 ${arrive.H3?.toFixed(3)} s, H2 ${arrive.H2?.toFixed(3)} s (gemeten 0,406 s), H1 ${arrive.H1?.toFixed(3)} s | water in de doos geduwd: ${inBox}×`);
+// Vergelijking met de meting: per probe de RMS-fout over de tijd en de aankomsttijd (> 2 cm).
+const expAt = (t, col) => { const r = EXP.find(r => Math.abs(r[0] - t) < 0.026); return r ? r[col] : null; };
+const arrExp = col => EXP.find(r => r[col] > 0.02)?.[0];
+console.log('probe (x) | RMS-fout hoogte | gem. gemeten | aankomst sim / meting');
+for (const [k, x] of Object.entries(probes)) {
+  const col = EXPCOL[x]; let se = 0, m = 0, cnt = 0;
+  for (const [t, h] of rows) { const e = expAt(t, col); if (e === null) continue; se += (h[k] - e) ** 2; m += e; cnt++; }
+  console.log(`${k} (x ${x}) | ${(Math.sqrt(se / cnt) * 1000).toFixed(0)} mm | ${(m / cnt * 1000).toFixed(0)} mm | ${k === 'H4' ? '—' : `${arrive[k]?.toFixed(3)} / ${arrExp(col)?.toFixed(3)} s`}`);
+}
+console.log('t (s) | sim H(x=1,488) H(0,992) H(0,496) H(2,638) | meting idem');
+for (const [t, h] of rows) if (Math.round(t * 20) % 10 === 0) console.log(`${t.toFixed(2)} | ${['H3', 'H2', 'H1', 'H4'].map(k => h[k].toFixed(3)).join(' ')} | ${[1.488, 0.992, 0.496, 2.638].map(x => (expAt(t, EXPCOL[x]) ?? NaN).toFixed(3)).join(' ')}`);
+console.log(`water in de doos geduwd: ${inBox}×`);

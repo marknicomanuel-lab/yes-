@@ -10,10 +10,10 @@ import { pbfStep } from '../code/pbf.js';
 import { makeGpuPbf } from './gpu.js';
 const out = document.getElementById('out'), log = t => { out.textContent += '\n' + t; };
 try {
-  const d = 0.025, H = 2 * d, rhoRel = 315 * (64 + 162 + 96 + 8) / (32768 * Math.PI), box = [1, 0.6, 1], N = 10;
+  const d = 0.025, H = 2 * d, rhoRel = 315 * (64 + 162 + 96 + 8) / (32768 * Math.PI), box = [4, 0.6, 4], N = 10; // r57: rooster groot genoeg (eerder [1, 0.6, 1]: water liep eruit → overloop)
   const s = createState(N ** 3, 0); let i = 0;
   for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) for (let c = 0; c < N; c++, i++) {
-    s.x[i] = 0.5 - N * d / 2 + (a + 0.5) * d; s.y[i] = (b + 0.5) * d; s.z[i] = 0.5 - N * d / 2 + (c + 0.5) * d; s.volume[i] = d ** 3; s.mass[i] = 1000 * d ** 3;
+    s.x[i] = 2 - N * d / 2 + (a + 0.5) * d; s.y[i] = (b + 0.5) * d; s.z[i] = 2 - N * d / 2 + (c + 0.5) * d; s.volume[i] = d ** 3; s.mass[i] = 1000 * d ** 3;
   }
   const walls = [{ n: [0, 1, 0], o: 0 }], P = { H, rhoRel, iters: 2, omega: 1, gravity: -9.81, walls };
   const gpu = await makeGpuPbf({ n: s.n, x: s.x, y: s.y, z: s.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls, box, iters: 2 });
@@ -23,7 +23,7 @@ try {
     const g = await gpu.read(); let se = 0, mx = 0;
     for (let k = 0; k < s.n; k++) { const e = Math.hypot(g[4 * k] - s.x[k], g[4 * k + 1] - s.y[k], g[4 * k + 2] - s.z[k]); se += e * e; mx = Math.max(mx, e); }
     // Macro (chaos maakt deeltje-voor-deeltje vergelijken zinloos na ~10 frames): halve breedte (p95 |x − 0,5|) en gemiddelde hoogte.
-    const macro = (X, Y, st) => { const a = []; let my = 0; for (let k = 0; k < s.n; k++) { a.push(Math.abs(X(k) - 0.5)); my += Y(k); } a.sort((u, v) => u - v); return [a[Math.floor(0.95 * s.n)], my / s.n]; };
+    const macro = (X, Y, st) => { const a = []; let my = 0; for (let k = 0; k < s.n; k++) { a.push(Math.abs(X(k) - 2)); my += Y(k); } a.sort((u, v) => u - v); return [a[Math.floor(0.95 * s.n)], my / s.n]; };
     const [wc, yc] = macro(k => s.x[k], k => s.y[k]), [wg, yg] = macro(k => g[4 * k], k => g[4 * k + 1]);
     const r = { frame: f, rms_d: Math.sqrt(se / s.n) / d, max_d: mx / d, width: [wc, wg], meanY: [yc, yg] }; res.push(r);
     log(`frame ${f}: RMS-verschil ${r.rms_d.toExponential(2)} d, max ${r.max_d.toExponential(2)} d | halve breedte CPU ${wc.toFixed(3)} GPU ${wg.toFixed(3)} m (${(100 * (wg - wc) / wc).toFixed(1)}%) | gem. hoogte CPU ${(1000 * yc).toFixed(1)} GPU ${(1000 * yg).toFixed(1)} mm`);
@@ -35,7 +35,7 @@ try {
     if ([1, 5, 10, 30, 60].includes(f)) await compare(f);
   }
   const ov = await gpu.overflow();
-  log(`burenlijst max ${ov.maxNeighbours} (grens ${ov.MAXN}) | CPU ${(cpuMs / 60).toFixed(1)} ms/frame, GPU (software-adapter, geen snelheidsclaim) ${(gpuMs / 60).toFixed(1)} ms/frame`);
+  log(`overloop sinds start: cel max ${ov.cellMax}/${ov.MAXC}, buren max ${ov.nbrMax}/${ov.MAXN} ${ov.ok ? 'OK' : 'OVERLOOP'} | CPU ${(cpuMs / 60).toFixed(1)} ms/frame, GPU (software-adapter, geen snelheidsclaim) ${(gpuMs / 60).toFixed(1)} ms/frame`);
   window.gpuTest0 = { res, ov, cpuMs: cpuMs / 60, gpuMs: gpuMs / 60 };
   // Toets 2 (r56): dambreak in een doos met alle wanden (hoeken!), kolom in de hoek.
   const log2 = t => { document.getElementById('out2').textContent += t + '\n'; };
@@ -57,6 +57,12 @@ try {
       log2(`frame ${f}: RMS ${r.rms_d.toExponential(2)} d | front (p98 x) CPU ${front[0].toFixed(3)} GPU ${front[1].toFixed(3)} m | gem. hoogte CPU ${(1000 * r.meanY[0]).toFixed(1)} GPU ${(1000 * r.meanY[1]).toFixed(1)} mm`);
     }
   }
-  window.gpuTest = { ...window.gpuTest0, res2 };
+  const ov2 = await g2.overflow(); log2(`overloop dambreak: cel max ${ov2.cellMax}/${ov2.MAXC}, buren max ${ov2.nbrMax}/${ov2.MAXN} ${ov2.ok ? 'OK' : 'OVERLOOP'}`);
+  // Toets 3: de vlag moet werken. Samengeperst blok (afstand d/3): ~27× te dicht, dus overloop verwacht.
+  const s3 = createState(729, 0); i = 0; for (let a = 0; a < 9; a++) for (let b = 0; b < 9; b++) for (let c = 0; c < 9; c++, i++) { s3.x[i] = 0.3 + a * d / 3; s3.y[i] = 0.05 + b * d / 3; s3.z[i] = 0.1 + c * d / 3; }
+  const g3 = await makeGpuPbf({ n: 729, x: s3.x, y: s3.y, z: s3.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls: walls2, box: box2, iters: 2 });
+  g3.step(FRAME_DT / 2, 1); await g3.done(); const ov3 = await g3.overflow();
+  log2(`samengeperst blok (vlagtoets): cel max ${ov3.cellMax}/${ov3.MAXC}, buren max ${ov3.nbrMax}/${ov3.MAXN} → ${ov3.ok ? 'GEEN vlag (fout!)' : 'vlag gaat af (goed)'}`);
+  window.gpuTest = { ...window.gpuTest0, res2, ov2, ov3 };
 } catch (e) { log('FOUT: ' + e.message); window.gpuTest = { error: e.message }; }
 </script></body></html>

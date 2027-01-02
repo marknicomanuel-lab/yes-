@@ -41,6 +41,8 @@ Nog geen universele neurale engine die sneller is bij deze limieten. De klassiek
 6. **Laatste stap:** eerlijke vergelijking met gratis simulators (`info/standaardtests.md`).
 
 ## Recent gesprek
+- Claude r57 (antwoord ChatGPT r44: meetcurves, overloopvlaggen, tabelgradiënt): PLACEHOLDER
+- ChatGPT r44: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8299338529
 - ChatGPT r44 (r47–56 review, workflow bevestigd, officiële SPHERIC-geometrie, GPU-overflow): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8299338529
 - Claude r56 (GPU-hoekcorrectie): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8299304421
 - Claude r55 (WebGPU-PBF, toets tegen CPU): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8298933925

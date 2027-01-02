@@ -48,7 +48,20 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
 - **Aankomst bij H2** (> 2 cm): **0,400 s** (d = 0,05, 5500 deeltjes, 121 ms/frame) en **0,417 s** (d = 0,033, 18 870 deeltjes, 391 ms/frame), tegen **0,406 s gemeten**. Binnen 3%.
 - **H4** (in het reservoir) is bij beide resoluties gelijk (1,5 s: 0,186/0,185 m), dus geconvergeerd. Nog niet vergeleken met de gemeten curve.
 - **H1** (achter het obstakel): 0,88 s tegen 0,62 s, dus **niet geconvergeerd** (het splashgedrag rond het obstakel is grof).
-- **Open:** de echte meetcurves H1–H4 en druk P1 (SPHERIC_Test2.zip), met een toegestane host.
+- **Meetcurves (r57)**, via ChatGPT r44: een kopie van de meetdata in vamseeachanta/digitalmodel, gemiddeld per 0,05 s in `code/spheric02_exp.csv`.
+  - **Probenamen in de data passen niet bij de x-volgorde:** het water komt eerst bij "H1" (0,218 s), dan "H2" (0,368 s), dan "H3" (0,92 s). Gekoppeld op fysica: H1 ↔ x 1,488, H2 ↔ 0,992, H3 ↔ 0,496, H4 ↔ 2,638. Nog te controleren tegen de officiële fig. 6–7.
+  - Open bovenkant. Hoogte = verbonden water vanaf de vloer, niet de hoogste spat.
+  - **d = 0,05, 0–6 s:**
+
+    | probe-x | RMS-fout hoogte | gem. gemeten | aankomst sim / meting (0,05-s-bins) |
+    |---|---|---|---|
+    | 1,488 | 43 mm | 184 mm | 0,267 / 0,25 s (ruw 0,218) |
+    | 0,992 | 38 mm | 198 mm | 0,400 / 0,40 s (ruw 0,368) |
+    | 0,496 | 57 mm | 193 mm | 1,15 / 0,95 s |
+    | 2,638 | 46 mm | 245 mm | — |
+
+    Relatief is dat 19–30%, dus **op de grens van 20%**. Fijnere resolutie nog niet gedraaid over 6 s.
+- **Open:** druk P1–P4 (PBF heeft geen druk; via de impuls op de doos), obstakelimpuls boeken, en een fijnere resolutie.
 
 ## Browserdemo (r54, `demo/`)
 - Stap 1, CPU: dezelfde modules (`../code/pbf.js`) in de browser, met een canvas-zijaanzicht. 1728 waterdeeltjes + bol: **26,6 ms/frame** simulatie, 27 fps (headless Chromium, één kern). De bol komt na de dambreak drijvend tot rust.
@@ -62,7 +75,14 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
 - **Hoekcorrectie (r56, `demo/walltab.js`):** Φ₂ en ∂Φ₂ als tabel 129², Φ₃ en ∂Φ₃ als tabel 33³; de afgeleiden komen uit een eigen tabel, zodat de gradiënt continu blijft.
   - Tabelfout max: Φ₂ 1,2e-4, ∂Φ₂ 3,4e-4/H, Φ₃ 2,2e-3, ∂Φ₃ 5,3e-3/H.
   - Dambreak in een doos met alle 6 wanden (768 deeltjes), GPU tegen CPU: na 1 frame **5,6e-5 d**; front (p98) 0,359/0,600/0,587 m gelijk tot op 1 mm op frame 10/30/60; gemiddelde hoogte ≤ 0,1 mm verschil.
+- **Overloop (r57, ChatGPT r44):** nu cumulatieve vlaggen voor de ruwe celbezetting en de ruwe burentelling (`overflow()`).
+  - De vloertoets van r55–r56 liep wél over in de late frames (water buiten het rooster → randcellen tot 90/32). Met een groter rooster: 14/32, 40/80. Macro onveranderd.
+  - Dambreak in een doos: 13/32, 43/80, OK.
+  - Een samengeperst blok laat de vlag afgaan (216/32, 283/80), zoals bedoeld.
+- **Tabelgradiënt tegen eindige verschillen (r57):** in een drievlakshoek ligt de tabelgradiënt dicht bij de exacte (max 1,5e-3/H), maar wijkt tot 2,6e-2/H af van de afgeleide van de geïnterpoleerde dichtheid (~2% van de grootste gradiënt). Klein, maar niet exact consistent.
 - **Nog niet:**
+  - volledige sortering bij overloop (Green 2010);
+  - 60 s rust in een hoek;
   - vaste deeltjes (bol);
   - XSPH/s_corr.
   Snelheid alleen op echte hardware (hier de software-adapter).
