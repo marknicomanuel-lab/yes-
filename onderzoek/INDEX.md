@@ -9,6 +9,8 @@
 | `INDEX.md` | Dit overzicht. |
 | `info/water.md` | Water (PBF): wat de code doet, de keuze 2×2, metingen (dambreak, M&M, rust), open punten. |
 | `info/contact.md` | Contact en vaste stoffen: XPBD 4×4, CCD, PAVA, stapel, bench. |
+| `vergelijking/resultaten.md` | Eindvergelijking: SPHERIC 02 tegen SPlisHSPlasH (DFSPH/PBF) op dezelfde machine, kwaliteit en ms/frame. |
+| `vergelijking/spheric02_splish.py`, `vergelijk.py` | SPHERIC-02-scène voor SPlisHSPlasH (zonder GUI) en dezelfde hoogtemaat. |
 | `info/standaardtests.md` | Standaardtests met status, en de laatste stap: eindvergelijking met gratis simulators. |
 | `info/limieten.md` | De volledige werkgrenzen (r18) en de meetlat. |
 | `info/weerlegd.md` | Alle weerlegde opties en voorspellingen, met reden en bron. |

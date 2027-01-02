@@ -1,0 +1,51 @@
+# Eindvergelijking (Claude r70): SPHERIC 02 (Kleefsman 2005) in SPlisHSPlasH, zelfde geometrie en dezelfde
+# hoogtedefinitie als code/spheric02.js (vaste footprint halve zijde 5 cm, verbonden kolom, gat > 1,5d, + d/2).
+# Gebruik: python spheric02_splish.py d T methode [uitvoer.csv]   (methode: DFSPH | PBF | WCSPH)
+# Vereist pysplishsplash (zie info/standaardtests.md voor de LD_PRELOAD-fix).
+import sys, os, json, time, tempfile, numpy as np, pysplishsplash as sph
+d, T, meth = float(sys.argv[1]), float(sys.argv[2]), sys.argv[3]
+out = sys.argv[4] if len(sys.argv) > 4 else None
+METH = {'WCSPH': 0, 'PCISPH': 1, 'PBF': 2, 'IISPH': 3, 'DFSPH': 4}[meth]
+LX, box = 3.22, dict(x0=0.6635, x1=0.8245, z0=0.295, z1=0.698, y1=0.161)
+models = os.path.join(os.path.dirname(sph.__file__), '..', 'bin', 'data', 'models')
+models = os.environ.get('SPLISH_MODELS', models)
+scene = {
+  'Configuration': {'particleRadius': d / 2, 'simulationMethod': METH, 'gravitation': [0, -9.81, 0], 'cflMethod': 1, 'cflFactor': 0.5,
+    'cflMaxTimeStepSize': 0.005, 'boundaryHandlingMethod': 2, 'stopAt': T,
+    'DFSPH': {'minIterations': 2, 'maxIterations': 100, 'maxError': 0.05, 'maxIterationsV': 100, 'maxErrorV': 0.1, 'enableDivergenceSolver': True}},
+  'Materials': [{'id': 'Fluid', 'density0': 1000, 'viscosityMethod': 1, 'viscosity': 0.01}],
+  'RigidBodies': [
+    {'geometryFile': os.path.join(models, 'UnitBox.obj'), 'translation': [LX / 2, 0.5, 0.5], 'scale': [LX, 1, 1], 'isDynamic': False, 'isWall': True,
+     'invertSDF': True, 'mapInvert': True, 'mapThickness': 0.0, 'mapResolution': [60, 20, 20]},
+    {'geometryFile': os.path.join(models, 'UnitBox.obj'), 'translation': [(box['x0'] + box['x1']) / 2, box['y1'] / 2, (box['z0'] + box['z1']) / 2],
+     'scale': [box['x1'] - box['x0'], box['y1'], box['z1'] - box['z0']], 'isDynamic': False, 'isWall': False, 'mapThickness': 0.0, 'mapResolution': [20, 20, 30]}],
+  'FluidBlocks': [{'denseMode': 0, 'start': [LX - 1.228 + d / 2, d / 2, d / 2], 'end': [LX - d / 2, 0.55, 1.0 - d / 2]}]}  # r70: halve deeltjesafstand van de wanden (anders explodeert de start)
+sf = os.path.join(tempfile.mkdtemp(), 'spheric02.json'); json.dump(scene, open(sf, 'w'))
+base = sph.Exec.SimulatorBase(); base.init(sceneFile=sf, useGui=False, stopAt=T, outputDir=os.path.dirname(sf))
+state = {'rows': [], 'nxt': 1 / 60, 'steps': 0, 'n': None, 't0': None}
+def cb():  # na elke tijdstap (binnen run(), zodat de randsimulator is opgezet)
+  sim = sph.Simulation.getCurrent(); fm = sim.getFluidModel(0); tm = sph.TimeManager.getCurrent()
+  if state['n'] is None: state['n'] = fm.numActiveParticles(); state['t0'] = time.time(); print(f'SPlisHSPlasH {meth}: d {d}, {state["n"]} water, threads {os.environ.get("OMP_NUM_THREADS", "alle")}', flush=True)
+  state['steps'] += 1
+  if tm.getTime() >= state['nxt'] - 1e-9:
+    X = np.array([fm.getPosition(i) for i in range(state['n'])]); state['rows'].append((tm.getTime(), heights(X))); state['nxt'] += 1 / 60
+FP = 0.05
+def heights(X):
+  res = {}
+  for k, px in {'H1': 0.496, 'H2': 0.992, 'H3': 1.488, 'H4': 2.638}.items():
+    m = (np.abs(X[:, 0] - px) < FP) & (np.abs(X[:, 2] - 0.5) < FP); ys = np.sort(X[m, 1])
+    if len(ys) == 0 or ys[0] > 1.5 * d: res[k] = 0.0; continue
+    top = ys[0]
+    for y in ys:
+      if y - top > 1.5 * d: break
+      top = y
+    res[k] = top + d / 2
+  return res
+base.setTimeStepCB(cb); base.run()
+rows, steps, t0 = state['rows'], state['steps'], state['t0']
+wall = time.time() - t0
+print(f'klaar: {T} s sim in {wall:.1f} s wandtijd ({1000 * wall / max(1, len(rows)):.0f} ms per frame van 1/60 s, {steps} stappen, gem. dt {T / steps * 1000:.2f} ms)', flush=True)
+if out:
+  with open(out, 'w') as f:
+    f.write('t,H1,H2,H3,H4\n')
+    for t, h in rows: f.write(f"{t:.4f},{h['H1']:.4f},{h['H2']:.4f},{h['H3']:.4f},{h['H4']:.4f}\n")
