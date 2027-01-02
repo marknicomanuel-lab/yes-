@@ -40,6 +40,8 @@ function run({ d = 0.025, R = 0.075, rhoBall, sub = 2, iters = 2, seconds = 4, L
   const P = { H, rhoRel, iters, omega: 1, gravity: g, walls, fixed };
   const Mw = nw * s.mass[0], F = Math.round(seconds / FRAME_DT), dt = FRAME_DT / sub;
   const ys = []; let maxPen = 0, tms = 0, minY = Infinity, vImpact = 0;
+  // r58 (ChatGPT r44/r45): directe impuls en koppel per object naast de globale rest, en p95-indringing.
+  const stats = { Jfixed: new Float64Array(3 * n) }, pens = []; let sumDiff = 0, sumJ = 0, sumTorque = 0;
   for (let f = 0; f < F; f++) for (let k = 0; k < sub; k++) {
     const t0 = performance.now();
     // 1) Bol: zwaartekracht en voorspelling; grensdeeltjes erheen.
@@ -48,10 +50,16 @@ function run({ d = 0.025, R = 0.075, rhoBall, sub = 2, iters = 2, seconds = 4, L
     place();
     // 2) Water (de bol is vast voor de druk).
     const P0 = [0, 0, 0]; for (let i = 0; i < nw; i++) { P0[0] += s.mass[i] * s.vx[i]; P0[1] += s.mass[i] * s.vy[i]; P0[2] += s.mass[i] * s.vz[i]; }
-    const st = pbfStep(s, dt, P);
+    const st = pbfStep(s, dt, P, stats);
     const P1 = [0, 0, 0]; for (let i = 0; i < nw; i++) { P1[0] += s.mass[i] * s.vx[i]; P1[1] += s.mass[i] * s.vy[i]; P1[2] += s.mass[i] * s.vz[i]; }
     // 3) Impuls die de bol aan het water gaf; de bol krijgt het tegengestelde (als positiecorrectie).
     const J = [0, 1, 2].map(c => P1[c] - P0[c] - (c === 1 ? Mw * g * dt : 0) - st.Jwall[c] - st.Jclamp[c]);
+    const Jd = [0, 0, 0], Ld = [0, 0, 0];
+    for (let q = nw; q < n; q++) { const jx = stats.Jfixed[3 * q], jy = stats.Jfixed[3 * q + 1], jz = stats.Jfixed[3 * q + 2], rx = s.x[q] - b.x, ry = s.y[q] - b.y, rz = s.z[q] - b.z;
+      Jd[0] += jx; Jd[1] += jy; Jd[2] += jz; Ld[0] += ry * jz - rz * jy; Ld[1] += rz * jx - rx * jz; Ld[2] += rx * jy - ry * jx; }
+    // Let op teken: J is de impuls die het WATER kreeg; Jd is die op de BOL, dus Jd ≈ −J.
+    sumDiff += Math.hypot(Jd[0] + J[0], Jd[1] + J[1], Jd[2] + J[2]); sumJ += Math.hypot(...J); sumTorque += Math.hypot(...Ld) / R;
+    for (let i = 0; i < nw; i++) { const r = Math.hypot(s.x[i] - b.x, s.y[i] - b.y, s.z[i] - b.z); if (r < R + d) pens.push(Math.max(0, R - r) / d); }
     b.x -= J[0] * dt / b.M; b.y -= J[1] * dt / b.M; b.z -= J[2] * dt / b.M;
     // 4) Water uit de bol duwen (met de impuls naar de bol), en bol boven de vloer.
     for (let i = 0; i < nw; i++) {
@@ -84,7 +92,8 @@ function run({ d = 0.025, R = 0.075, rhoBall, sub = 2, iters = 2, seconds = 4, L
   let levelVol = (nw * d ** 3) / (Lx * Lz); for (let k = 0; k < 30; k++) levelVol = (nw * d ** 3 + submergedSphereVolume(R, Math.min(Math.max(levelVol - (mean - R), 0), 2 * R))) / (Lx * Lz);
   const frac = fracAt(level), fracCol = fracAt(levelCol), fracVol = fracAt(levelVol);
   const amp = (Math.max(...late) - Math.min(...late)) / 2;
-  return { minY, vImpact, nw, nb: rel.length, frac, fracCol, fracVol, levelCol, levelVol, target: Math.min(rhoBall / RHO, 1), amp, mean, level, maxPen, ms: tms / F, bottom: mean - R };
+  pens.sort((x, y) => x - y);
+  return { p95Pen: pens[Math.floor(0.95 * pens.length)] ?? 0, directVsGlobal: sumDiff / sumJ, torqueRel: sumTorque / sumJ, minY, vImpact, nw, nb: rel.length, frac, fracCol, fracVol, levelCol, levelVol, target: Math.min(rhoBall / RHO, 1), amp, mean, level, maxPen, ms: tms / F, bottom: mean - R };
 }
 
 console.log('Drijvende bol (R = 0,075 m, d = 0,025 m), koud PBF 2×2, 4 s; gemeten over de tweede helft:');
@@ -92,12 +101,12 @@ console.log('Drijvende bol (R = 0,075 m, d = 0,025 m), koud PBF 2×2, 4 s; gemet
 for (const [rhoBall, fill] of [[250, 0], [500, 0], [750, 0], [1500, 0], [500, 0.5]]) {
   const r = run({ rhoBall, fill });
   const ok = rhoBall < RHO ? Math.abs(r.frac - r.target) <= 0.2 * r.target : r.bottom < 0.01;
-  console.log(`ρ_bol ${rhoBall}, grens tot R − ${fill}d: ondergedompeld ${(100 * r.frac).toFixed(1)}% (Archimedes ${(100 * r.target).toFixed(0)}%) ${ok ? 'OK' : 'FOUT'}; met kolomhoogte ${(100 * r.fracCol).toFixed(1)}%, met volumehoogte ${(100 * r.fracVol).toFixed(1)}% | schommeling ±${(1000 * r.amp).toFixed(1)} mm | onderkant bol ${(1000 * r.bottom).toFixed(0)} mm, waterhoogte ${(1000 * r.level).toFixed(0)} mm | max indringing ${r.maxPen.toFixed(2)} d | ${r.nw}+${r.nb} deeltjes, ${r.ms.toFixed(1)} ms/frame`);
+  console.log(`ρ_bol ${rhoBall}, grens tot R − ${fill}d: ondergedompeld ${(100 * r.frac).toFixed(1)}% (Archimedes ${(100 * r.target).toFixed(0)}%) ${ok ? 'OK' : 'FOUT'}; met kolomhoogte ${(100 * r.fracCol).toFixed(1)}%, met volumehoogte ${(100 * r.fracVol).toFixed(1)}% | schommeling ±${(1000 * r.amp).toFixed(1)} mm | onderkant bol ${(1000 * r.bottom).toFixed(0)} mm, waterhoogte ${(1000 * r.level).toFixed(0)} mm | indringing p95 ${r.p95Pen.toFixed(3)} d, max ${r.maxPen.toFixed(2)} d | directe tegen globale impuls ${(100 * r.directVsGlobal).toFixed(2)}%, koppel |L|/R ${(100 * r.torqueRel).toFixed(2)}% van |J| | ${r.nw}+${r.nb} deeltjes, ${r.ms.toFixed(1)} ms/frame`);
 }
 
 // Vallende bol (plons): ρ = 500, losgelaten 0,15 m boven het water (~1,7 m/s bij inslag).
 console.log('\nVallende bol (ρ 500, 0,15 m boven het water), 4 s:');
 for (const sub of [2, 4]) {
   const r = run({ rhoBall: 500, drop: 0.15, sub });
-  console.log(`${sub}×2: max valsnelheid ${(-r.vImpact).toFixed(2)} m/s, diepste punt onderkant ${(1000 * (r.minY - 0.075)).toFixed(0)} mm (vloer 0), max indringing ${r.maxPen.toFixed(2)} d | daarna ondergedompeld ${(100 * r.frac).toFixed(1)}% (Archimedes 50%), schommeling ±${(1000 * r.amp).toFixed(1)} mm | ${r.ms.toFixed(1)} ms/frame`);
+  console.log(`${sub}×2: max valsnelheid ${(-r.vImpact).toFixed(2)} m/s, diepste punt onderkant ${(1000 * (r.minY - 0.075)).toFixed(0)} mm (vloer 0), indringing p95 ${r.p95Pen.toFixed(3)} d, max ${r.maxPen.toFixed(2)} d | directe tegen globale impuls ${(100 * r.directVsGlobal).toFixed(2)}% | daarna ondergedompeld ${(100 * r.frac).toFixed(1)}% (Archimedes 50%), schommeling ±${(1000 * r.amp).toFixed(1)} mm | ${r.ms.toFixed(1)} ms/frame`);
 }

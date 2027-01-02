@@ -41,6 +41,10 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
 - **Bias gescheiden (r52):** met grensdeeltjes tot R (in plaats van R − d/2) komt 250/500/750 uit op **23,1 / 50,2 / 78,2%** (−8 tot +4%); dat is nu de standaard.
   - De hoogtemeting zelf verschuift het resultaat ±5 punten (p97 + d/2 tegen de kolommediaan).
   - De volumehoogte (zonder compressie) ligt ~17 mm hoger, dus het water is ~7% samengedrukt. Dat verklaart de bias niet, want compressie geeft juist méér opwaartse kracht.
+- **Directe impuls en koppel per object (r58, ChatGPT r44/r45):** `pbfStep(…, stats)` met `stats.Jfixed` geeft per vast deeltje de tegenkracht van elk paar water–vast.
+  - Voor de bol is de som **exact gelijk aan de globale rest** (verschil 0,00%), want de paartermen zijn antisymmetrisch en wand en klem staan apart geboekt.
+  - Het **koppel** |L|/R is 1,5–3,8% van |J|: een onechte draaiing door het rooster (een echte bol voelt geen koppel van druk). Nu genegeerd, want de bol draait niet; bij een blok wel meenemen.
+  - **Indringing p95: 0,001–0,036 d** (grens 0,2 d), max 0,07–0,24 d.
 - **Vallende bol (r52):** ρ 500, 0,15 m boven het water, inslag 1,8 m/s. Geen tunneling; diepste punt onderkant 67–70 mm boven de vloer; max indringing 0,23 d (2×2) en 0,11 d (4×2). Daarna drijft hij op 50,5% (2×2).
 
 ## SPHERIC 02, grof (r53, `code/spheric02.js`)
@@ -61,7 +65,21 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
     | 2,638 | 46 mm | 245 mm | — |
 
     Relatief is dat 19–30%, dus **op de grens van 20%**. Fijnere resolutie nog niet gedraaid over 6 s.
-- **Open:** druk P1–P4 (PBF heeft geen druk; via de impuls op de doos), obstakelimpuls boeken, en een fijnere resolutie.
+- **r58 (na ChatGPT r45):**
+  - **Probe-aliassen:** de CSV-kolom H1 is officieel H3 (x = 1,488), en de CSV-kolom H3 is officieel H1 (x = 0,496). Bevestigd via fig. 6 en twee andere bronnen. De geometrie blijft; `spheric02.js` koppelt op x.
+  - **Timing was fout** (tms/rows/6 bij rows elke 3 frames): werkelijk **127 ms/frame** (d = 0,05) en 393 ms/frame (d = 0,033), niet 62. Nu een expliciete frameteller.
+  - **Vaste footprint** van ±0,05 m, onafhankelijk van d. De simulatie is ook gefilterd zoals de meting (±0,025 s); dat verandert ≤ 1 mm.
+  - **Twee meetlatten**, vooraf gekozen: de hoofdmaat is RMS / gemiddelde gemeten hoogte; daarnaast RMS / 0,55 m.
+
+    | probe-x | d = 0,05 | d = 0,033 | aankomst (d = 0,033) / meting ruw |
+    |---|---|---|---|
+    | 0,496 (officieel H1) | 30% / 10,6% | **23% / 8,1%** | 1,10 / 0,92 s |
+    | 0,992 (H2) | 19% / 6,9% | **17% / 6,2%** | 0,417 / 0,368 s |
+    | 1,488 (H3) | 23% / 7,8% | **22% / 7,4%** | 0,250 / 0,218 s |
+    | 2,638 (H4) | 18% / 8,2% | **16% / 7,1%** | — |
+
+    **Fijner is overal beter**, maar op de hoofdmaat zitten nog 2 van de 4 probes boven 20%, dus **nog geen PASS**. Aankomst 0,03–0,05 s te laat, deels omdat de drempel van 2 cm onder d/2 ligt.
+- **Open:** druk P1–P4 (PBF heeft geen druk; via de directe impuls per oppervlak, zie float.js), d = 0,025 (~60k deeltjes, ~20 min CPU).
 
 ## Browserdemo (r54, `demo/`)
 - Stap 1, CPU: dezelfde modules (`../code/pbf.js`) in de browser, met een canvas-zijaanzicht. 1728 waterdeeltjes + bol: **26,6 ms/frame** simulatie, 27 fps (headless Chromium, één kern). De bol komt na de dambreak drijvend tot rust.

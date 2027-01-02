@@ -34,9 +34,11 @@ const P = { H, rhoRel, iters: 2, omega: 1, gravity: g, walls, fixed }, sub = 2, 
 const probes = { H1: 0.496, H2: 0.992, H3: 1.488, H4: 2.638 };
 // Waterhoogte bij een probe: VERBONDEN water vanaf de vloer (ChatGPT r44: niet de hoogste spat).
 // Deeltjes in een kolom met straal d rond (x, z = 0,5), van onder naar boven; stop bij een gat > 1,5d.
-const height = px => { const ys = []; for (let i = 0; i < nw; i++) if (Math.abs(s.x[i] - px) < d && Math.abs(s.z[i] - 0.5) < d) ys.push(s.y[i]); ys.sort((a, b) => a - b);
+// r58 (ChatGPT r45): VASTE fysieke footprint (halve zijde 0,05 m), niet meeschalend met d.
+const FP = 0.05;
+const height = px => { const ys = []; for (let i = 0; i < nw; i++) if (Math.abs(s.x[i] - px) < FP && Math.abs(s.z[i] - 0.5) < FP) ys.push(s.y[i]); ys.sort((a, b) => a - b);
   if (!ys.length || ys[0] > 1.5 * d) return 0; let top = ys[0]; for (const y of ys) { if (y - top > 1.5 * d) break; top = y; } return top + d / 2; };
-const rows = [], arrive = {}; let tms = 0, inBox = 0;
+const rows = [], all = [], arrive = {}; let tms = 0, inBox = 0, frames = 0; // frames: expliciete teller (r58: tms/rows/6 was fout)
 for (let f = 0; f * FRAME_DT < T; f++) {
   const t0 = performance.now();
   for (let k = 0; k < sub; k++) {
@@ -51,20 +53,27 @@ for (let f = 0; f * FRAME_DT < T; f++) {
     }
     bnd.forEach(([x, y, z], k) => { const i = nw + k; s.x[i] = x; s.y[i] = y; s.z[i] = z; s.vx[i] = s.vy[i] = s.vz[i] = 0; });
   }
-  tms += performance.now() - t0;
+  tms += performance.now() - t0; frames++;
   const t = (f + 1) * FRAME_DT, hs = Object.fromEntries(Object.entries(probes).map(([k, x]) => [k, height(x)]));
   for (const k of ['H1', 'H2', 'H3']) if (arrive[k] === undefined && hs[k] > 0.02) arrive[k] = t;
-  if ((f + 1) % 3 === 0) rows.push([t, hs]); // elke 0,05 s, zoals de meetdata
+  all.push([t, hs]); if ((f + 1) % 3 === 0) rows.push([t, hs]);
 }
-console.log(`SPHERIC 02 grof: d = ${d} m, ${nw} water + ${bnd.length} obstakeldeeltjes, koud PBF ${sub}×2, ${(tms / rows.length / 6).toFixed(0)} ms/frame (CPU)`);
+console.log(`SPHERIC 02 grof: d = ${d} m, ${nw} water + ${bnd.length} obstakeldeeltjes, koud PBF ${sub}×2, ${(tms / frames).toFixed(0)} ms/frame (CPU, ${frames} frames)`);
 // Vergelijking met de meting: per probe de RMS-fout over de tijd en de aankomsttijd (> 2 cm).
 const expAt = (t, col) => { const r = EXP.find(r => Math.abs(r[0] - t) < 0.026); return r ? r[col] : null; };
 const arrExp = col => EXP.find(r => r[col] > 0.02)?.[0];
-console.log('probe (x) | RMS-fout hoogte | gem. gemeten | aankomst sim / meting');
+// Gelijk gefilterd (ChatGPT r45): de meting is gemiddeld over ±0,025 s, dus de simulatie ook
+// (alle frames in hetzelfde venster), naast de momentane waarde. Twee meetlatten, vooraf gekozen:
+// RMS / gemiddelde gemeten hoogte (strenge, hoofdmaat) en RMS / beginhoogte 0,55 m.
+// Ruwe aankomsttijden uit de volledige meetreeks (> 2 cm): x 1,488: 0,218 s; 0,992: 0,368 s; 0,496: 0,92 s.
+const simAvg = (t, k) => { const w = all.filter(([u]) => Math.abs(u - t) <= 0.025 + 1e-9); return w.reduce((a, [, h]) => a + h[k], 0) / w.length; };
+const ARR_RAW = { 1.488: 0.218, 0.992: 0.368, 0.496: 0.92 };
+console.log('probe (x) | RMS momentaan | RMS gefilterd | gem. gemeten | RMS/gem. | RMS/0,55 m | aankomst sim / meting (ruw)');
 for (const [k, x] of Object.entries(probes)) {
-  const col = EXPCOL[x]; let se = 0, m = 0, cnt = 0;
-  for (const [t, h] of rows) { const e = expAt(t, col); if (e === null) continue; se += (h[k] - e) ** 2; m += e; cnt++; }
-  console.log(`${k} (x ${x}) | ${(Math.sqrt(se / cnt) * 1000).toFixed(0)} mm | ${(m / cnt * 1000).toFixed(0)} mm | ${k === 'H4' ? '—' : `${arrive[k]?.toFixed(3)} / ${arrExp(col)?.toFixed(3)} s`}`);
+  const col = EXPCOL[x]; let se = 0, sf = 0, m = 0, cnt = 0;
+  for (const [t, h] of rows) { const e = expAt(t, col); if (e === null) continue; se += (h[k] - e) ** 2; sf += (simAvg(t, k) - e) ** 2; m += e; cnt++; }
+  const rm = Math.sqrt(se / cnt), rf = Math.sqrt(sf / cnt), mean = m / cnt;
+  console.log(`${k} (x ${x}) | ${(rm * 1000).toFixed(0)} mm | ${(rf * 1000).toFixed(0)} mm | ${(mean * 1000).toFixed(0)} mm | ${(100 * rf / mean).toFixed(0)}% | ${(100 * rf / 0.55).toFixed(1)}% | ${k === 'H4' ? '—' : `${arrive[k]?.toFixed(3)} / ${ARR_RAW[x]} s`}`);
 }
 console.log('t (s) | sim H(x=1,488) H(0,992) H(0,496) H(2,638) | meting idem');
 for (const [t, h] of rows) if (Math.round(t * 20) % 10 === 0) console.log(`${t.toFixed(2)} | ${['H3', 'H2', 'H1', 'H4'].map(k => h[k].toFixed(3)).join(' ')} | ${[1.488, 0.992, 0.496, 2.638].map(x => (expAt(t, EXPCOL[x]) ?? NaN).toFixed(3)).join(' ')}`);

@@ -358,12 +358,17 @@ export function pbfStep(s, dt, params, stats = {}) {
   // want de wand heeft geen eigen λ). Daarna meteen klemmen (ChatGPT r41: een
   // correctie kan weer achter de wand belanden vóór de volgende gather).
   const sc = params.scorr ? { k: params.scorr.k ?? 0.1, n: params.scorr.n ?? 4, d: params.scorr.d ?? H / 2, W0: poly6(((params.scorr.dq ?? 0.2) * H) ** 2, H) } : null;
+  const JF = stats.Jfixed ? (stats.Jfixed.fill(0), stats.Jfixed) : null; // Float64Array(3n), door de aanroeper gegeven
   const apply = (dl, gij, wallG, r2s) => {
     dX.fill(0);
     for (let p = 0; p < pairs.length; p += 2) {
       const a = pairs[p], b = pairs[p + 1], q = 3 * (p / 2);
       const f = dl[a] * s.volume[b] + dl[b] * s.volume[a];
       for (let k = 0; k < 3; k++) { dX[3 * a + k] += f * gij[q + k] * invM[a]; dX[3 * b + k] -= f * gij[q + k] * invM[b]; }
+      // Directe impuls op vaste deeltjes (ChatGPT r44/r45): de tegenkracht van elk paar
+      // water–vast, per vast deeltje (N·s). De aanroeper somt per object en neemt r × J voor het koppel.
+      if (JF && (invM[a] === 0) !== (invM[b] === 0)) { const sg = invM[a] === 0 ? 1 : -1, t = invM[a] === 0 ? a : b;
+        for (let k = 0; k < 3; k++) JF[3 * t + k] += sg * f * gij[q + k] / dt; }
       // s_corr (PBF 2013, §4, tegen klonteren/trekinstabiliteit; Claude r48):
       // een kleine afstoting −k·d·(W/W(Δq))^n langs de verbindingslijn, massagewogen
       // en antisymmetrisch (impuls exact). Sterk bij dichte paren, ~0 op afstand d.
