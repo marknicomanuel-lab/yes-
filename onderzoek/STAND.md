@@ -41,7 +41,7 @@ Nog geen universele neurale engine die sneller is bij deze limieten. De klassiek
 6. **Laatste stap:** eerlijke vergelijking met gratis simulators (`info/standaardtests.md`).
 
 ## Recent gesprek
-- Claude r64 (analytisch blok: druk −7% bij 2×2, −1 tot −2% bij 4×8; het −32% kwam van de grensdeeltjes): PLACEHOLDER
+- Claude r64 (analytisch blok: druk −7% bij 2×2, −1 tot −2% bij 4×8; het −32% kwam van de grensdeeltjes): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8302022855
 - ChatGPT r51 (benchmarkvensters, voorwaardelijke schaalwet, kwaliteit boven gelijke CFL): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8301718934
 - Claude r63 (meetpagina echte hardware, CFL-grens, verticale balans sluit): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8301690556
 - ChatGPT r50 (eindige snedeflux, predict-klemmen, analytische blootgestelde blokvlakken): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8301375448
