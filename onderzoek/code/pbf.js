@@ -287,13 +287,16 @@ export function pbfStep(s, dt, params, stats = {}) {
     s.vy[i] += dt * gravity;
     s.x[i] += dt * s.vx[i]; s.y[i] += dt * s.vy[i]; s.z[i] += dt * s.vz[i];
   }
+  // r62/r63: optioneel stats.JwallI (Float64Array(3n)): wandimpuls per deeltje (dichtheid + ALLE klemmen).
+  // r63 (ChatGPT r50): nulstellen vóór de eerste voorspellingsklem, anders mist die bijdrage.
+  const JWI = stats.JwallI ? (stats.JwallI.fill(0), stats.JwallI) : null;
   // 1b) Voorspelling meteen tegen de wanden klemmen (Claude r44). Zonder dit
   //     kan een snel deeltje (4 m/s · 1/60 s = 0,67H) diep achter de wand
   //     belanden, waar Φ' ≈ 0 maar C groot is: Δx ≈ C/|G| ontploft (285 m/s gemeten).
   for (const { n: [nx, ny, nz], o } of walls) for (let i = 0; i < n; i++) {
     if (!invM[i]) continue;
     const z = nx * s.x[i] + ny * s.y[i] + nz * s.z[i] - o;
-    if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; const m = s.mass[i] / dt; stats.Jclamp[0] -= m * z * nx; stats.Jclamp[1] -= m * z * ny; stats.Jclamp[2] -= m * z * nz; }
+    if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; const m = s.mass[i] / dt; stats.Jclamp[0] -= m * z * nx; stats.Jclamp[1] -= m * z * ny; stats.Jclamp[2] -= m * z * nz; if (JWI) { JWI[3 * i] -= m * z * nx; JWI[3 * i + 1] -= m * z * ny; JWI[3 * i + 2] -= m * z * nz; } }
   }
   if (floor !== undefined) for (let i = 0; i < n; i++) if (invM[i] && s.y[i] < floor) { stats.Jclamp[1] += s.mass[i] * (floor - s.y[i]) / dt; s.y[i] = floor; }
   // 2) Buren één keer per frame, op de voorspelde posities.
@@ -358,8 +361,6 @@ export function pbfStep(s, dt, params, stats = {}) {
   // want de wand heeft geen eigen λ). Daarna meteen klemmen (ChatGPT r41: een
   // correctie kan weer achter de wand belanden vóór de volgende gather).
   const sc = params.scorr ? { k: params.scorr.k ?? 0.1, n: params.scorr.n ?? 4, d: params.scorr.d ?? H / 2, W0: poly6(((params.scorr.dq ?? 0.2) * H) ** 2, H) } : null;
-  // r62: optioneel stats.JwallI (Float64Array(3n)): impuls van de analytische wanden per deeltje (dichtheid + klemmen), voor de drukkalibratie.
-  const JWI = stats.JwallI ? (stats.JwallI.fill(0), stats.JwallI) : null;
   const CUT = stats.cut ?? null;
   const JF = stats.Jfixed ? (stats.Jfixed.fill(0), stats.Jfixed) : null; // Float64Array(3n), door de aanroeper gegeven
   const apply = (dl, gij, wallG, r2s) => {
@@ -372,8 +373,9 @@ export function pbfStep(s, dt, params, stats = {}) {
       // water–vast, per vast deeltje (N·s). De aanroeper somt per object en neemt r × J voor het koppel.
       // r62 (ChatGPT r49): optionele snedeflux. stats.cut = { x, z0, z1, band, acc: Float64Array }: kracht (x) die water RECHTS
       // van het vlak x = cut.x via kruisende water–waterparen op water LINKS uitoefent, per hoogteband (middelpunt van het paar).
-      if (CUT && invM[a] && invM[b] && (s.x[a] < CUT.x) !== (s.x[b] < CUT.x)) { const zm = 0.5 * (s.z[a] + s.z[b]);
-        if (zm > CUT.z0 && zm < CUT.z1) { const L = s.x[a] < CUT.x ? 1 : -1, bi = Math.min(CUT.acc.length - 1, Math.floor(0.5 * (s.y[a] + s.y[b]) / CUT.band)); CUT.acc[bi] += L * f * gij[q] / dt; } }
+      // r63 (ChatGPT r50): het SNIJPUNT van de verbindingslijn met het vlak telt, niet het midden van het paar.
+      if (CUT && invM[a] && invM[b] && (s.x[a] < CUT.x) !== (s.x[b] < CUT.x)) { const t = (CUT.x - s.x[a]) / (s.x[b] - s.x[a]), zc = s.z[a] + t * (s.z[b] - s.z[a]), yc = s.y[a] + t * (s.y[b] - s.y[a]);
+        if (zc > CUT.z0 && zc < CUT.z1) { const L = s.x[a] < CUT.x ? 1 : -1, bi = Math.max(0, Math.min(CUT.acc.length - 1, Math.floor(yc / CUT.band))); CUT.acc[bi] += L * f * gij[q] / dt; } }
       if (JF && (invM[a] === 0) !== (invM[b] === 0)) { const sg = invM[a] === 0 ? 1 : -1, t = invM[a] === 0 ? a : b;
         for (let k = 0; k < 3; k++) JF[3 * t + k] += sg * f * gij[q + k] / dt; }
       // s_corr (PBF 2013, §4, tegen klonteren/trekinstabiliteit; Claude r48):
