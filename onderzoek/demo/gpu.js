@@ -14,7 +14,8 @@ let TABLES = null; // één keer per pagina (~2 s op de CPU)
 const WGSL = /* wgsl */`
 struct P { n: u32, nwalls: u32, gx: u32, gy: u32, gz: u32, nw: u32, vbBits: u32, hasBall: u32, // nw: aantal water; i ≥ nw: vaste bol-deeltjes (r60)
   H: f32, dt: f32, g: f32, rhoRel: f32, omega: f32, V: f32, invM: f32, eps: f32,
-  walls: array<vec4f, 6> };
+  walls: array<vec4f, 6>,
+  js: f32, vcap: f32, _p1: f32, _p2: f32 }; // js: vaste-kommaschaal impuls, vcap: snelheidsgrens (r61)
 @group(0) @binding(0) var<uniform> p: P;
 @group(0) @binding(1) var<storage, read_write> pos: array<vec4f>;
 @group(0) @binding(2) var<storage, read_write> vel: array<vec4f>;
@@ -28,12 +29,14 @@ const PI = 3.14159265358979;
 const MAXC = __MAXC__u; const MAXN = __MAXN__u; const FLAGS = __FLAGS__u;
 // Bol op de GPU (r60): toestand en impulssom staan in de cellenbuffer (atomics), achter de vlaggen.
 // BALL+0..2: impuls op de bol (vaste komma, JS · 1e8 N·s, i32), 3..5 x, 6..8 v, 9..11 x_oud, 12 M, 13 R.
-const BALL = FLAGS + 4u; const JS = 1e8;
+const BALL = FLAGS + 4u;
+// Vaste komma (ChatGPT r48: i32 loopt modulo 2³² over bij 1e8). De schaal p.js volgt uit een harde
+// bovengrens: |J| ≤ 2·M_water·vcap + M_bol·|g|·dt, met vcap de snelheidsgrens waarboven het frame ongeldig is.
 fn bl(k: u32) -> f32 { return bitcast<f32>(atomicLoad(&cells[BALL + k])); }
 fn bs(k: u32, v: f32) { atomicStore(&cells[BALL + k], bitcast<u32>(v)); }
 fn bv(k: u32) -> vec3f { return vec3f(bl(k), bl(k + 1u), bl(k + 2u)); }
 fn bsv(k: u32, v: vec3f) { bs(k, v.x); bs(k + 1u, v.y); bs(k + 2u, v.z); }
-fn addJ(J: vec3f) { for (var c = 0u; c < 3u; c++) { atomicAdd(&cells[BALL + c], bitcast<u32>(i32(round(J[c] * JS)))); } }
+fn addJ(J: vec3f) { for (var c = 0u; c < 3u; c++) { atomicAdd(&cells[BALL + c], bitcast<u32>(i32(round(J[c] * p.js)))); } }
 fn volOf(j: u32) -> f32 { return select(p.V, bitcast<f32>(p.vbBits), j >= p.nw); }
 fn invMOf(j: u32) -> f32 { return select(p.invM, 0.0, j >= p.nw); } const N2 = ${N2}u; const N3 = ${N3}u;
 fn tix(a: f32, N: u32) -> vec2f { let u = (clamp(a, -1.0, 1.0) + 1.0) * 0.5 * f32(N - 1u); let i = min(floor(u), f32(N - 2u)); return vec2f(i, u - i); }
@@ -72,7 +75,10 @@ fn cid(c: vec3i) -> u32 { return (u32(c.z) * p.gy + u32(c.y)) * p.gx + u32(c.x);
 
 @compute @workgroup_size(${WG}) fn ballPredict(@builtin(global_invocation_id) id: vec3u) {
   if (id.x != 0u || p.hasBall == 0u) { return; }
-  var v = bv(6u); v.y += p.dt * p.g; let x = bv(3u); bsv(9u, x); bsv(3u, x + p.dt * v); bsv(6u, v);
+  var v = bv(6u); v.y += p.dt * p.g; let x = bv(3u); bsv(9u, x); var xn = x + p.dt * v; let R = bl(13u);
+  // Ook in de voorspelling tegen de wanden klemmen (r61): anders liggen de vaste deeltjes van een zware bol onder de vloer.
+  for (var w = 0u; w < p.nwalls; w++) { let W = p.walls[w]; let z = dot(W.xyz, xn) - W.w; if (z < R) { xn += (R - z) * W.xyz; } }
+  bsv(3u, xn); bsv(6u, v);
 }
 @compute @workgroup_size(${WG}) fn placeFixed(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x + p.nw; if (i >= p.n) { return; }
@@ -153,24 +159,28 @@ fn cid(c: vec3i) -> u32 { return (u32(c.z) * p.gy + u32(c.y)) * p.gx + u32(c.x);
   // NaN/Inf via de BITS (ChatGPT r47: q != q is niet portabel; WGSL mag eindige math aannemen).
   // Exponent alle enen = Inf of NaN. Plus een grens op de grootte (vóór overloop).
   var bad = false; for (var c = 0u; c < 3u; c++) { if ((bitcast<u32>(xp[c]) & 0x7f800000u) == 0x7f800000u || (bitcast<u32>(v[c]) & 0x7f800000u) == 0x7f800000u) { bad = true; } }
-  if (bad || abs(v.x) + abs(v.y) + abs(v.z) > 1e6) { atomicAdd(&cells[FLAGS + 3u], 1u); }
+  if (bad || length(v) > p.vcap) { atomicAdd(&cells[FLAGS + 3u], 1u); } // boven vcap: ongeldig (houdt ook de vaste komma begrensd)
 }
 // Water uit de bol duwen. Boeking: de normale relatieve snelheid gaat naar 0, dus J_bol = m·v_n·n
 // (de werkelijke snelheidsimpuls, ChatGPT r46). r = 0: normaal omhoog (ChatGPT r47).
 @compute @workgroup_size(${WG}) fn pushout(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= p.nw || p.hasBall == 0u) { return; }
   let c = bv(3u); let R = bl(13u); let d = pos[i].xyz - c; let r = length(d); if (r >= R) { return; }
-  let nrm = select(vec3f(0.0, 1.0, 0.0), d / r, r > 0.0);
+  var nrm = vec3f(0.0, 1.0, 0.0); if (r > 0.0) { nrm = d / r; } // expliciete if: select evalueert d/r altijd (ChatGPT r48)
   pos[i] = vec4f(clampWalls(c + R * nrm), 0.0);
   let vb = (bv(3u) - bv(9u)) / p.dt; var v = vel[i].xyz; let vn = dot(v - vb, nrm);
   if (vn < 0.0) { v -= vn * nrm; vel[i] = vec4f(v, 0.0); addJ(vn * nrm / p.invM); }
+  if (length(v) > p.vcap) { atomicAdd(&cells[FLAGS + 3u], 1u); } // eindcontrole na pushout
 }
 @compute @workgroup_size(${WG}) fn ballCorrect(@builtin(global_invocation_id) id: vec3u) {
   if (id.x != 0u || p.hasBall == 0u) { return; }
-  var J = vec3f(0.0); for (var c = 0u; c < 3u; c++) { J[c] = f32(bitcast<i32>(atomicLoad(&cells[BALL + c]))) / JS; atomicStore(&cells[BALL + c], 0u); }
+  var J = vec3f(0.0); for (var c = 0u; c < 3u; c++) { J[c] = f32(bitcast<i32>(atomicLoad(&cells[BALL + c]))) / p.js; atomicStore(&cells[BALL + c], 0u); }
   var x = bv(3u) + J * p.dt / bl(12u); let R = bl(13u);
   for (var w = 0u; w < p.nwalls; w++) { let W = p.walls[w]; let z = dot(W.xyz, x) - W.w; if (z < R) { x += (R - z) * W.xyz; } }
-  bsv(3u, x); bsv(6u, (x - bv(9u)) / p.dt);
+  let vb = (x - bv(9u)) / p.dt; bsv(3u, x); bsv(6u, vb);
+  // Eindcontrole bol (ChatGPT r48): bits en snelheidsgrens.
+  var bad = false; for (var c = 0u; c < 3u; c++) { if ((bitcast<u32>(x[c]) & 0x7f800000u) == 0x7f800000u || (bitcast<u32>(vb[c]) & 0x7f800000u) == 0x7f800000u) { bad = true; } }
+  if (bad || length(vb) > p.vcap) { atomicAdd(&cells[FLAGS + 3u], 1u); }
 }`;
 
 // Maak een GPU-simulator. opts: { n, x, y, z (Float64Array), volume, mass, H, rhoRel, gravity, walls, box: [Lx,Ly,Lz], iters, omega }
@@ -183,14 +193,19 @@ export async function makeGpuPbf(opts, shared = null) {
   const gx = Math.ceil(box[0] / H) + 1, gy = Math.ceil(box[1] / H) + 1, gz = Math.ceil(box[2] / H) + 1 /* + 1 reservecel: een deeltje op de verre wand (x = L) valt in cel L/H, en floor(0,6/0,05) = 11 in f64 */, nc = gx * gy * gz;
   const buf = (bytes, usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST) => device.createBuffer({ size: Math.max(16, bytes), usage });
   TABLES = TABLES ?? buildTables();
+  { const L = device.limits, lim = Math.min(L.maxStorageBufferBindingSize, L.maxBufferSize); // eerste allocatie ook toetsen (ChatGPT r48)
+    if (4 * n * (MAXN + 1) > lim || 4 * (nc * (MAXC + 1) + 18) > lim || 4 * TABLES.length > lim) throw new Error('apparaatlimiet: buffer te groot'); }
+  device.pushErrorScope('out-of-memory'); device.pushErrorScope('validation');
   const B = { pos: buf(16 * n), vel: buf(16 * n), x0: buf(16 * n), aux: buf(16 * n), tab: buf(4 * TABLES.length), dX: buf(16 * n), cells: buf(4 * (nc * (MAXC + 1) + 4 + 14)) /* + 4 vlaggen (cel, buren, buiten rooster, NaN) + 14 voor de bol */, nbr: buf(4 * n * (MAXN + 1)),
     posB: buf(16 * n), velB: buf(16 * n) }; // GPU-residente snapshot (ChatGPT r46)
-  const uni = device.createBuffer({ size: 32 + 32 + 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const uni = device.createBuffer({ size: 32 + 32 + 96 + 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const setParams = dt => {
-    const ab = new ArrayBuffer(160), u = new Uint32Array(ab), f = new Float32Array(ab);
+    const ab = new ArrayBuffer(176), u = new Uint32Array(ab), f = new Float32Array(ab);
     u.set([n, walls.length, gx, gy, gz, nw, 0, ball ? 1 : 0]); new Float32Array(ab, 24, 1)[0] = ball ? ball.Vb : 0;
     f.set([H, dt, opts.gravity, opts.rhoRel, opts.omega ?? 1, opts.volume, 1 / opts.mass, 1e-6], 8);
     walls.forEach((w, k) => f.set([...w.n, w.o], 16 + 4 * k));
+    const vcap = opts.vcap ?? 50, Mw = nw * opts.mass, Jcap = 2 * Mw * vcap + (ball ? ball.M * Math.abs(opts.gravity) * dt : 0);
+    JSCALE = 0.9 * 2 ** 31 / Jcap; f.set([JSCALE, vcap], 40);
     device.queue.writeBuffer(uni, 0, ab);
   };
   const BALLOFF = 4 * (nc * (MAXC + 1) + 4);
@@ -203,6 +218,7 @@ export async function makeGpuPbf(opts, shared = null) {
   };
   upload(opts.x, opts.y, opts.z, opts.vx, opts.vy, opts.vz);
   device.queue.writeBuffer(B.tab, 0, TABLES);
+  { const ev = await device.popErrorScope(), eo = await device.popErrorScope(); if (ev || eo) throw new Error('allocatie: ' + (ev ?? eo).message); }
   const module = device.createShaderModule({ code: WGSL.replace('__FLAGS__', String(nc * (MAXC + 1))).replaceAll('__MAXC__', String(MAXC)).replaceAll('__MAXN__', String(MAXN)) });
   const info = await module.getCompilationInfo();
   const errs = info.messages.filter(m => m.type === 'error');
@@ -213,7 +229,7 @@ export async function makeGpuPbf(opts, shared = null) {
   const pipe = Object.fromEntries(['ballPredict', 'placeFixed', 'pushout', 'ballCorrect', 'predict', 'clearCells', 'insert', 'neighbours', 'lambda', 'delta', 'applyDx', 'velocity']
     .map(e => [e, device.createComputePipeline({ layout: pl, compute: { module, entryPoint: e } })]));
   const bg = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uni } }, ...['pos', 'vel', 'x0', 'aux', 'tab', 'dX', 'cells', 'nbr'].map((k, q) => ({ binding: q + 1, resource: { buffer: B[k] } }))] });
-  let lastDt = 0;
+  let lastDt = 0, JSCALE = 0;
   // steps substeps van dt, in één command buffer.
   const step = (dt, steps = 1) => {
     if (dt !== lastDt) { setParams(dt); lastDt = dt; }
@@ -258,8 +274,8 @@ export async function makeGpuPbf(opts, shared = null) {
   const copyBall = back => { if (!ball) return; const enc = device.createCommandEncoder(); back ? enc.copyBufferToBuffer(ballSnap, 0, B.cells, BALLOFF, 56) : enc.copyBufferToBuffer(B.cells, BALLOFF, ballSnap, 0, 56); device.queue.submit([enc.finish()]); };
   const snapshot = () => { copy('pos', 'posB'); copy('vel', 'velB'); copyBall(false); };
   const restore = () => { copy('posB', 'pos'); copy('velB', 'vel'); copyBall(true); };
-  const destroy = () => { Object.values(B).forEach(b => b.destroy()); uni.destroy(); };
-  return { step, read, readBall, nw, n, overflow, done, upload, snapshot, restore, destroy, adapterInfo: adapter.info ?? {}, grid: [gx, gy, gz], shared: { adapter, device }, limits: device.limits };
+  const destroy = () => { Object.values(B).forEach(b => b.destroy()); uni.destroy(); ballSnap?.destroy(); };
+  return { step, read, readBall, nw, n, jscale: () => JSCALE, overflow, done, upload, snapshot, restore, destroy, adapterInfo: adapter.info ?? {}, grid: [gx, gy, gz], shared: { adapter, device }, limits: device.limits };
 }
 
 // Veilige simulator (ChatGPT r45): na elk frame de vlaggen lezen. Bij overloop of deeltjes buiten
@@ -283,7 +299,7 @@ export async function makeSafeGpuPbf(opts) {
       const maxc = 2 * (o.maxc ?? 32), maxn = 2 * (o.maxn ?? 80);
       // Beide groeiende buffers tegen BEIDE limieten, vóór allocatie (ChatGPT r47).
       const L = g.limits, lim = Math.min(L.maxStorageBufferBindingSize, L.maxBufferSize), nc = g.grid[0] * g.grid[1] * g.grid[2];
-      if (4 * o.n * (maxn + 1) > lim || 4 * (nc * (maxc + 1) + 4) > lim) { locked = 'apparaatlimiet'; log.push({ ...ov, action: 'vergrendeld: apparaatlimiet' }); return { ok: false, locked }; }
+      if (4 * g.n * (maxn + 1) > lim || 4 * (nc * (maxc + 1) + 18) > lim) { locked = 'apparaatlimiet'; log.push({ ...ov, action: 'vergrendeld: apparaatlimiet' }); return { ok: false, locked }; }
       log.push({ ...ov, action: `hersteld, MAXC ${o.maxc ?? 32}→${maxc}, MAXN ${o.maxn ?? 80}→${maxn}` });
       const bs = o.ball ? await g.readBall() : null;
       const x = await g.read('pos'), v = await g.read('vel'), X = new Float64Array(o.n), Y = new Float64Array(o.n), Z = new Float64Array(o.n), VX = new Float64Array(o.n), VY = new Float64Array(o.n), VZ = new Float64Array(o.n);
@@ -296,5 +312,5 @@ export async function makeSafeGpuPbf(opts) {
   };
   // Frame en read na elkaar (één rij beloftes): read ziet nooit een half gevalideerd frame.
   let queue = Promise.resolve(); const serial = f => (queue = queue.then(f, f));
-  return { frame: (dt, sub) => serial(() => frame(dt, sub)), read: w => serial(() => g.read(w)), readBall: () => serial(() => g.readBall()), log, limits: () => ({ maxc: o.maxc ?? 32, maxn: o.maxn ?? 80 }), isLocked: () => locked };
+  return { frame: (dt, sub) => serial(() => frame(dt, sub)), read: w => serial(() => g.read(w)), readBall: () => serial(() => g.readBall()), jscale: () => g.jscale(), destroy: () => serial(() => g.destroy()), log, limits: () => ({ maxc: o.maxc ?? 32, maxn: o.maxn ?? 80 }), isLocked: () => locked };
 }

@@ -12,10 +12,12 @@ try {
   const g = await makeSafeGpuPbf({ n: nw, x: s.x, y: s.y, z: s.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel: P.rhoRel, gravity: -9.81, walls: P.walls, box: [sc.Lx, sc.Ly, sc.Lz], iters: 2,
     ball: { x: b.x, y: b.y, z: b.z, R: b.R, M: b.M, rel, Vb: s.volume[nw] } });
   out.textContent = `${nw} water + ${rel.length} bol-deeltjes; CPU = sim.js (f64), GPU = gpu.js (f32, veilige modus)`;
-  const ysC = [], ysG = []; let bad = 0;
+  const ysC = [], ysG = [], pensG = []; let bad = 0;
   for (let f = 1; f <= 240; f++) {
     stepFrame(sc); const r = await g.frame(FRAME_DT / 2, 2); if (!r.ok) bad++;
     const bg = await g.readBall(); ysC.push(b.y); ysG.push(bg.y);
+    // Eind-indringing op de GPU, NA pushout en ballCorrect (ChatGPT r48).
+    if (f % 4 === 0) { const p = await g.read('pos'); for (let k = 0; k < nw; k++) { const r = Math.hypot(p[4 * k] - bg.x, p[4 * k + 1] - bg.y, p[4 * k + 2] - bg.z); if (r < b.R + d) pensG.push(Math.max(0, b.R - r) / d); } }
     if ([1, 10, 30, 60, 120, 240].includes(f)) {
       const p = await g.read('pos'); const fr = [[], []];
       for (let k = 0; k < nw; k++) { fr[0].push(s.x[k]); fr[1].push(p[4 * k]); } fr.forEach(a => a.sort((u, v) => u - v));
@@ -27,6 +29,15 @@ try {
   // Drijfdiepte: waterhoogte = volume / bodem (zelfde formule voor beide), ondergedompelde fractie.
   const level = (nw * d ** 3) / (sc.Lx * sc.Lz);
   log(`laatste seconde: gem. bol-y CPU ${(1000 * mean(ysC)).toFixed(1)} mm, GPU ${(1000 * mean(ysG)).toFixed(1)} mm (verschil ${(1000 * (mean(ysG) - mean(ysC))).toFixed(1)} mm = ${((mean(ysG) - mean(ysC)) / d).toFixed(2)} d) | ongeldige frames GPU: ${bad} | fallbacklog ${g.log.length}`);
+  pensG.sort((u, v) => u - v);
+  log(`GPU eind-indringing (na pushout en bolcorrectie, elke 4e frame): p95 ${pensG[Math.floor(0.95 * pensG.length)].toFixed(3)} d, max ${pensG[pensG.length - 1].toFixed(3)} d | vaste-kommaschaal ${g.jscale().toExponential(2)} per N·s (grens |J| ${(0.9 * 2 ** 31 / g.jscale()).toFixed(0)} N·s per as per substep)`);
+  // Lichte en zware bol, met inslag (ChatGPT r48): valt van 0,35 m; drijft of zinkt, geen ongeldige frames?
+  for (const rho of [100, 2000]) {
+    const sc2 = makeScene({ rhoBall: rho }), g2 = await makeSafeGpuPbf({ n: sc2.nw, x: sc2.s.x, y: sc2.s.y, z: sc2.s.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel: P.rhoRel, gravity: -9.81, walls: sc2.P.walls, box: [sc2.Lx, sc2.Ly, sc2.Lz], iters: 2, ball: { x: sc2.b.x, y: sc2.b.y, z: sc2.b.z, R: sc2.b.R, M: sc2.b.M, rel: sc2.rel, Vb: sc2.s.volume[sc2.nw] } });
+    let badk = 0, yC = 0, yG = 0; for (let f = 1; f <= 180; f++) { stepFrame(sc2); const r = await g2.frame(FRAME_DT / 2, 2); if (!r.ok) { if (!badk) log(`  eerste ongeldig frame ${f}: ${JSON.stringify(r)} log ${JSON.stringify(g2.log.slice(-2))}`); badk++; } if (f > 120) { yC += sc2.b.y / 60; yG += (await g2.readBall()).y / 60; } }
+    log(`ρ ${rho}: bol-y laatste seconde CPU ${(1000 * yC).toFixed(1)} GPU ${(1000 * yG).toFixed(1)} mm, ongeldige GPU-frames ${badk}`);
+    await g2.destroy();
+  }
   window.ballTest = { ysC, ysG, bad };
 } catch (e) { log('FOUT: ' + e.message + '\n' + e.stack); window.ballTest = { error: e.message }; }
 </script></body></html>

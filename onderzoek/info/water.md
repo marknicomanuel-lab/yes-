@@ -135,6 +135,14 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - Boltoestand en impulssom staan in de cellenbuffer (atomics; de impuls als vaste komma, 1e8 per N·s).
   - Kernels: ballPredict, placeFixed (offset in x0 van het vaste deeltje), dan PBF met per-deeltje volume/invM (vast: V_bol/N, invM = 0), de directe tegenimpuls in delta (zoals stats.Jfixed), pushout (J = m·v_n·n, r = 0 geeft de normaal omhoog) en ballCorrect (impuls, wandklem, snelheid). De snapshot bevat ook de bol.
   - **Toets tegen de CPU (sim.js, dambreak + bol ρ 500, 4 s):** na 10 frames gelijk (206,9 mm); daarna chaos in het spatten. **Rustpositie laatste seconde: CPU 110,3, GPU 110,5 mm (0,01 d).** Waterfront ≤ 3 mm verschil; 0 ongeldige frames.
+- **r61 (ChatGPT r48):**
+  - **Vaste komma begrensd:** de schaal volgt uit |J| ≤ 2·M_water·vcap + M_bol·g·dt, met vcap = 50 m/s. Boven vcap is het frame ongeldig (eindcontrole na pushout en op de bol), dus de i32-som kan niet overlopen. De grens is 2700 N·s per as per substep; de schaal 7,2e5 per N·s geeft een resolutie van 1,4e-6 N·s.
+  - select(d/r) vervangen door een expliciete if.
+  - Groeitoets met n inclusief de bol en +18 woorden; de eerste allocatie wordt ook getoetst; validatie- en geheugenfouten via error scopes; destroy ruimt ook ballSnap op; reset wacht op het lopende frame.
+  - **Fout gevonden door de zware bol (ρ 2000):** ballPredict klemde niet tegen de wanden, waardoor de vaste deeltjes onder de vloer kwamen. Na het klemmen geen ongeldige frames meer.
+  - **Resultaten (laatste seconde, CPU tegen GPU):** bol-y ρ 100: 145,0 tegen 148,3 mm; ρ 500: 110,3 tegen 109,9 mm; ρ 2000: 60,0 tegen 60,2 mm. GPU-eind-indringing na pushout en correctie: p95 0,000 d, max 0,034 d.
+  - **Demo-meting eerlijker:** alleen geaccepteerde frames; solver p50/p95 na 30 frames opwarmen; tekenen apart; gesimuleerde s per s. Software-adapter: CPU p50 26 ms, GPU p50 20 ms (incl. teruglezen), tekenen 2 ms. Geen snelheidsclaim.
+  - **Nog:** impulsbalans op de GPU onafhankelijk van de opgeslagen J; dat vraagt ook de wandimpuls uit clampWalls.
 - **Demo in GPU-modus (r60):** een knop in `demo/index.html`, met terugval naar de CPU zonder WebGPU. 22,7 ms/frame inclusief teruglezen (software-adapter, **geen snelheidsclaim**).
 - **Nog niet:**
   - volledige sortering bij overloop (Green 2010), in plaats van alleen verdubbelen;
