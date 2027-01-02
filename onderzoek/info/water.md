@@ -102,8 +102,12 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - Dambreak in een doos: 13/32, 43/80, OK.
   - Een samengeperst blok laat de vlag afgaan (216/32, 283/80), zoals bedoeld.
 - **Tabelgradiënt tegen eindige verschillen (r57):** in een drievlakshoek ligt de tabelgradiënt dicht bij de exacte (max 1,5e-3/H), maar wijkt tot 2,6e-2/H af van de afgeleide van de geïnterpoleerde dichtheid (~2% van de grootste gradiënt). Klein, maar niet exact consistent.
+- **Veilige fallback (r58, ChatGPT r45):** `makeSafeGpuPbf` leest na elk frame de vlaggen.
+  - **Bij overloop:** terug naar de laatste geldige toestand, MAXC en MAXN verdubbelen en het frame opnieuw doen. Toets: een blok op 0,7d met grenzen 8/16 geeft na 3 terugvallen (64/128) een geldig frame.
+  - **Buiten het rooster:** stop met een melding; de toets vindt 1 van 1.
+  - **Gevonden fout:** het rooster was bij L/H = 12 maar 12 cellen breed (floor(0,6/0,05) = 11 in f64), dus deeltjes op de verre wand telden als "buiten". Nu ceil + 1. De uitkomsten van r56 blijven geldig, want cellOf klemde die deeltjes naar de juiste randcel.
 - **Nog niet:**
-  - volledige sortering bij overloop (Green 2010);
+  - volledige sortering bij overloop (Green 2010), in plaats van alleen verdubbelen;
   - 60 s rust in een hoek;
   - vaste deeltjes (bol);
   - XSPH/s_corr.

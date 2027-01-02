@@ -7,7 +7,7 @@
 // (alleen een vloer: dan is de wandterm zonder hoekcorrectie exact gelijk).
 import { createState, FRAME_DT } from '../code/state.js';
 import { pbfStep } from '../code/pbf.js';
-import { makeGpuPbf } from './gpu.js';
+import { makeGpuPbf, makeSafeGpuPbf } from './gpu.js';
 const out = document.getElementById('out'), log = t => { out.textContent += '\n' + t; };
 try {
   const d = 0.025, H = 2 * d, rhoRel = 315 * (64 + 162 + 96 + 8) / (32768 * Math.PI), box = [4, 0.6, 4], N = 10; // r57: rooster groot genoeg (eerder [1, 0.6, 1]: water liep eruit → overloop)
@@ -57,12 +57,24 @@ try {
       log2(`frame ${f}: RMS ${r.rms_d.toExponential(2)} d | front (p98 x) CPU ${front[0].toFixed(3)} GPU ${front[1].toFixed(3)} m | gem. hoogte CPU ${(1000 * r.meanY[0]).toFixed(1)} GPU ${(1000 * r.meanY[1]).toFixed(1)} mm`);
     }
   }
-  const ov2 = await g2.overflow(); log2(`overloop dambreak: cel max ${ov2.cellMax}/${ov2.MAXC}, buren max ${ov2.nbrMax}/${ov2.MAXN} ${ov2.ok ? 'OK' : 'OVERLOOP'}`);
+  const ov2 = await g2.overflow(); log2(`overloop dambreak: cel max ${ov2.cellMax}/${ov2.MAXC}, buren max ${ov2.nbrMax}/${ov2.MAXN}, buiten rooster ${ov2.outside} ${ov2.ok ? 'OK' : 'OVERLOOP'}`);
   // Toets 3: de vlag moet werken. Samengeperst blok (afstand d/3): ~27× te dicht, dus overloop verwacht.
   const s3 = createState(729, 0); i = 0; for (let a = 0; a < 9; a++) for (let b = 0; b < 9; b++) for (let c = 0; c < 9; c++, i++) { s3.x[i] = 0.3 + a * d / 3; s3.y[i] = 0.05 + b * d / 3; s3.z[i] = 0.1 + c * d / 3; }
   const g3 = await makeGpuPbf({ n: 729, x: s3.x, y: s3.y, z: s3.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls: walls2, box: box2, iters: 2 });
   g3.step(FRAME_DT / 2, 1); await g3.done(); const ov3 = await g3.overflow();
   log2(`samengeperst blok (vlagtoets): cel max ${ov3.cellMax}/${ov3.MAXC}, buren max ${ov3.nbrMax}/${ov3.MAXN} → ${ov3.ok ? 'GEEN vlag (fout!)' : 'vlag gaat af (goed)'}`);
-  window.gpuTest = { ...window.gpuTest0, res2, ov2, ov3 };
+  // Toets 4 (r58): veilige fallback. Hetzelfde samengeperste blok met kleine grenzen (8/16):
+  // moet terugvallen, de grenzen verhogen en een geldig frame afleveren.
+  // Milder samengeperst (afstand 0,7d, ~3× te dicht), zodat het niet ontploft.
+  const s4 = createState(729, 0); i = 0; for (let a = 0; a < 9; a++) for (let b = 0; b < 9; b++) for (let c = 0; c < 9; c++, i++) { s4.x[i] = 0.2 + a * 0.7 * d; s4.y[i] = 0.02 + b * 0.7 * d; s4.z[i] = 0.02 + c * 0.7 * d; }
+  const sg = await makeSafeGpuPbf({ n: 729, x: s4.x, y: s4.y, z: s4.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls: walls2, box: box2, iters: 2, maxc: 8, maxn: 16 });
+  const fr = await sg.frame(FRAME_DT / 2, 2);
+  log2(`fallback: ${fr.ok ? 'geldig frame' : 'GEEN geldig frame'} na ${sg.log.length} terugval(len): ${sg.log.map(l => l.action).join(' | ')}; eindgrenzen ${JSON.stringify(sg.limits())}`);
+  // Toets 5: deeltje buiten het rooster → melding.
+  const s5x = Float64Array.from(s2.x); s5x[0] = 5; // ver buiten de doos van 0,6 m (de wanden klemmen, maar de voorspelling niet vooraf)
+  const g5 = await makeGpuPbf({ n: s2.n, x: s5x, y: s2.y, z: s2.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls: [{ n: [0, 1, 0], o: 0 }], box: box2, iters: 2 });
+  g5.step(FRAME_DT / 2, 1); const ov5 = await g5.overflow();
+  log2(`buiten-roosterdiagnose: ${ov5.outside} deeltje(s) buiten → ${ov5.ok ? 'GEEN melding (fout!)' : 'melding (goed)'}`);
+  window.gpuTest = { ...window.gpuTest0, res2, ov2, ov3, fallback: sg.log, ov5 };
 } catch (e) { log('FOUT: ' + e.message); window.gpuTest = { error: e.message }; }
 </script></body></html>

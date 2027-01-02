@@ -8,7 +8,7 @@
 // voor Φ₂, Φ₃ en hun afgeleiden (walltab.js, bilineair/trilineair).
 // Verder: f32, geen vaste deeltjes, geen XSPH/s_corr, geen bol (die blijft op de CPU).
 import { buildTables, N2, N3 } from './walltab.js';
-const MAXC = 32, MAXN = 80, WG = 64;
+const WG = 64; // MAXC (sleuven per cel) en MAXN (buren) zijn per instantie (opts.maxc/maxn), zodat de fallback ze kan vergroten
 let TABLES = null; // één keer per pagina (~2 s op de CPU)
 
 const WGSL = /* wgsl */`
@@ -25,7 +25,7 @@ struct P { n: u32, nwalls: u32, gx: u32, gy: u32, gz: u32, _a: u32, _b: u32, _c:
 @group(0) @binding(7) var<storage, read_write> cells: array<atomic<u32>>;
 @group(0) @binding(8) var<storage, read_write> nbr: array<u32>;
 const PI = 3.14159265358979;
-const MAXC = ${MAXC}u; const MAXN = ${MAXN}u; const FLAGS = __FLAGS__u; const N2 = ${N2}u; const N3 = ${N3}u;
+const MAXC = __MAXC__u; const MAXN = __MAXN__u; const FLAGS = __FLAGS__u; const N2 = ${N2}u; const N3 = ${N3}u;
 fn tix(a: f32, N: u32) -> vec2f { let u = (clamp(a, -1.0, 1.0) + 1.0) * 0.5 * f32(N - 1u); let i = min(floor(u), f32(N - 2u)); return vec2f(i, u - i); }
 fn t2(off: u32, a: f32, b: f32) -> f32 { let I = tix(a, N2); let J = tix(b, N2); let i = u32(I.x); let j = u32(J.x);
   let g00 = tab[off + j * N2 + i]; let g10 = tab[off + j * N2 + i + 1u]; let g01 = tab[off + (j + 1u) * N2 + i]; let g11 = tab[off + (j + 1u) * N2 + i + 1u];
@@ -56,7 +56,8 @@ fn phiPos(z: f32) -> f32 { let K = 315.0 / (64.0 * PI * pow(p.H, 9.0)); return P
 fn phi(z: f32) -> f32 { if (z >= p.H) { return 0.0; } if (z <= -p.H) { return 1.0; } if (z < 0.0) { return 1.0 - phiPos(-z); } return phiPos(z); }
 fn dphi(z: f32) -> f32 { if (abs(z) >= p.H) { return 0.0; } let K = 315.0 / (64.0 * PI * pow(p.H, 9.0)); let s = p.H*p.H - z*z; return -PI * K / 4.0 * s*s*s*s; }
 fn clampWalls(x: vec3f) -> vec3f { var y = x; for (var w = 0u; w < p.nwalls; w++) { let W = p.walls[w]; let z = dot(W.xyz, y) - W.w; if (z < 0.0) { y -= z * W.xyz; } } return y; }
-fn cellOf(x: vec3f) -> vec3i { let c = vec3i(floor(x / p.H)); return clamp(c, vec3i(0), vec3i(i32(p.gx) - 1, i32(p.gy) - 1, i32(p.gz) - 1)); }
+fn rawCell(x: vec3f) -> vec3i { return vec3i(floor(x / p.H)); }
+fn cellOf(x: vec3f) -> vec3i { let c = rawCell(x); return clamp(c, vec3i(0), vec3i(i32(p.gx) - 1, i32(p.gy) - 1, i32(p.gz) - 1)); }
 fn cid(c: vec3i) -> u32 { return (u32(c.z) * p.gy + u32(c.y)) * p.gx + u32(c.x); }
 
 @compute @workgroup_size(${WG}) fn predict(@builtin(global_invocation_id) id: vec3u) {
@@ -73,6 +74,10 @@ fn cid(c: vec3i) -> u32 { return (u32(c.z) * p.gy + u32(c.y)) * p.gx + u32(c.x);
   let i = id.x; if (i >= p.n) { return; }
   let c = cid(cellOf(pos[i].xyz)); let k = atomicAdd(&cells[c * (MAXC + 1u)], 1u);
   atomicMax(&cells[FLAGS], k + 1u); // ruwe celbezetting, cumulatief (ChatGPT r44)
+  // Buiten het rooster? (ChatGPT r45: aparte diagnose.) Tolerantie 1e-3·H: een geklemd deeltje
+  // kan in f32 op −1e-9 landen, dat is geen echt probleem.
+  let xp = pos[i].xyz; let tol = 1e-3 * p.H; let hi = vec3f(f32(p.gx), f32(p.gy), f32(p.gz)) * p.H;
+  if (any(xp < vec3f(-tol)) || any(xp >= hi)) { atomicAdd(&cells[FLAGS + 2u], 1u); }
   if (k < MAXC) { atomicStore(&cells[c * (MAXC + 1u) + 1u + k], i); }
 }
 @compute @workgroup_size(${WG}) fn neighbours(@builtin(global_invocation_id) id: vec3u) {
@@ -129,11 +134,11 @@ export async function makeGpuPbf(opts) {
   const adapter = await navigator.gpu?.requestAdapter();
   if (!adapter) throw new Error('geen WebGPU-adapter');
   const device = await adapter.requestDevice({ requiredLimits: { maxStorageBuffersPerShaderStage: Math.min(8, adapter.limits.maxStorageBuffersPerShaderStage) } });
-  const { n, H, box, walls } = opts, iters = opts.iters ?? 2;
-  const gx = Math.ceil(box[0] / H), gy = Math.ceil(box[1] / H), gz = Math.ceil(box[2] / H), nc = gx * gy * gz;
+  const { n, H, box, walls } = opts, iters = opts.iters ?? 2, MAXC = opts.maxc ?? 32, MAXN = opts.maxn ?? 80;
+  const gx = Math.ceil(box[0] / H) + 1, gy = Math.ceil(box[1] / H) + 1, gz = Math.ceil(box[2] / H) + 1 /* + 1 reservecel: een deeltje op de verre wand (x = L) valt in cel L/H, en floor(0,6/0,05) = 11 in f64 */, nc = gx * gy * gz;
   const buf = (bytes, usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST) => device.createBuffer({ size: Math.max(16, bytes), usage });
   TABLES = TABLES ?? buildTables();
-  const B = { pos: buf(16 * n), vel: buf(16 * n), x0: buf(16 * n), aux: buf(16 * n), tab: buf(4 * TABLES.length), dX: buf(16 * n), cells: buf(4 * (nc * (MAXC + 1) + 2)) /* + 2 overloopvlaggen */, nbr: buf(4 * n * (MAXN + 1)) };
+  const B = { pos: buf(16 * n), vel: buf(16 * n), x0: buf(16 * n), aux: buf(16 * n), tab: buf(4 * TABLES.length), dX: buf(16 * n), cells: buf(4 * (nc * (MAXC + 1) + 3)) /* + 3 vlaggen: cel, buren, buiten rooster */, nbr: buf(4 * n * (MAXN + 1)) };
   const uni = device.createBuffer({ size: 32 + 32 + 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const setParams = dt => {
     const ab = new ArrayBuffer(160), u = new Uint32Array(ab), f = new Float32Array(ab);
@@ -149,7 +154,7 @@ export async function makeGpuPbf(opts) {
   };
   upload(opts.x, opts.y, opts.z, opts.vx, opts.vy, opts.vz);
   device.queue.writeBuffer(B.tab, 0, TABLES);
-  const module = device.createShaderModule({ code: WGSL.replace('__FLAGS__', String(nc * (MAXC + 1))) });
+  const module = device.createShaderModule({ code: WGSL.replace('__FLAGS__', String(nc * (MAXC + 1))).replaceAll('__MAXC__', String(MAXC)).replaceAll('__MAXN__', String(MAXN)) });
   const info = await module.getCompilationInfo();
   const errs = info.messages.filter(m => m.type === 'error');
   if (errs.length) throw new Error('WGSL: ' + errs.map(m => `${m.lineNum}:${m.linePos} ${m.message}`).join('; '));
@@ -182,12 +187,36 @@ export async function makeGpuPbf(opts) {
   // Bij celbezetting > MAXC of buren > MAXN vallen buren stil weg en is de paarterm
   // niet meer symmetrisch (impuls!). Dan: MAXC/MAXN omhoog of volledig sorteren (Green 2010).
   const overflow = async () => {
-    const off = 4 * nc * (MAXC + 1), rb = device.createBuffer({ size: 8, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
-    const enc = device.createCommandEncoder(); enc.copyBufferToBuffer(B.cells, off, rb, 0, 8); device.queue.submit([enc.finish()]);
-    await rb.mapAsync(GPUMapMode.READ); const [cellMax, nbrMax] = new Uint32Array(rb.getMappedRange().slice(0)); rb.unmap(); rb.destroy();
-    device.queue.writeBuffer(B.cells, off, new Uint32Array(2));
-    return { cellMax, nbrMax, MAXC, MAXN, ok: cellMax <= MAXC && nbrMax <= MAXN };
+    const off = 4 * nc * (MAXC + 1), rb = device.createBuffer({ size: 12, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = device.createCommandEncoder(); enc.copyBufferToBuffer(B.cells, off, rb, 0, 12); device.queue.submit([enc.finish()]);
+    await rb.mapAsync(GPUMapMode.READ); const [cellMax, nbrMax, outside] = new Uint32Array(rb.getMappedRange().slice(0)); rb.unmap(); rb.destroy();
+    device.queue.writeBuffer(B.cells, off, new Uint32Array(3));
+    return { cellMax, nbrMax, outside, MAXC, MAXN, ok: cellMax <= MAXC && nbrMax <= MAXN && outside === 0 };
   };
   const done = () => device.queue.onSubmittedWorkDone();
-  return { step, read, overflow, done, upload, adapterInfo: adapter.info ?? {} };
+  return { step, read, overflow, done, upload, adapterInfo: adapter.info ?? {}, grid: [gx, gy, gz] };
+}
+
+// Veilige simulator (ChatGPT r45): na elk frame de vlaggen lezen. Bij overloop of deeltjes buiten
+// het rooster is dat frame ONGELDIG: terug naar de laatste geldige toestand (snapshot op de GPU),
+// MAXC en MAXN verdubbelen (nieuwe instantie) en het frame opnieuw doen. Buiten het rooster helpt
+// verdubbelen niet; dan stoppen met een melding (rooster/doos vergroten).
+export async function makeSafeGpuPbf(opts) {
+  let o = { ...opts }, g = await makeGpuPbf(o);
+  const log = [];
+  const frame = async (dt, sub) => {
+    const x = await g.read('pos'), v = await g.read('vel'); // laatste geldige toestand
+    for (let attempt = 0; attempt < 4; attempt++) {
+      g.step(dt, sub); const ov = await g.overflow();
+      if (ov.ok) return { ok: true, ...ov };
+      if (ov.outside > 0) { log.push({ ...ov, action: 'stop: buiten rooster' }); return { ok: false, ...ov }; }
+      log.push({ ...ov, action: `terug naar vorige toestand, MAXC ${o.maxc ?? 32}→${2 * (o.maxc ?? 32)}, MAXN ${o.maxn ?? 80}→${2 * (o.maxn ?? 80)}` });
+      const X = new Float64Array(o.n), Y = new Float64Array(o.n), Z = new Float64Array(o.n), VX = new Float64Array(o.n), VY = new Float64Array(o.n), VZ = new Float64Array(o.n);
+      for (let i = 0; i < o.n; i++) { X[i] = x[4 * i]; Y[i] = x[4 * i + 1]; Z[i] = x[4 * i + 2]; VX[i] = v[4 * i]; VY[i] = v[4 * i + 1]; VZ[i] = v[4 * i + 2]; }
+      o = { ...o, x: X, y: Y, z: Z, vx: VX, vy: VY, vz: VZ, maxc: 2 * (o.maxc ?? 32), maxn: 2 * (o.maxn ?? 80) };
+      g = await makeGpuPbf(o);
+    }
+    return { ok: false, action: 'opgegeven na 4 pogingen' };
+  };
+  return { frame, read: w => g.read(w), log, limits: () => ({ maxc: o.maxc ?? 32, maxn: o.maxn ?? 80 }) };
 }
