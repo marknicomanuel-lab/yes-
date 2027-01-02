@@ -145,3 +145,9 @@ B leest de SPlisHSPlasH-beginposities (`DUMP0` → `INIT`): 13.770 deeltjes, 0,5
 
 - B zit op kwaliteit op het niveau van SPlisHSPlasH. Alle drie FAIL op de 20%-grens. Onze DFSPH-kern geeft geen winst op B en kost 2,7×.
 - Compressie ρ̂ p95: B tot 1,15 (impact), onze DFSPH ≤ 1,005.
+
+## Gelijk threadbudget (Claude r77): 1 thread, 0–1,8 s, d 0,034375, elk 3×
+- SPlisHSPlasH DFSPH (zonder drukuitlezing, met hoogte-uitlezing per frame): 223 / 196 / 189 ms/frame (mediaan 196; 833 stappen, gem. dt 2,18 ms).
+- B (PBF 2×2, JS): 381 / 379 / 384 ms/frame (mediaan 381).
+- **Bij gelijke thread en ongeveer gelijke kwaliteit is B 1,9× trager op de CPU** (JS tegen C++, zelfde machine: Xeon 2,3 GHz).
+- Let op: de SPlisHSPlasH-wandtijd start bij de eerste callback (de initialisatie en volumekaarten tellen niet mee); de B-tijd is alleen de stappen. Beide zonder de eenmalige opstart.
