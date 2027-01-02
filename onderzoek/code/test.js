@@ -355,6 +355,23 @@ function randomScene(seed, n, nb) {
     check('XPBD kniktest: derde bol op de uitgaande baan wordt geraakt, = CCD, niets onopgelost', worst < 1e-9 && unres === 0,
       `C na één frame (${c.vx[1].toFixed(3)}, ${c.vy[1].toFixed(3)}) m/s; max |Δ| ${worst.toExponential(1)}; ${rows.join('; ')}`);
   }
+  // e = 0-tegenproef (ChatGPT r35): A (50 kg) duwt B schuin weg; B wordt door de
+  // PROJECTIE (niet door de resttijd, die is 0 bij e = 0) in C geschoven. B–C
+  // stond niet in de swept lijst. Vóór de fix: 37,9% overlap, 0 onopgelost.
+  {
+    const mk0 = () => { const s = createState(3, 0); [[-0.2, 0.03, 50, 40], [0, 0, 1, 0], [0.35, -0.2, 1, 0]]
+      .forEach(([x, y, m, v], i) => { s.x[i] = x; s.y[i] = y; s.mass[i] = m; s.vx[i] = v; s.radius[i] = 0.03; }); return s; };
+    const ov = s => { let m = 0; for (let a = 0; a < 3; a++) for (let b = a + 1; b < 3; b++) m = Math.max(m, (0.06 - Math.hypot(s.x[a] - s.x[b], s.y[a] - s.y[b])) / 0.06); return m; };
+    const c = mk0(); ccdStep(c, FRAME_DT, 0);
+    let worst = 0, ovMax = 0; const rows = [];
+    for (const [sub, it] of [[1, 1], [1, 4], [4, 4]]) {
+      const x = mk0(), st = xpbdStep(x, FRAME_DT, sub, it, { e: 0 });
+      worst = Math.max(worst, ...['x', 'y', 'vx', 'vy'].flatMap(k => [0, 1, 2].map(i => Math.abs(c[k][i] - x[k][i]))));
+      ovMax = Math.max(ovMax, ov(x)); rows.push(`${sub}×${it}: ${st.splits} splitsing(en), ${st.unresolved} onopgelost`);
+    }
+    check('XPBD e = 0: projectie schuift B in C → gedetecteerd en gesplitst, = CCD', worst < 1e-9 && ovMax < 1e-9,
+      `max overlap ${(100 * ovMax).toFixed(2)}%, max |Δ| met CCD ${worst.toExponential(1)}; ${rows.join('; ')}`);
+  }
   // Ketting: één CCD-frame tegen één XPBD-frame (4×4).
   const chain = (f) => {
     const s = createState(3, 0);

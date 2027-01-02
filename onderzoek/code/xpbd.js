@@ -205,18 +205,42 @@ function substep(s, V, N, h, iters, params, normal, stats, depth) {
   //    diepte wordt het geval geteld als onopgelost (stats.unresolved), niet
   //    stilzwijgend geaccepteerd.
   let bad = false;
+  // Markeer ALLE bollen die een botsingscorrectie kregen, niet alleen die met
+  // positieve resttijd-verschuiving (ChatGPT r35: bij e = 0 is de resttijd 0,
+  // maar de projectie verschuift de lichte bol wel, soms in een derde bol).
+  for (let p = 0; p < pairs.length; p += 2) {
+    const q = p / 2;
+    // Alleen echte inslagen BINNEN de substep (toi > 0). Een paar dat al
+    // overlapte (toi = 0, bijvoorbeeld een ingezakte stapel) is geen snelle
+    // botsing; splitsen daarop maakt h klein en v = Δx/h groot, en dan
+    // explodeerde de stapel van 40 bij 1×4 (gemeten, r39).
+    if (!mode[q] || lambda[q] <= 0 || !(toi[q] > 0)) continue;
+    for (const id of [pairs[p], pairs[p + 1]]) if (V.w(id) > 0) { moved[id] = 1; tEv[id] = Math.min(tEv[id], toi[q]); }
+  }
   // Pair-test voor (a)–(c). q = index in de kandidatenlijst, of −1 als het
   // paar er niet in staat (dan alleen (a) en (c): het had niet hoeven botsen).
   const test = (a, b, q) => {
-    if (q >= 0 && mode[q]) return false;             // de botsing zelf is al behandeld
     const R = rad(s, a) + rad(s, b);
     const ex = rd(V.X(a)) - rd(V.X(b)), ey = rd(V.Y(a)) - rd(V.Y(b)), ez = rd(V.Z(a)) - rd(V.Z(b));
-    if (R - Math.hypot(ex, ey, ez) > 1e-9 * R) return true;                                 // (a)
+    const wx = rd(V.VX(a)) - rd(V.VX(b)), wy = rd(V.VY(a)) - rd(V.VY(b)), wz = rd(V.VZ(a)) - rd(V.VZ(b));
+    if (q >= 0 && mode[q]) {
+      // Al behandelde botsing: alleen fout als het paar aan het eind opnieuw
+      // naar elkaar toe beweegt (een tweede botsing, ChatGPT r35). Naderen
+      // langzamer dan de rustdrempel 2|g|h (dezelfde als bij de restitutie)
+      // is een rustend contact dat de zwaartekracht aandrukt, geen botsing.
+      const d = Math.hypot(ex, ey, ez), vn = d > 0 ? (ex * wx + ey * wy + ez * wz) / d : 0;
+      const vRest = Math.max(2 * Math.abs(gravity) * h, 1e-9 * (Math.hypot(wx, wy, wz) + 1));
+      return vn < -vRest && d - R < -vn * (h - toi[q]);
+    }
+    // (a) Eindoverlap bij een paar dat de solver NIET als contact behandelde
+    // (niet in de lijst, of λ = 0). Restoverlap bij λ > 0 is solverfout, geen
+    // gemist contact; die meten we apart (maxPen).
+    if ((q < 0 || lambda[q] === 0) && R - Math.hypot(ex, ey, ez) > 1e-9 * R) return true;
     const rx = x0[3 * a] - x0[3 * b], ry = x0[3 * a + 1] - x0[3 * b + 1], rz = x0[3 * a + 2] - x0[3 * b + 2];
     if ((q < 0 || lambda[q] === 0) && timeOfImpact(rx, ry, rz, (ex - rx) / h, (ey - ry) / h, (ez - rz) / h, R) <= h) return true; // (b)
     // (c) Na de knik: beide bollen bewegen vanaf tk recht met hun eindsnelheid.
     const tk = Math.max(moved[a] ? tEv[a] : 0, moved[b] ? tEv[b] : 0), rest = h - tk;
-    const wx = rd(V.VX(a)) - rd(V.VX(b)), wy = rd(V.VY(a)) - rd(V.VY(b)), wz = rd(V.VZ(a)) - rd(V.VZ(b));
+    if (q >= 0 && lambda[q] > 0) return false; // actief contact: de solver heeft het al
     return timeOfImpact(ex - wx * rest, ey - wy * rest, ez - wz * rest, wx, wy, wz, R) < rest;
   };
   const inList = new Map();

@@ -73,7 +73,7 @@ for (const [name, cfg] of configs) {
     if (cfg) { const st = xpbdStep(s, FRAME_DT, cfg[0], cfg[1], { e: 0.907 }); splits += st.splits; depth = Math.max(depth, st.maxDepth); unres += st.unresolved; }
     else for (let k = 0; k < 20; k++) demStep(s, FRAME_DT / 20, { k: 2e5, c: 20, gravity: 0 }, gridPairs(s));
     t.push(performance.now() - a);
-    if (f % 10 === 9) ov = Math.max(ov, maxOverlap(s)); // meten buiten de tijd
+    ov = Math.max(ov, maxOverlap(s)); // elk frame, buiten de tijd (ChatGPT r35)
   }
   t.sort((a, b) => a - b);
   const p1 = totalMomentum(s), dp = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]) / M;
