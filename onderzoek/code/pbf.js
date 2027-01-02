@@ -499,6 +499,18 @@ export function pbfStep(s, dt, params, stats = {}) {
     // doos van 0,8 m gaf wrap −18 m/s). De posities worden pas hierna in de doos teruggezet.
     s.vx[i] = (s.x[i] - x0[i]) / dt; s.vy[i] = (s.y[i] - y0[i]) / dt; s.vz[i] = (s.z[i] - z0[i]) / dt;
   }
+  // r69 (ChatGPT r53/r55): divergentiestap (goedkope vorm). Eén compressie-only dichtheidsprojectie op de
+  // naar x + v·dt geëxtrapoleerde posities; de correctie wordt een snelheidscorrectie Δv = Δx/dt, de posities blijven.
+  // Dat begrenst de voorspelde compressiesnelheid (Dρ/Dt > 0) zonder kunstmatige trek aan het vrije oppervlak.
+  if (params.divStep) { const S = new Float64Array(3 * n);
+    for (let i = 0; i < n; i++) { S[3 * i] = s.x[i]; S[3 * i + 1] = s.y[i]; S[3 * i + 2] = s.z[i]; if (invM[i]) { s.x[i] += s.vx[i] * dt; s.y[i] += s.vy[i] * dt; s.z[i] += s.vz[i] * dt; } }
+    const E = new Float64Array(3 * n); for (let i = 0; i < n; i++) { E[3 * i] = s.x[i]; E[3 * i + 1] = s.y[i]; E[3 * i + 2] = s.z[i]; }
+    const { rho, gij, wallG, r2s, SG, SF } = gather(); let maxCd = 0;
+    for (let i = 0; i < n; i++) { if (!invM[i]) { dl[i] = 0; continue; } const C = rho[i] / params.rhoRel - 1; maxCd = Math.max(maxCd, C);
+      const A = (G[3 * i] ** 2 + G[3 * i + 1] ** 2 + G[3 * i + 2] ** 2) * invM[i] + den[i] + eps; dl[i] = -omega * Math.max(C, 0) / A; }
+    apply(dl, gij, wallG, r2s, SG, SF); stats.maxCdiv = maxCd;
+    for (let i = 0; i < n; i++) { if (invM[i]) { s.vx[i] += (s.x[i] - E[3 * i]) / dt; s.vy[i] += (s.y[i] - E[3 * i + 1]) / dt; s.vz[i] += (s.z[i] - E[3 * i + 2]) / dt; }
+      s.x[i] = S[3 * i]; s.y[i] = S[3 * i + 1]; s.z[i] = S[3 * i + 2]; } }
   // 6) XSPH-snelheidsfilter (Claude r47, vorm van ChatGPT r43): symmetrisch, uit een
   //    BEVROREN snelheidsbuffer, op de echte eindburen (verse lijst: één gather extra).
   //    J_ij = c·m_i·m_j·W_ij/ρ0·(v_j − v_i); +J bij i, −J bij j → totale impuls exact.
