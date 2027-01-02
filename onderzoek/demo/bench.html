@@ -11,7 +11,7 @@ table{border-collapse:collapse;margin:1em 0}td,th{padding:.25em .7em;border-bott
 Gemeten wordt alleen de <b>solver</b> (zonder tekenen): beide vanaf dezelfde begintoestand, 30 frames opwarmen en dan dezelfde 40 frames. Bij de GPU telt de veilige modus mee (controle per frame), plus één keer teruglezen per frame, zoals in de demo.
 Laat het tabblad open en op de voorgrond; de meting duurt 1 à 3 minuten.</p>
 <p><button id="go">Start meting</button> <label><input type="checkbox" id="cpu32"> ook CPU bij 32k (traag)</label></p>
-<table id="tab"><tr><th>deeltjes</th><th>CPU p50 / p95 (ms)</th><th>GPU p50 / p95 (ms)</th><th>GPU sim-s per s</th><th>afgewezen</th></tr></table>
+<table id="tab"><tr><th>deeltjes</th><th>CPU p50 / p95 (ms)</th><th>GPU p50 / p95 (ms)</th><th>sim-s per s effectief: CPU / GPU</th><th>afgewezen</th></tr></table>
 <p>Resultaat (kopieer en plak dit in het gesprek):</p>
 <textarea id="out" readonly></textarea>
 <script type="module">
@@ -46,8 +46,9 @@ go.onclick = async () => {
       for (let f = 0; f < WARM; f++) { stepFrame(sc); if (f % 5 === 0) await new Promise(z => setTimeout(z, 0)); }
       // r67 (ChatGPT r53): CPU-effectieve doorvoer inclusief yields (zelfde definitie als de GPU).
       const w0 = performance.now(); for (let f = 0; f < MEAS; f++) { const a = performance.now(); stepFrame(sc); t.push(performance.now() - a); await new Promise(z => setTimeout(z, 0)); }
+      r.cpuEff = (MEAS / 60) / ((performance.now() - w0) / 1000); /* r69 (ChatGPT r55): vóór de eindscan, zoals bij de GPU */
       let vmax = 0; for (let i = 0; i < sc.nw; i++) vmax = Math.max(vmax, Math.hypot(sc.s.vx[i], sc.s.vy[i], sc.s.vz[i]));
-      r.cpu = [q(t, 0.5), q(t, 0.95), t.length]; r.cpuRate = (MEAS / 60) / (t.reduce((a, b) => a + b, 0) / 1000); r.cpuEff = (MEAS / 60) / ((performance.now() - w0) / 1000); r.cpuVmax = vmax; };
+      r.cpu = [q(t, 0.5), q(t, 0.95), t.length]; r.cpuRate = (MEAS / 60) / (t.reduce((a, b) => a + b, 0) / 1000); r.cpuVmax = vmax; };
     const runGpu = async () => { if (!navigator.gpu) return; try {      const sc = makeScene({ d: S.d }); r.n = sc.nw; r.sub = S.sub;
       const a0 = performance.now(), g = await makeSafeGpuPbf(gpuOpts(sc)); r.startup = performance.now() - a0;
       let rej = 0; const t = [];
@@ -63,7 +64,7 @@ go.onclick = async () => {
     const doCpu = S.label !== '32k' || document.getElementById('cpu32').checked;
     if (sizes.indexOf(S) % 2 === 0) { if (doCpu) await runCpu(); await runGpu(); } else { await runGpu(); if (doCpu) await runCpu(); }
     cC.textContent = r.cpu ? `${f1(r.cpu[0])} / ${f1(r.cpu[1])}` : 'overgeslagen';
-    cG.textContent = r.gpu ? `${f1(r.gpu[0])} / ${f1(r.gpu[1])}` : (r.gpuErr ? 'fout' : '–'); cR.textContent = r.rate ? r.rate.toFixed(2) : '–'; cX.textContent = r.rej ?? '–';
+    cG.textContent = r.gpu ? `${f1(r.gpu[0])} / ${f1(r.gpu[1])}` : (r.gpuErr ? 'fout' : '–'); cR.textContent = `${r.cpuEff ? r.cpuEff.toFixed(2) : '–'} / ${r.effRate ? r.effRate.toFixed(2) : '–'}${r.warmRej ? ' (ongeldig venster)' : ''}`; /* r69: effectief in de tabel (ChatGPT r55) */ cX.textContent = r.rej ?? '–';
     res.push(r);
     out.value = head.join('\n') + '\n\n' + res.map(r => `${r.label} (${r.n} water, ${r.sub} substappen): CPU p50/p95 ${r.cpu ? `${f1(r.cpu[0])}/${f1(r.cpu[1])} ms (${r.cpu[2]} frames), ${r.cpuRate.toFixed(2)} sim-s/s (effectief ${r.cpuEff.toFixed(2)}), v_max ${r.cpuVmax.toFixed(1)} m/s` : 'overgeslagen'} | GPU p50/p95 ${r.gpu ? `${f1(r.gpu[0])}/${f1(r.gpu[1])} ms (${r.gpu[2]} frames), ${r.rate.toFixed(2)} sim-s/s (effectief ${r.effRate.toFixed(2)}), v_max ${r.gpuVmax.toFixed(1)} m/s aan het eind, opstart ${r.startup.toFixed(0)} ms, afgewezen ${r.rej}${r.warmRej ? `, ONGELDIG VENSTER: ${r.warmRej} afgewezen opwarmframes (niet vergelijkbaar)` : ''}, groei ${r.grow}${r.locked ? ', VERGRENDELD: ' + r.locked : ''}` : (r.gpuErr ? 'fout: ' + r.gpuErr : 'geen WebGPU')}`).join('\n') + (res.length < sizes.length ? '\nbezig…' : '\n(klaar)');
   }

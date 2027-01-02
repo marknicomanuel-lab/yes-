@@ -208,6 +208,11 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - het tekort zit in de eerste 0,15 s (tipsnelheid 1,33 m/s). Hypothese: compressie-only PBF geeft de teen pas laat een horizontale duw.
   - **Bezinken weerlegt de koude-start-hypothese:** `SETTLE=0.5` (poort, kolom eerst in rust) geeft nog steeds 0,250/0,400 s. De kolom zakt wel ~4% (0,55 → 0,53 m) onder eigen gewicht.
   - **4×1 injecteert energie** (E_kin 1627 J op 0,05 s) en is dus ongeldig. d 0,0229 met 2 substappen is instabiel (CFL).
+- **r69 (ChatGPT r55): project true ≈ false** (gelijk budget): aankomst 0,250/0,400 in beide, impuls P4 19 tegen 23%, kosten gelijk. Compressie-only is dus weerlegd als oorzaak.
+  - **Genormaliseerde tip** met de probe-definitie (hoogte > 2 cm, vaste footprint, verbonden): resolutie-onafhankelijk (d 0,034/0,0275 gelijk). ΔT ≈ 0,13 (0,03 s) bij zowel H3 als H2, ontstaan vóór T ≈ 0,9.
+  - Bezinken, gecorrigeerd met dezelfde schatter: 0,533 → 0,514 m = 3,6%.
+  - **GPU vanaf de start:** max blokrest 0,0019% van M·U, eindrest 0,087% (gestaag groeiend, systematisch).
+  - Bench: CPU-eindscan buiten de effectieve tijd; 2k 0,49/0,83, 8k 0,07/0,13 sim-s/s.
 - **r68: drukimpuls ∫p dt 0,40–0,60 s** (vooraf vastgelegd venster, analytische doos): P1/P2/P3/P4 = 98/73/50/23% (d 0,034) en 96/75/52/24% (d 0,0275), dus onafhankelijk van de resolutie.
   - Oploop met vaste strook van 5 cm: 256–272 mm vanaf 0,50 s.
   - Hydrostatisch geeft P4 ~113 Pa·s tegen 790 gemeten: de meting heeft een grote dynamische component hoog op het vlak die de sim mist.
