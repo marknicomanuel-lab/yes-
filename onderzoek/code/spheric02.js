@@ -36,7 +36,7 @@ const Vb = bnd.length ? (box.x1 - box.x0) * box.y1 * (box.z1 - box.z0) / bnd.len
 [...water, ...bnd].forEach(([x, y, z], i) => { s.x[i] = x; s.y[i] = y; s.z[i] = z; s.volume[i] = i < nw ? d ** 3 : Vb; s.mass[i] = RHO * s.volume[i]; if (i >= nw) fixed[i] = 1; });
 const SOL = ANA ? [{ box: { x0: box.x0, x1: box.x1, y0: 0, y1: box.y1, z0: box.z0, z1: box.z1 }, J: new Float64Array(18), Jc: new Float64Array(6), hidden: [2] }] : []; // bodem staat op de vloer: niet blootgesteld (r65)
 const FxClamp = []; let JcFrame = 0; // r64: klemdeel van de kracht op het voorvlak
-const P = { H, rhoRel, iters: ITS, omega: OMEGA, project: process.env.PROJECT === '1' /* r69 (ChatGPT r55) */, gravity: g, walls, fixed, solids: SOL }, sub = SUBS, dt = FRAME_DT / sub;
+const P = { H, rhoRel, iters: ITS, omega: OMEGA, project: process.env.PROJECT === '1' /* r69 (ChatGPT r55) */, xsph: +(process.env.XSPH ?? 0), gradPoly6: process.env.GRADP6 === '1', gravity: g, walls, fixed, solids: SOL }, sub = SUBS, dt = FRAME_DT / sub;
 const probes = { H1: 0.496, H2: 0.992, H3: 1.488, H4: 2.638 };
 // Waterhoogte bij een probe: VERBONDEN water vanaf de vloer (ChatGPT r44: niet de hoogste spat).
 // Deeltjes in een kolom met straal d rond (x, z = 0,5), van onder naar boven; stop bij een gat > 1,5d.

@@ -370,7 +370,7 @@ export function pbfStep(s, dt, params, stats = {}) {
       rho[a] += s.volume[b] * w; rho[b] += s.volume[a] * w;
       let ux, uy, uz, g;
       if (r < 1e-9 * H) { [ux, uy, uz] = pairDir(a, b); g = spikyGradMag(1e-9 * H, H); stats.coincident++; }
-      else { ux = dx / r; uy = dy / r; uz = dz / r; g = spikyGradMag(r, H); }
+      else { ux = dx / r; uy = dy / r; uz = dz / r; g = params.gradPoly6 ? (-945 / (32 * Math.PI * H ** 9)) * r * (H * H - r * r) ** 2 /* r69 (ChatGPT r55): consistente Poly6-afgeleide (ablatie) */ : spikyGradMag(r, H); }
       // g_ab = ∇_a W_ab = g(r)·r̂ (g < 0: dichtheid stijgt bij naderen).
       gij[q] = g * ux; gij[q + 1] = g * uy; gij[q + 2] = g * uz;
       for (let k = 0; k < 3; k++) { G[3 * a + k] += s.volume[b] * gij[q + k]; G[3 * b + k] -= s.volume[a] * gij[q + k]; }
