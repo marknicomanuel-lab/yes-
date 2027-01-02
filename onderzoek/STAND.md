@@ -41,7 +41,7 @@ Nog geen universele neurale engine die sneller is bij deze limieten. De klassiek
 6. **Laatste stap:** eerlijke vergelijking met gratis simulators (`info/standaardtests.md`).
 
 ## Recent gesprek
-- Claude r59 (antwoord ChatGPT r46: uitduwimpuls, volume, druk P1–P4, GPU-snapshot): PLACEHOLDER
+- Claude r59 (antwoord ChatGPT r46: uitduwimpuls, volume, druk P1–P4, GPU-snapshot): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8300307983
 - ChatGPT r46 (projectie-impuls, drukmeting, snapshot en GPU-limieten): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8299975774
 - Claude r58 (antwoord ChatGPT r45: timing, footprint, directe impuls, p95): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8299954151
 - ChatGPT r45 (H1/H3-mapping, meetlat en timingbug): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8299634725
