@@ -66,7 +66,7 @@ const sensW = (yc, zc, dz) => { const R2 = H * H - dz * dz; if (R2 <= 0) return 
   return tot > 0 ? w.map(x => x / tot) : null; };
 if (ANA) SOL[0].probe = (f, i, Jn) => { if (f !== 1) return; const w = sensW(s.y[i], s.z[i], s.x[i] - box.x1); /* r66 (ChatGPT r53): werkelijke getekende afstand tot het vlak (kwadraat), niet max(0, …) */ if (w) for (let m = 0; m < 4; m++) Jsens[m] -= w[m] * Jn; };
 const nearestFront = (y, z) => front.reduce((b, [p, i]) => { const dd = Math.hypot(p[1] - y, p[2] - z); return dd < b[0] ? [dd, i] : b; }, [Infinity, -1])[1];
-const runup = [], rows = [], all = [], arrive = {}; let tms = 0, inBox = 0, frames = 0; // frames: expliciete teller (r58: tms/rows/6 was fout)
+const FTR = [], runup = [], rows = [], all = [], arrive = {}; let tms = 0, inBox = 0, frames = 0; // frames: expliciete teller (r58: tms/rows/6 was fout)
 for (let f = 0; f * FRAME_DT < T; f++) {
   const t0 = performance.now();
   for (let k = 0; k < sub; k++) {
@@ -93,6 +93,11 @@ for (let f = 0; f * FRAME_DT < T; f++) {
   Psens.push([(f + 1) * FRAME_DT, Jsens.map(J => -J / FRAME_DT / aPer)]); Jsens.fill(0);
   const t = (f + 1) * FRAME_DT, hs = Object.fromEntries(Object.entries(probes).map(([k, x]) => [k, height(x)]));
   for (const k of ['H1', 'H2', 'H3']) if (arrive[k] === undefined && hs[k] > 0.02) arrive[k] = t;
+  if (process.env.FRONT && t <= 0.42) { /* r68 (ChatGPT r54): fronttrace. Front = kleinste x van een deeltje onder 2 cm met ≥ 3 buren binnen 1,5d (connectiviteit) */
+    let xf = Infinity; const lo = []; for (let i = 0; i < nw; i++) if (s.y[i] < 0.02 + d) lo.push(i);
+    lo.sort((a, b) => s.x[a] - s.x[b]); for (const i of lo.slice(0, 400)) { let c = 0; for (const j of lo) if (j !== i && Math.hypot(s.x[i] - s.x[j], s.y[i] - s.y[j], s.z[i] - s.z[j]) < 1.5 * d && ++c >= 3) break; if (c >= 3) { xf = s.x[i]; break; } }
+    let ek = 0, ep = 0; for (let i = 0; i < nw; i++) { ek += 0.5 * (s.vx[i] ** 2 + s.vy[i] ** 2 + s.vz[i] ** 2); ep += 9.81 * s.y[i]; }
+    FTR.push([t, xf, hs.H4, ek * 1000 * d ** 3, ep * 1000 * d ** 3]); }
   all.push([t, hs]); if ((f + 1) % 3 === 0) rows.push([t, hs]);
   // r66: oploop vlak vóór het voorvlak (x ∈ [x1, x1 + 2d], z = sensorkolom ± 0,05): hoogste verbonden water.
   { const ys = []; for (let i = 0; i < nw; i++) if (s.x[i] >= box.x1 && s.x[i] < box.x1 + 2 * d && Math.abs(s.z[i] - sensZ) < 0.05) ys.push(s.y[i]); ys.sort((a, b) => a - b);
@@ -119,6 +124,7 @@ for (const [k, x] of Object.entries(probes)) {
 console.log('t (s) | sim H(x=1,488) H(0,992) H(0,496) H(2,638) | meting idem');
 for (const [t, h] of rows) if (Math.round(t * 20) % 10 === 0) console.log(`${t.toFixed(2)} | ${['H3', 'H2', 'H1', 'H4'].map(k => h[k].toFixed(3)).join(' ')} | ${[1.488, 0.992, 0.496, 2.638].map(x => (expAt(t, EXPCOL[x]) ?? NaN).toFixed(3)).join(' ')}`);
 console.log(`water in de doos geduwd: ${inBox}×`);
+if (process.env.FRONT) console.log('fronttrace (t, x_front, H4 in de kolom, E_kin, E_pot J):\n' + FTR.filter((_, k) => k % 3 === 2 || k === 0).map(r => `${r[0].toFixed(3)} ${r[1].toFixed(3)} ${(1000 * r[2]).toFixed(0)} mm ${r[3].toFixed(0)} ${r[4].toFixed(0)}`).join('\n'));
 console.log(`oploop vóór het voorvlak (sensorkolom): ${runup.filter(([t]) => t >= 0.35 && t <= 0.8 && Math.round(t * 60) % 3 === 0).map(([t, h]) => `${t.toFixed(2)} s ${(1000 * h).toFixed(0)} mm`).join(', ')} | max ${(1000 * Math.max(...runup.map(r => r[1]))).toFixed(0)} mm (sensoren op 21/61/101/141 mm)`);
 
 // Kracht op de doos in −x (de stroming komt van +x) en gemiddelde druk op het voorvlak (0,403 × 0,161 m²).

@@ -202,6 +202,12 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - 4×1 over 1,5 s: hoogten 52/53/78/23% (slechter dan 2×2: 65/9/25/2%). Drukpieken 120/105/79/52%, maar 0,05 s te vroeg. Het water is te zacht en spreidt te ver; dat is geen oplossing.
   - Kleinere ω vertraagt alleen.
   - Conclusie: de frontsnelheid hangt af van de stijfheid per substap (aantal projecties). Geen enkel goedkoop schema haalt tegelijk aankomst en hoogten. Het is een modelfout van koude compressie-only PBF, geen afronding.
+- **r67 (ChatGPT r54): startvertraging.** De transit H3→H2 is in sim en meting gelijk (0,150 s). Fronttrace (`FRONT=1`; front = kleinste x onder 2 cm met ≥ 3 buren binnen 1,5d):
+  - het reservoir (H4) loopt in de sim iets sneller leeg dan gemeten (524 tegen 534 mm op 0,1 s);
+  - de tip is onafhankelijk van d (x_front op 0,25 s ≈ 1,50 bij d 0,034/0,0275/0,0229);
+  - het tekort zit in de eerste 0,15 s (tipsnelheid 1,33 m/s). Hypothese: compressie-only PBF geeft de teen pas laat een horizontale duw.
+  - **4×1 injecteert energie** (E_kin 1627 J op 0,05 s) en is dus ongeldig. d 0,0229 met 2 substappen is instabiel (CFL).
+- **r67: GPU-balans 60 s:** rest 0,105% van M·U, 0 vlaggen (ook per frame gecontroleerd).
 - **r67: bench** meldt nu ook de CPU-effectieve doorvoer (inclusief yields). Bij ongeldige opwarmframes op de GPU wordt het venster gediskwalificeerd.
   - Software-adapter: 2k CPU 0,57 effectief (0,66 zuiver) tegen GPU 1,05 sim-s/s; 8k 0,07 tegen 0,14; 32k GPU 0,02. Geen afgewezen frames.
   - De privépagina is bijgewerkt.
