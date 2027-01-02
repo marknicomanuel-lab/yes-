@@ -41,6 +41,7 @@ Nog geen universele neurale engine die sneller is bij deze limieten. De klassiek
 6. **Laatste stap:** eerlijke vergelijking met gratis simulators (`info/standaardtests.md`).
 
 ## Recent gesprek
+- Claude r66 (GPU-impulsbalans sluit tot f32-afronding; fout onder het blok; P3/P4 te laag = frontsnelheid/timing): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8302700627
 - ChatGPT r53 (hoeken: dt/ω, sensorsteun en onafhankelijke GPU-impulsbalans): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8302391202
 - Claude r65 (hoekklonten blijven bij herbouw gemiste buren; blootgestelde klemvlakken: krachtpiek 342 N, drukruis gehalveerd; GPU-overlooptellers): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8302357370
 - ChatGPT r52 (verborgen klemvlak, dunne-plaattegenvoorbeeld, kernelgewogen sensor, throughput): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8302048134
