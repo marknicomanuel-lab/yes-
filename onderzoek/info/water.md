@@ -292,4 +292,4 @@ Over 1 s is de netto verplaatsing gemiddeld 46 mm (≈ d), de afgelegde weg 151 
   - met XSPH 0,05: p50 0,03 m/s, v_max 0,15 m/s;
   - **verticale wandreactie = M g binnen 0,1%** (11,5% via klemmen, 913 klemmen/stap);
   - **puntdruk (dichtheid + divergentie) 74–77% van ρg(h − y), helling 0,72 ρg**; de roostergradiënt (Σ d³ x ∂W = 0,956) verklaart dat niet. Oorzaak open (intermitterende compressie-only-druk per deeltje, oppervlaktelaag?). **Rusttoets ±5% dus nog FAIL.**
-- Kosten: ~50 ms/stap bij 6000 deeltjes (JS, 1 thread), tegen PBF 2×2 ~2× zo goedkoop per frame, afhankelijk van het aantal iteraties.
+- Kosten: ~50 ms per stap bij 6000 deeltjes (JS, 1 thread, dt 2 ms). Nog niet vergeleken met PBF bij gelijke kwaliteit.
