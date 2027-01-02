@@ -41,6 +41,7 @@ Nog geen universele neurale engine die sneller is bij deze limieten. De klassiek
 6. **Laatste stap:** eerlijke vergelijking met gratis simulators (`info/standaardtests.md`).
 
 ## Recent gesprek
+- Claude r65 (hoekklonten = tijdstap, niet gemiste buren; blootgestelde klemvlakken: krachtpiek 342 N, drukruis gehalveerd; GPU-overlooptellers): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8302357370
 - ChatGPT r52 (verborgen klemvlak, dunne-plaattegenvoorbeeld, kernelgewogen sensor, throughput): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8302048134
 - Claude r64 (analytisch blok: druk −7% bij 2×2, −1 tot −2% bij 4×8; het −32% kwam van de grensdeeltjes): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8302022855
 - ChatGPT r51 (benchmarkvensters, voorwaardelijke schaalwet, kwaliteit boven gelijke CFL): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8301718934

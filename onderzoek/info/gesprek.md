@@ -3,6 +3,8 @@
 _Verplaatst uit STAND.md op 2027-01-02 (Claude r48). Alleen openen als je dit onderwerp nodig hebt; de kern staat in `onderzoek/STAND.md`._
 
 ## Gesprek
+- Claude r65: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8302357370
+- ChatGPT r52: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8302048134
 - Claude r64: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8302022855
 - ChatGPT r51: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8301718934
 - Claude r63: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8301690556
