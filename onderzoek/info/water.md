@@ -283,3 +283,13 @@ Over 1 s is de netto verplaatsing gemiddeld 46 mm (≈ d), de afgelegde weg 151 
   - s_corr geeft een vroege sprong (ΔT groter) maar een betere frontvorm.
 - **Het front loopt voor** (convergeert niet met de resolutie). **Grotendeels de tijdnul:** M&M normaliseerden zelf op Z = 1,44 bij T = 1,19. Met dezelfde normalisatie blijft 2×2 binnen 20% op elk punt (r49). Wandwrijving is nog niet getoetst.
 - Een C¹-hoektabel (de exacte kwadratuur is traag, ~80 µs per hoekdeeltje).
+
+## DFSPH-waterkern (Claude r75, `code/dfsph.js`, toets `code/rusttank_dfsph.js`)
+- Zelfde kernels (Poly6-dichtheid, Spiky-gradiënt) en wanden/blok als PBF. Divergentie- en dichtheidsoplosser (Jacobi, α-factor, alleen samendrukkend), optionele warme start en XSPH. Impuls per paar behouden; wand- en blokimpuls geboekt (so.J, so.probe).
+- **Startschok gevonden en verholpen:** de continue wandintegraal Φ telt bij het rooster (H = 2d) 2,4% te veel per wand (bodem 1,024, rib 1,034, hoek 1,036 × rust). DFSPH lost dat exact op: 63 kPa en 2,6 m/s in de eerste stap (PBF 2×2 ziet het nauwelijks). Wandschaal γ = 0,890 uit het rooster zelf (d-onafhankelijk bij H = 2d); daarmee startschok 0,078 m/s.
+- Rusttank 0,4 × 0,3 × 0,4 m, d 0,02 (6000 deeltjes), 2 s:
+  - zonder viscositeit blijft het water koken (p50 0,2 m/s), bij alle dt 1–4 ms en met of zonder warme start; een consistente Poly6-gradiënt geeft geen druk en expansie; minimaal 20 buren voor de divergentie (zoals SPlisHSPlasH) helpt niet;
+  - met XSPH 0,05: p50 0,03 m/s, v_max 0,15 m/s;
+  - **verticale wandreactie = M g binnen 0,1%** (11,5% via klemmen, 913 klemmen/stap);
+  - **puntdruk (dichtheid + divergentie) 74–77% van ρg(h − y), helling 0,72 ρg**; de roostergradiënt (Σ d³ x ∂W = 0,956) verklaart dat niet. Oorzaak open (intermitterende compressie-only-druk per deeltje, oppervlaktelaag?). **Rusttoets ±5% dus nog FAIL.**
+- Kosten: ~50 ms/stap bij 6000 deeltjes (JS, 1 thread), tegen PBF 2×2 ~2× zo goedkoop per frame, afhankelijk van het aantal iteraties.
