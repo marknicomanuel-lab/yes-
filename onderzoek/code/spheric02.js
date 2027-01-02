@@ -11,7 +11,7 @@
 import { createState, FRAME_DT } from './state.js';
 import { pbfStep } from './pbf.js';
 import { dfsphStep } from './dfsph.js'; // r76: SOLVER=dfsph (DFSPH-waterkern i.p.v. PBF)
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 // Meetdata (r57): spheric02_exp.csv, per 0,05 s. LET OP de probenamen: in de data komt het water
 // eerst bij "H1" (0,218 s), dan "H2" (0,368 s), dan "H3" (0,92 s). Fysisch past dat bij
 // H1 ↔ x = 1,488, H2 ↔ 0,992, H3 ↔ 0,496 (achter de doos), H4 ↔ 2,638 (in het reservoir).
@@ -74,6 +74,7 @@ const PF = [], FACEV = [], FTR = [], runup = [], rows = [], all = [], arrive = {
 if (+process.env.SETTLE > 0) { let xmin = Infinity; for (let i = 0; i < nw; i++) xmin = Math.min(xmin, s.x[i]); const gate = { n: [1, 0, 0], o: xmin - d / 2 }; /* x ≥ poort */ walls.push(gate);
   for (let f = 0; f * FRAME_DT < +process.env.SETTLE; f++) { for (let k = 0; k < sub; k++) pbfStep(s, dt, P, stats); for (let i = 0; i < nw; i++) { s.vx[i] *= 0.5; s.vy[i] *= 0.5; s.vz[i] *= 0.5; } }
   walls.pop(); for (let i = 0; i < nw; i++) s.vx[i] = s.vy[i] = s.vz[i] = 0; let ym = 0; for (let i = 0; i < nw; i++) ym = Math.max(ym, s.y[i]); console.log(`bezonken ${process.env.SETTLE} s achter poort x ${(xmin - d / 2).toFixed(3)}; hoogste deeltje ${ym.toFixed(3)} m`); }
+const HC = ['t,H1,H2,H3,H4']; process.on('exit', () => { if (process.env.HCSV) writeFileSync(process.env.HCSV, HC.join('\n') + '\n'); });
 const PPT = process.env.PROBE === 'punt' ? [0, 0, 0, 0] : null;
 const DF = process.env.SOLVER === 'dfsph'; if (DF && !ANA) throw new Error('SOLVER=dfsph vereist de analytische doos (ana)');
 const PD = { H, rhoRel, gravity: g, walls, solids: SOL, xsph: +(process.env.XSPH ?? 0.05), warm: +(process.env.WARM ?? 0.5) };
@@ -121,7 +122,7 @@ for (let f = 0; f * FRAME_DT < T; f++) {
     /* r69 (ChatGPT r55): front met dezelfde definitie als de probes (hoogte > 2 cm, vaste footprint), verbonden: scan vanaf de poort naar links tot de eerste x zonder water */
     let xp = LX - Math.round(1.228 / d) * d; for (let x = xp; x > 0; x -= 0.01) { if (height(x) > 0.02) xp = x; else break; } PF.push([t, xp]);
     FTR.push([t, xf, hs.H4, ek * 1000 * d ** 3, ep * 1000 * d ** 3]); }
-  all.push([t, hs]); if ((f + 1) % 3 === 0) rows.push([t, hs]);
+  all.push([t, hs]); if (process.env.HCSV) HC.push(`${t.toFixed(4)},${hs.H1.toFixed(4)},${hs.H2.toFixed(4)},${hs.H3.toFixed(4)},${hs.H4.toFixed(4)}`); /* r76: hoogtereeks voor vergelijk.py */ if ((f + 1) % 3 === 0) rows.push([t, hs]);
   // r66: oploop vlak vóór het voorvlak (x ∈ [x1, x1 + 2d], z = sensorkolom ± 0,05): hoogste verbonden water.
   { const ys = []; for (let i = 0; i < nw; i++) if (s.x[i] >= box.x1 && s.x[i] < box.x1 + 0.05 /* r68: vaste fysieke strook 5 cm, niet 2d */ && Math.abs(s.z[i] - sensZ) < 0.05) ys.push(s.y[i]); ys.sort((a, b) => a - b);
     let top = 0; if (ys.length && ys[0] < 1.5 * d) { top = ys[0]; for (const y of ys) { if (y - top > 1.5 * d) break; top = y; } top += d / 2; } runup.push([t, top]);
