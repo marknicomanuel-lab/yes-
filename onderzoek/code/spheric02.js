@@ -10,6 +10,7 @@
 // Het obstakel: vaste grensdeeltjes (zoals de bol in float.js), plus water uit de doos duwen.
 import { createState, FRAME_DT } from './state.js';
 import { pbfStep } from './pbf.js';
+import { dfsphStep } from './dfsph.js'; // r76: SOLVER=dfsph (DFSPH-waterkern i.p.v. PBF)
 import { readFileSync } from 'node:fs';
 // Meetdata (r57): spheric02_exp.csv, per 0,05 s. LET OP de probenamen: in de data komt het water
 // eerst bij "H1" (0,218 s), dan "H2" (0,368 s), dan "H3" (0,92 s). Fysisch past dat bij
@@ -74,17 +75,19 @@ if (+process.env.SETTLE > 0) { let xmin = Infinity; for (let i = 0; i < nw; i++)
   for (let f = 0; f * FRAME_DT < +process.env.SETTLE; f++) { for (let k = 0; k < sub; k++) pbfStep(s, dt, P, stats); for (let i = 0; i < nw; i++) { s.vx[i] *= 0.5; s.vy[i] *= 0.5; s.vz[i] *= 0.5; } }
   walls.pop(); for (let i = 0; i < nw; i++) s.vx[i] = s.vy[i] = s.vz[i] = 0; let ym = 0; for (let i = 0; i < nw; i++) ym = Math.max(ym, s.y[i]); console.log(`bezonken ${process.env.SETTLE} s achter poort x ${(xmin - d / 2).toFixed(3)}; hoogste deeltje ${ym.toFixed(3)} m`); }
 const PPT = process.env.PROBE === 'punt' ? [0, 0, 0, 0] : null;
+const DF = process.env.SOLVER === 'dfsph'; if (DF && !ANA) throw new Error('SOLVER=dfsph vereist de analytische doos (ana)');
+const PD = { H, rhoRel, gravity: g, walls, solids: SOL, xsph: +(process.env.XSPH ?? 0.05), warm: +(process.env.WARM ?? 0.5) };
 for (let f = 0; f * FRAME_DT < T; f++) {
   const t0 = performance.now();
   for (let k = 0; k < sub; k++) {
     if (ANA) { SOL[0].J.fill(0); SOL[0].Jc.fill(0); }
-    pbfStep(s, dt, P, stats); for (let q = nw; q < n; q++) JxFrame += stats.Jfixed[3 * q]; // directe impuls op de doos (x)
+    if (DF) { dfsphStep(s, dt, PD, stats); stats.Jfixed ??= new Float64Array(3 * n); } else pbfStep(s, dt, P, stats); for (let q = nw; q < n; q++) JxFrame += stats.Jfixed[3 * q]; // directe impuls op de doos (x)
     if (ANA) { for (let f = 0; f < 6; f++) JxFrame -= SOL[0].J[3 * f]; JcFrame += SOL[0].Jc[1]; } // impuls op de doos = −impuls op het water
     sens.forEach((q, m) => { Jsens[m] += stats.Jfixed[3 * q]; });
     if (PPT) { /* r73 (ChatGPT r58/r59): puntprobe zoals bij DFSPH: p_i = −Λ_i ρ0 /(m_i dt²) (PBF-multiplier ↔ SPH-drukstap), Shepard Poly6 steun 2d rond (x_vlak + d/2, y_s, z0 + 0,176), per substap, alleen de overlap met 0,40–0,60 s */
-      const tt = (f * sub + k + 1) * dt, w0 = Math.max(0, Math.min(tt, 0.6) - Math.max(tt - dt, 0.4)), L = s._pbfLam, R2 = 4 * d * d;
+      const tt = (f * sub + k + 1) * dt, w0 = Math.max(0, Math.min(tt, 0.6) - Math.max(tt - dt, 0.4)), L = s._pbfLam, R2 = 4 * d * d; // DF: stats.p = dichtheidsdruk (zoals het SPlisHSPlasH-veld)
       [0.021, 0.061, 0.101, 0.141].forEach((yy, m) => { let sw = 0, sp = 0; const qx = box.x1 + d / 2, qz = box.z0 + 0.176;
-        for (let i = 0; i < nw; i++) { const r2 = (s.x[i] - qx) ** 2 + (s.y[i] - yy) ** 2 + (s.z[i] - qz) ** 2; if (r2 >= R2) continue; const w = (R2 - r2) ** 3; sw += w; sp += w * (-L[i] * 1000 / (s.mass[i] * dt * dt)); }
+        for (let i = 0; i < nw; i++) { const r2 = (s.x[i] - qx) ** 2 + (s.y[i] - yy) ** 2 + (s.z[i] - qz) ** 2; if (r2 >= R2) continue; const w = (R2 - r2) ** 3; sw += w; sp += w * (DF ? stats.p[i] : -L[i] * 1000 / (s.mass[i] * dt * dt)); }
         PPT[m] += (sw > 0 ? sp / sw : 0) * w0; });
       if (process.env.PCAL && f === 3 && k === sub - 1) { /* r73: kalibratie in de kolom (t ≈ 0,067 s), zoals bij DFSPH */
         let top = 0; for (let i = 0; i < nw; i++) if (s.x[i] > 2.9 && Math.abs(s.z[i] - 0.5) < 0.1) top = Math.max(top, s.y[i]); top += d / 2;
@@ -127,7 +130,7 @@ for (let f = 0; f * FRAME_DT < T; f++) {
     FACEV.push([t, c, c ? vx / c : 0, c ? vy / c : 0]); }
 }
 console.log(`beginvolume ${Vwater.toFixed(4)} m³ tegen ${Vtarget.toFixed(4)} (${(100 * (Vwater / Vtarget - 1)).toFixed(1)}%), kolom ${(Math.round(1.228 / d) * d).toFixed(4)} × ${(Math.round(0.55 / d) * d).toFixed(4)} m`);
-console.log(`SPHERIC 02 grof: d = ${d} m, ${nw} water + ${bnd.length} obstakeldeeltjes, koud PBF ${sub}×${ITS}, ω ${OMEGA}, ${(tms / frames).toFixed(0)} ms/frame (CPU, ${frames} frames)`);
+console.log(`SPHERIC 02 grof: d = ${d} m, ${nw} water + ${bnd.length} obstakeldeeltjes, ${DF ? `DFSPH ${sub} substappen (dt ${(1000 * dt).toFixed(2)} ms, XSPH ${PD.xsph})` : `koud PBF ${sub}×${ITS}, ω ${OMEGA}`}, ${(tms / frames).toFixed(0)} ms/frame (CPU, ${frames} frames)`);
 // Vergelijking met de meting: per probe de RMS-fout over de tijd en de aankomsttijd (> 2 cm).
 const expAt = (t, col) => { const r = EXP.find(r => Math.abs(r[0] - t) < 0.026); return r ? r[col] : null; };
 const arrExp = col => EXP.find(r => r[col] > 0.02)?.[0];

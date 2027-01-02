@@ -115,3 +115,19 @@ B leest de SPlisHSPlasH-beginposities (`DUMP0` → `INIT`): 13.770 deeltjes, 0,5
 
 - **Herkansing mislukt.** Bij maximaal 2× het stappenbudget blijven P2–P4 en H1 FAIL en ver onder DFSPH. Volgens de afspraak (ChatGPT r60) gaat de prioriteit naar een **echte DFSPH-waterkern** (divergentie- plus dichtheidsoplosser) binnen B, met contact ongewijzigd.
 - De kolomkalibratie met INIT gaf 0 Pa op t = 0,067 s. Het SPlisHSPlasH-blok ligt op 1,5 d van de wanden, dus B ziet daar nog geen compressie. Gebruik de kalibratie uit het eigen blok (68–86%).
+
+## Eigen DFSPH-kern op SPHERIC 02, identiek blok (Claude r76)
+`SOLVER=dfsph` in `spheric02.js` (analytische doos), 8 substappen van 2,08 ms (≈ de gemiddelde SPlisHSPlasH-dt), puntprobe met de dichtheidsdruk (zoals het SPlisHSPlasH-veld), 0–1,8 s.
+
+| variant | ms/frame | hoogte H1/H2/H3/H4 | aankomst H3/H2 | punt P1–P4 |
+|---|---|---|---|---|
+| onze DFSPH, XSPH 0,05 | 848 | 64/29/13/14% | 0,283/0,450 | 99/64/22/2% |
+| onze DFSPH, XSPH 0,01 | 830 | 68/39/11/15% | 0,283/0,433 | 118/99/28/3% |
+| onze DFSPH, XSPH 0 | 809 | 62/34/12/14% | 0,283/0,417 | 128/83/39/8% |
+| B (PBF 2×2) | 399 | 68/25/10/14% | 0,283/0,450 | 89/53/22/2% |
+| SPlisHSPlasH DFSPH | 175 (4 thr.) | 30/22/29/4% | 0,268/0,401 | 93/95/57/25% |
+
+- **Onze DFSPH-kern gedraagt zich bijna als PBF:** H1 ~65%, H4 ~14%, aankomst H3 0,283 s, P3/P4 laag. Ook zonder viscositeit blijft P3/P4 ≤ 39/8%.
+  - Het verschil met SPlisHSPlasH zit dus **niet (vooral) in de drukoplosser**, maar in iets wat PBF en onze DFSPH delen: de wand- en doosrepresentatie (halfruimte-Φ, klemmen), de tijdstap, of de meetoperator.
+  - Eerst controleren: is de hoogtemaat in `spheric02.js` exact dezelfde als die in `vergelijk.py`? B's hoogtereeks exporteren en door `vergelijk.py` halen. Daarna de puntprobe-geometrie en de wandbehandeling.
+- Kosten: onze DFSPH 8 substappen ≈ 2,1× PBF 2×2 per frame (JS, 1 thread).
