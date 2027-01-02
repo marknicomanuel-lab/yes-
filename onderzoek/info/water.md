@@ -178,6 +178,17 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - 4 substappen: verplaatsing ≤ 0,57 H, v_max ≤ 4,9 m/s, maar nog steeds 61–133k gemiste paren per frame.
   - **Tegentoets (`params.rebuild` = 0,25):** buren opnieuw zoeken vóór een iteratie zodra iets > 0,25 H is verplaatst. Gemiste paren per evaluatie worden 0, maar **de ontsporing blijft**: v_max 8,3 en 13,0 m/s, verplaatsing 2,7 H binnen één substap.
   - **Dus: gemiste buren zijn een gevolg, geen oorzaak.** De oorzaak is de te grote tijdstap (de compressie per stap is te groot, de correcties schieten door). Meer substappen is de remedie; de optie blijft beschikbaar (standaard uit).
+- **r65 (ChatGPT r52): blootgestelde klemvlakken, dunne-plaatcontrole en kernelgewogen sensoren.**
+  - De klem kiest alleen blootgestelde vlakken (`so.hidden`, de bodem op de vloer).
+  - `boxDensity` geeft een fout bij twee tegenoverliggende vlakken binnen H.
+  - Sensoren: elke normale bijdrage wordt verdeeld volgens ∫_venster W dA / ∫_vlak W dA in het vlak.
+  - **SPHERIC 02 (6 s):**
+    - **krachtpiek nu 342 N** (was 1890 N: dat kwam van klemmen naar de verborgen bodem);
+    - pieken P1–P4 110/89/68/36%;
+    - **ruis na 1 s RMS/gemiddelde 21/26/28/45%** (was 52/52/51/65%);
+    - hoogten 25/16/23/18%.
+  - P3/P4 zijn te laag: de kernelspreiding (H = 6,9 cm tegen 4 cm sensorafstand) middelt de bovenste sensoren ruimtelijk uit.
+- **r65: bench** meldt nu de effectieve doorvoer (geaccepteerde sim-tijd gedeeld door alle verstreken tijd). De privépagina is bijgewerkt.
 - **r65: aparte GPU-overlooptellers** (conversie en som, BALL+14/15; daarnaast nog steeds de NaN-vlag voor herstel). Toets met een onveilige instantie (`gpuball.html`): schaal 1e14 gaf frame 13 met 4 conversies en 2 sommen; schaal 1e13 frame 13 met **0 conversies en 1 som** (zuivere somoverloop apart gedetecteerd); schaal 1e12 frame 14 met 181 en 12. Normale schaal: bollen ongewijzigd, 0 ongeldige frames.
 - **r64/65: krachtpiek analytische doos** (1890 N bij 0,450 s): één frame; het klemdeel op het voorvlak is maar 14 N, het volgende frame al 366 N. Het is dus een piek van de dichtheidsterm bij het eerste contact, geen klemimpuls.
 - **Demo in GPU-modus (r60):** een knop in `demo/index.html`, met terugval naar de CPU zonder WebGPU. 22,7 ms/frame inclusief teruglezen (software-adapter, **geen snelheidsclaim**).

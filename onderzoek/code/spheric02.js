@@ -34,7 +34,7 @@ if (!ANA) for (let x = box.x0 + d / 2; x < box.x1; x += d) for (let y = d / 2; y
 const nw = water.length, n = nw + bnd.length, s = createState(n, 0), fixed = new Uint8Array(n);
 const Vb = bnd.length ? (box.x1 - box.x0) * box.y1 * (box.z1 - box.z0) / bnd.length : 0; // volumecorrectie (Akinci)
 [...water, ...bnd].forEach(([x, y, z], i) => { s.x[i] = x; s.y[i] = y; s.z[i] = z; s.volume[i] = i < nw ? d ** 3 : Vb; s.mass[i] = RHO * s.volume[i]; if (i >= nw) fixed[i] = 1; });
-const SOL = ANA ? [{ box: { x0: box.x0, x1: box.x1, y0: 0, y1: box.y1, z0: box.z0, z1: box.z1 }, J: new Float64Array(18), Jc: new Float64Array(6) }] : [];
+const SOL = ANA ? [{ box: { x0: box.x0, x1: box.x1, y0: 0, y1: box.y1, z0: box.z0, z1: box.z1 }, J: new Float64Array(18), Jc: new Float64Array(6), hidden: [2] }] : []; // bodem staat op de vloer: niet blootgesteld (r65)
 const FxClamp = []; let JcFrame = 0; // r64: klemdeel van de kracht op het voorvlak
 const P = { H, rhoRel, iters: 2, omega: 1, gravity: g, walls, fixed, solids: SOL }, sub = 2, dt = FRAME_DT / sub;
 const probes = { H1: 0.496, H2: 0.992, H3: 1.488, H4: 2.638 };
@@ -55,7 +55,16 @@ const sens = ANA ? [] : sensY.map(y => front.reduce((b, [p, i]) => { const dd = 
 const Jsens = [0, 0, 0, 0], Psens = [], JobsFrame = [0, 0, 0];
 // Analytisch (r64): sensor = vast venster 4 × 4 cm rond het sensorpunt op het voorvlak (+x), fysiek vast over resoluties.
 // Elke normale bijdrage van het voorvlak telt bij het venster waarin het waterdeeltje ligt (y, z).
-if (ANA) SOL[0].probe = (f, i, Jn) => { if (f !== 1) return; for (let m = 0; m < 4; m++) if (Math.abs(s.y[i] - sensY[m]) < 0.02 && Math.abs(s.z[i] - sensZ) < 0.02) Jsens[m] -= Jn; };
+// r65 (ChatGPT r52): niet meer op het deeltjescentrum (venster 1,16d ≪ H), maar verdeeld volgens de kernelsteun:
+// gewicht_m = ∫_{venster m ∩ vlak} W dA / ∫_{vlak} W dA in het vlak op afstand z van het deeltje (W ∝ (R² − ρ²)³, R² = H² − z²).
+// Som over een volledige verdeling van het vlak = de hele impuls.
+const QN = 14, faceWin = [box.z0, box.z1, 0, box.y1];
+const sensW = (yc, zc, dz) => { const R2 = H * H - dz * dz; if (R2 <= 0) return null; const R = Math.sqrt(R2), w = [0, 0, 0, 0]; let tot = 0;
+  for (let a = 0; a < QN; a++) for (let b = 0; b < QN; b++) { const u = -R + (a + 0.5) * 2 * R / QN, v = -R + (b + 0.5) * 2 * R / QN, r2 = u * u + v * v; if (r2 >= R2) continue;
+    const Y = yc + u, Z = zc + v; if (Z < faceWin[0] || Z > faceWin[1] || Y < faceWin[2] || Y > faceWin[3]) continue; const k = (R2 - r2) ** 3; tot += k;
+    for (let m = 0; m < 4; m++) if (Math.abs(Y - sensY[m]) < 0.02 && Math.abs(Z - sensZ) < 0.02) w[m] += k; }
+  return tot > 0 ? w.map(x => x / tot) : null; };
+if (ANA) SOL[0].probe = (f, i, Jn) => { if (f !== 1) return; const w = sensW(s.y[i], s.z[i], Math.max(0, s.x[i] - box.x1)); if (w) for (let m = 0; m < 4; m++) Jsens[m] -= w[m] * Jn; };
 const nearestFront = (y, z) => front.reduce((b, [p, i]) => { const dd = Math.hypot(p[1] - y, p[2] - z); return dd < b[0] ? [dd, i] : b; }, [Infinity, -1])[1];
 const rows = [], all = [], arrive = {}; let tms = 0, inBox = 0, frames = 0; // frames: expliciete teller (r58: tms/rows/6 was fout)
 for (let f = 0; f * FRAME_DT < T; f++) {

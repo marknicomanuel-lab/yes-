@@ -198,11 +198,13 @@ export const boxDist = (b, x, y, z) => [b.x0 - x, x - b.x1, b.y0 - y, y - b.y1, 
 export function boxDensity(b, x, y, z, H) {
   const zs = boxDist(b, x, y, z); if (zs.some(v => v >= H)) return null;
   const rel = []; zs.forEach((v, i) => { if (v > -H) rel.push(i); });
+  // r65 (ChatGPT r52): twee TEGENOVERLIGGENDE vlakken binnen H (dunne plaat, < 2H) zijn niet loodrecht: niet ondersteund → NaN → fout.
+  for (let a = 0; a < 6; a += 2) if (rel.includes(a) && rel.includes(a + 1)) return { v: NaN, d: [] };
   if (rel.length === 0) return { v: 1, d: [] };
   if (rel.length === 1) { const [i] = rel; return { v: wallPhi(zs[i], H), d: [[i, wallPhiDeriv(zs[i], H)]] }; }
   if (rel.length === 2) { const [i, j] = rel, A = zs[i], B = zs[j]; return { v: wallPhi2(A, B, H), d: [[i, wallPhi2da(A, B, H)], [j, wallPhi2da(B, A, H)]] }; }
   if (rel.length === 3) { const [i, j, k] = rel, A = zs[i], B = zs[j], C = zs[k]; return { v: wallPhi3(A, B, C, H), d: [[i, wallPhi3da(A, B, C, H)], [j, wallPhi3da(B, A, C, H)], [k, wallPhi3da(C, A, B, H)]] }; }
-  return { v: NaN, d: [] }; // blok te dun voor H: niet ondersteund
+  return { v: NaN, d: [] }; // meer dan 3 vlakken: niet ondersteund
 }
 
 // ---------------------------------------------------------------------------
@@ -285,7 +287,8 @@ export function pbfStep(s, dt, params, stats = {}) {
   // (−x,+x,−y,+y,−z,+z) × 3 componenten, opgeteld over de aanroep (aanroeper zet op nul). Kracht op het blok = −J/tijd.
   const solids = params.solids ?? [];
   const clampSolids = () => { for (const so of solids) for (let i = 0; i < n; i++) { if (!invM[i]) continue;
-    const zs = boxDist(so.box, s.x[i], s.y[i], s.z[i]); let f = 0; for (let k = 1; k < 6; k++) if (zs[k] > zs[f]) f = k; if (zs[f] >= 0) continue;
+    // r65 (ChatGPT r52): alleen naar BLOOTGESTELDE vlakken klemmen (so.hidden: vlakken tegen vloer/wand, bv. [2] voor de bodem).
+    const zs = boxDist(so.box, s.x[i], s.y[i], s.z[i]); if (Math.max(...zs) >= 0) continue; let f = -1; for (let k = 0; k < 6; k++) if (!so.hidden?.includes(k) && (f < 0 || zs[k] > zs[f])) f = k;
     const dz = -zs[f], N = BOX_N[f]; s.x[i] += dz * N[0]; s.y[i] += dz * N[1]; s.z[i] += dz * N[2];
     for (let k = 0; k < 3; k++) so.J[3 * f + k] += s.mass[i] * dz * N[k] / dt; so.probe?.(f, i, s.mass[i] * dz / dt); if (so.Jc) so.Jc[f] += s.mass[i] * dz / dt; } }; // so.Jc (optioneel, r64): alleen het klemdeel, normaal per vlak
   // so.probe(f, i, Jn) (optioneel, r64): normale impuls van vlak f op waterdeeltje i (> 0 = duwt het water weg), voor lokale drukmeting.

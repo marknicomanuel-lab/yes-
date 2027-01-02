@@ -21,7 +21,7 @@ if (!EMPTY && !ANA) for (let x = blk.x0 + BS / 2; x < blk.x1; x += BS) for (let 
 const nw = water.length, n = nw + bnd.length, s = createState(n, 0), fixed = new Uint8Array(n);
 const Vb = bnd.length ? (blk.x1 - blk.x0) * blk.y1 * (blk.z1 - blk.z0) / bnd.length : 0;
 [...water, ...bnd].forEach(([x, y, z], i) => { s.x[i] = x; s.y[i] = y; s.z[i] = z; s.volume[i] = i < nw ? d ** 3 : Vb; s.mass[i] = RHO * s.volume[i]; if (i >= nw) fixed[i] = 1; });
-const SOL = ANA ? [{ box: { x0: blk.x0, x1: blk.x1, y0: 0, y1: blk.y1, z0: blk.z0, z1: blk.z1 }, J: new Float64Array(18) }] : [];
+const SOL = ANA ? [{ box: { x0: blk.x0, x1: blk.x1, y0: 0, y1: blk.y1, z0: blk.z0, z1: blk.z1 }, J: new Float64Array(18), hidden: [2] }] : [];
 const P = { H, rhoRel, iters: ITERS, omega: 1, gravity: g, walls, fixed, solids: SOL }, sub = SUB, dt = FRAME_DT / sub;
 // Vlak per grensdeeltje: dichtstbijzijnd zijvlak (−x, +x, −z, +z); normaal naar buiten.
 const faces = [{ k: '−x', n: [-1, 0, 0], w: SCHEID ? LZ : blk.z1 - blk.z0, dist: p => p[0] - blk.x0 }, { k: '+x', n: [1, 0, 0], w: blk.z1 - blk.z0, dist: p => blk.x1 - p[0] },
