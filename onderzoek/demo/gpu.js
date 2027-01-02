@@ -36,7 +36,15 @@ fn bl(k: u32) -> f32 { return bitcast<f32>(atomicLoad(&cells[BALL + k])); }
 fn bs(k: u32, v: f32) { atomicStore(&cells[BALL + k], bitcast<u32>(v)); }
 fn bv(k: u32) -> vec3f { return vec3f(bl(k), bl(k + 1u), bl(k + 2u)); }
 fn bsv(k: u32, v: vec3f) { bs(k, v.x); bs(k + 1u, v.y); bs(k + 2u, v.z); }
-fn addJ(J: vec3f) { for (var c = 0u; c < 3u; c++) { atomicAdd(&cells[BALL + c], bitcast<u32>(i32(round(J[c] * p.js)))); } }
+// r62 (ChatGPT r49): vcap alleen bewijst geen grens (tegengestelde wand- en bolimpulsen). Daarom per optelling:
+// (1) de conversie zelf binnen ±2³⁰ (anders vlag); (2) signed overloop detecteren via de OUDE waarde die atomicAdd teruggeeft
+// (zelfde teken in, ander teken uit). Elke vlag → NaN-vlag → herstel en vergrendeling (rollback in makeSafeGpuPbf).
+fn addJ(J: vec3f) { for (var c = 0u; c < 3u; c++) {
+  let xs = J[c] * p.js;
+  if (!(abs(xs) < 1073741824.0)) { atomicAdd(&cells[FLAGS + 3u], 1u); continue; }
+  let inc = i32(round(xs)); let old = bitcast<i32>(atomicAdd(&cells[BALL + c], bitcast<u32>(inc))); let nw2 = old + inc;
+  if ((old >= 0) == (inc >= 0) && (nw2 >= 0) != (old >= 0)) { atomicAdd(&cells[FLAGS + 3u], 1u); }
+} }
 fn volOf(j: u32) -> f32 { return select(p.V, bitcast<f32>(p.vbBits), j >= p.nw); }
 fn invMOf(j: u32) -> f32 { return select(p.invM, 0.0, j >= p.nw); } const N2 = ${N2}u; const N3 = ${N3}u;
 fn tix(a: f32, N: u32) -> vec2f { let u = (clamp(a, -1.0, 1.0) + 1.0) * 0.5 * f32(N - 1u); let i = min(floor(u), f32(N - 2u)); return vec2f(i, u - i); }
@@ -170,7 +178,8 @@ fn cid(c: vec3i) -> u32 { return (u32(c.z) * p.gy + u32(c.y)) * p.gx + u32(c.x);
   pos[i] = vec4f(clampWalls(c + R * nrm), 0.0);
   let vb = (bv(3u) - bv(9u)) / p.dt; var v = vel[i].xyz; let vn = dot(v - vb, nrm);
   if (vn < 0.0) { v -= vn * nrm; vel[i] = vec4f(v, 0.0); addJ(vn * nrm / p.invM); }
-  if (length(v) > p.vcap) { atomicAdd(&cells[FLAGS + 3u], 1u); } // eindcontrole na pushout
+  var badp = false; let xe = pos[i].xyz; for (var c = 0u; c < 3u; c++) { if ((bitcast<u32>(xe[c]) & 0x7f800000u) == 0x7f800000u || (bitcast<u32>(v[c]) & 0x7f800000u) == 0x7f800000u) { badp = true; } }
+  if (badp || length(v) > p.vcap) { atomicAdd(&cells[FLAGS + 3u], 1u); } // eindcontrole na pushout: bits én snelheid
 }
 @compute @workgroup_size(${WG}) fn ballCorrect(@builtin(global_invocation_id) id: vec3u) {
   if (id.x != 0u || p.hasBall == 0u) { return; }
@@ -205,7 +214,7 @@ export async function makeGpuPbf(opts, shared = null) {
     f.set([H, dt, opts.gravity, opts.rhoRel, opts.omega ?? 1, opts.volume, 1 / opts.mass, 1e-6], 8);
     walls.forEach((w, k) => f.set([...w.n, w.o], 16 + 4 * k));
     const vcap = opts.vcap ?? 50, Mw = nw * opts.mass, Jcap = 2 * Mw * vcap + (ball ? ball.M * Math.abs(opts.gravity) * dt : 0);
-    JSCALE = 0.9 * 2 ** 31 / Jcap; f.set([JSCALE, vcap], 40);
+    JSCALE = opts.jsForce ?? 0.9 * 2 ** 31 / Jcap; /* jsForce: alleen voor de overlooptoets */ f.set([JSCALE, vcap], 40);
     device.queue.writeBuffer(uni, 0, ab);
   };
   const BALLOFF = 4 * (nc * (MAXC + 1) + 4);

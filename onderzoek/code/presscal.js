@@ -58,12 +58,13 @@ const e = (F, E) => `${F.toFixed(1)} N tegen ${E.toFixed(1)} (${(100 * (F / E - 
 console.log(`analytische wanden: links (x=0) ${e(WL / Tacc, 0.5 * RHO * 9.81 * hEff ** 2 * LZ)}, voor (z=0) ${e(WF / Tacc, 0.5 * RHO * 9.81 * hEff ** 2 * LX)}, vloer verticaal ${e(WY / Tacc, nw * d ** 3 * RHO * 9.81)} (gewicht; minus wat het blok draagt)`);
 let Ftot = [0, 0, 0];
 for (let m = 0; m < (EMPTY ? 0 : 4); m++) {
-  const F = faces[m], band = new Float64Array(nb); let Fn = 0;
+  const F = faces[m], band = new Float64Array(nb); let Fn = 0, Ft = 0, Fedge = 0, nEdge = 0; // r62 (ChatGPT r49): tangentieel (verticaal) en ribdeeltjes apart
   bnd.forEach((p, q) => { if (faceOf[q] !== m) return; const Fq = [0, 1, 2].map(c => Jacc[3 * q + c] / Tacc); const fn = -(Fq[0] * F.n[0] + Fq[2] * F.n[2]); // druk duwt naar binnen: −n·F
-    Fn += fn; band[Math.min(nb - 1, Math.floor(p[1] / BAND))] += fn; });
+    Fn += fn; Ft += Fq[1]; band[Math.min(nb - 1, Math.floor(p[1] / BAND))] += fn;
+    const ds = faces.map(G => G.dist(p)).sort((u, v) => u - v); if (ds[1] - ds[0] < 1e-9 || ds[1] < d) { Fedge += fn; nEdge++; } });
   const Fexp = 0.5 * RHO * 9.81 * hEff ** 2 * F.w;
   const prof = [...band].slice(0, nb - 1).map((fb, b) => { const y0 = b * BAND, y1 = Math.min((b + 1) * BAND, hEff); const pe = y1 > y0 ? RHO * 9.81 * (hEff - (y0 + y1) / 2) : 0; return `${(100 * y0).toFixed(0)}–${(100 * (b + 1) * BAND).toFixed(0)} cm: ${(fb / (BAND * F.w)).toFixed(0)}/${pe.toFixed(0)} Pa`; });
-  console.log(`vlak ${F.k}: normaalkracht ${Fn.toFixed(1)} N, verwacht ½ρgh²b ${Fexp.toFixed(1)} N (${(100 * (Fn / Fexp - 1)).toFixed(0)}%) | per band (gemeten/ρg(h−y)): ${prof.join('; ')}`);
+  console.log(`vlak ${F.k}: tangentieel (y) ${Ft.toFixed(1)} N, waarvan ribdeeltjes (${nEdge}) normaal ${Fedge.toFixed(1)} N | normaalkracht ${Fn.toFixed(1)} N, verwacht ½ρgh²b ${Fexp.toFixed(1)} N (${(100 * (Fn / Fexp - 1)).toFixed(0)}%) | per band (gemeten/ρg(h−y)): ${prof.join('; ')}`);
 }
 bnd.forEach((p, q) => { for (let c = 0; c < 3; c++) Ftot[c] += Jacc[3 * q + c] / Tacc; });
 const Vsub = (blk.x1 - blk.x0) * (blk.z1 - blk.z0) * hEff;
