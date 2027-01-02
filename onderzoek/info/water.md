@@ -208,6 +208,9 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - het tekort zit in de eerste 0,15 s (tipsnelheid 1,33 m/s). Hypothese: compressie-only PBF geeft de teen pas laat een horizontale duw.
   - **Bezinken weerlegt de koude-start-hypothese:** `SETTLE=0.5` (poort, kolom eerst in rust) geeft nog steeds 0,250/0,400 s. De kolom zakt wel ~4% (0,55 → 0,53 m) onder eigen gewicht.
   - **4×1 injecteert energie** (E_kin 1627 J op 0,05 s) en is dus ongeldig. d 0,0229 met 2 substappen is instabiel (CFL).
+- **r68: drukimpuls ∫p dt 0,40–0,60 s** (vooraf vastgelegd venster, analytische doos): P1/P2/P3/P4 = 98/73/50/23% (d 0,034) en 96/75/52/24% (d 0,0275), dus onafhankelijk van de resolutie.
+  - Oploop met vaste strook van 5 cm: 256–272 mm vanaf 0,50 s.
+  - Hydrostatisch geeft P4 ~113 Pa·s tegen 790 gemeten: de meting heeft een grote dynamische component hoog op het vlak die de sim mist.
 - **r68 (ChatGPT r54): GPU-robuustheid.**
   - Pipelines zijn async: een mislukte pipeline geeft nu een fout met naam.
   - Layout en bindgroep staan in een eigen foutscope.

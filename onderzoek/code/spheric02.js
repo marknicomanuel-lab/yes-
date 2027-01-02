@@ -104,7 +104,7 @@ for (let f = 0; f * FRAME_DT < T; f++) {
     FTR.push([t, xf, hs.H4, ek * 1000 * d ** 3, ep * 1000 * d ** 3]); }
   all.push([t, hs]); if ((f + 1) % 3 === 0) rows.push([t, hs]);
   // r66: oploop vlak vóór het voorvlak (x ∈ [x1, x1 + 2d], z = sensorkolom ± 0,05): hoogste verbonden water.
-  { const ys = []; for (let i = 0; i < nw; i++) if (s.x[i] >= box.x1 && s.x[i] < box.x1 + 2 * d && Math.abs(s.z[i] - sensZ) < 0.05) ys.push(s.y[i]); ys.sort((a, b) => a - b);
+  { const ys = []; for (let i = 0; i < nw; i++) if (s.x[i] >= box.x1 && s.x[i] < box.x1 + 0.05 /* r68: vaste fysieke strook 5 cm, niet 2d */ && Math.abs(s.z[i] - sensZ) < 0.05) ys.push(s.y[i]); ys.sort((a, b) => a - b);
     let top = 0; if (ys.length && ys[0] < 1.5 * d) { top = ys[0]; for (const y of ys) { if (y - top > 1.5 * d) break; top = y; } top += d / 2; } runup.push([t, top]); }
 }
 console.log(`beginvolume ${Vwater.toFixed(4)} m³ tegen ${Vtarget.toFixed(4)} (${(100 * (Vwater / Vtarget - 1)).toFixed(1)}%), kolom ${(Math.round(1.228 / d) * d).toFixed(4)} × ${(Math.round(0.55 / d) * d).toFixed(4)} m`);
@@ -149,5 +149,10 @@ for (let m = 0; m < 4; m++) {
   const filt = t => { const w = Psens.filter(([u]) => Math.abs(u - t) <= 0.025 + 1e-9); return w.reduce((a, [, P]) => a + P[m], 0) / w.length; };
   let best = [0, -Infinity], bestE = [0, -Infinity], se = 0, me = 0, cnt = 0;
   for (const r of EXP) { if (r[0] > T || r[0] < 0.05) continue; const v = filt(r[0]), e = r[PCOL[m]]; if (v > best[1]) best = [r[0], v]; if (e > bestE[1]) bestE = [r[0], e]; if (r[0] >= 1) { se += (v - e) ** 2; me += e; cnt++; } }
+  // r68 (ChatGPT r54): drukimpuls ∫p dt in een VOORAF vastgelegd impactvenster 0,40–0,60 s (meting: trapezium over de 0,05-s-monsters; sim: alle frames)
+  if (m === 0) globalThis.IMP = [];
+  { const ew = EXP.filter(r => r[0] >= 0.4 - 1e-9 && r[0] <= 0.6 + 1e-9); let ie = 0; for (let k = 1; k < ew.length; k++) ie += 0.5 * (ew[k][PCOL[m]] + ew[k - 1][PCOL[m]]) * (ew[k][0] - ew[k - 1][0]);
+    const is = Psens.filter(([u]) => u > 0.4 + 1e-9 && u <= 0.6 + 1e-9).reduce((a, [, P]) => a + P[m] * FRAME_DT, 0); IMP.push([is, ie]); }
   console.log(`P${m + 1} (y ${sensY[m]}): gefilterde piek sim ${(best[1] / 1000).toFixed(1)} kPa bij ${best[0].toFixed(2)} s, meting ${(bestE[1] / 1000).toFixed(1)} kPa bij ${bestE[0].toFixed(2)} s | na 1 s: RMS ${(Math.sqrt(se / cnt) / 1000).toFixed(2)} kPa bij gem. ${(me / cnt / 1000).toFixed(2)} kPa`);
 }
+if (T >= 0.6) console.log(`drukimpuls 0,40–0,60 s (Pa·s), sim / meting: ${IMP.map(([a, b], m) => `P${m + 1} ${a.toFixed(0)} / ${b.toFixed(0)} (${(100 * a / b).toFixed(0)}%)`).join(', ')}`);
