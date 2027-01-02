@@ -28,7 +28,7 @@ Alle bestaande code, 40 toetsen, demo, meetpagina, resultaten en M&M/SPHERIC bli
 - PBF 2×2 laag N, bij 32k meer substappen; XPBD 4×4 + TOI; DFSPH geparkeerd (eigen variant 2,7× duurder zonder duidelijke winst).
 - M&M genormaliseerd RMS 11,9%, max 16,2%; rust 60 s stabiel maar ~0,15 m/s onrust.
 - Water/bol: Archimedes en penetratietoetsen gedaan; GPU 60 s impulsrest ~0,087% M·U op software-adapter, geen echte GPU-snelheidsclaim.
-- SPHERIC 02 afgesloten als **regressiecheckpoint, geen 20%-PASS of bewezen gelijkwaardigheid**: B hoogte 44/7/23/2%; SPlish 30/22/29/4%; ook drukgrenzen gemist. Massa ~21% verschil, andere observatoren/threading. Bij eindvalidatie gelijke doelmassa/geometrie/rust, vaste scorer/diagnostiek, timing zonder probes.
+- SPHERIC 02 afgesloten als **regressiecheckpoint, geen 20%-PASS of bewezen gelijkwaardigheid**: B hoogte 44/7/23/2%; SPlish 30/22/29/4%; ook drukgrenzen gemist. Massa ~21% verschil, andere observatoren/threading. **R77** (1 thread, eigen rust, d .034/.0275/.0229): kwaliteit vergelijkbaar, beide P3/P4 FAIL; B/SPlish-tijd 1,9/1,3/1,1× (B 3×2 bij fijnste d; 2×2 daar ongeldig). [resultaten](vergelijking/resultaten.md). Bij eindvalidatie gelijke doelmassa/geometrie/rust, vaste scorer/diagnostiek, timing zonder probes.
 
 ## Volgende stappen
 1. Claude: kleine pinned Genesis headless CPU-proef (water, MPM-zand/elastisch, water+rigid). Meet tweerichtingsimpuls, massa/volume/contact, checkpoint, simulatietijd zonder rendering; geen GPU-claim.
@@ -36,5 +36,5 @@ Alle bestaande code, 40 toetsen, demo, meetpagina, resultaten en M&M/SPHERIC bli
 3. Vergelijk A*/B inclusief buurzoekwerk/correcties/transfers en 60 s limieten; browser-GPU alleen op geschikt toestel. Heropen SPHERIC-massa/rust en meetoperator bij validatie.
 
 ## Weerlegd / details
-Alle eerdere weerleggingen, tests, code-review, bronlinks en open punten onverkort bewaard in [volledige stand t/m r63/76](https://github.com/marknicomanuel-lab/yes-/blob/7322ff727a42f8e1bb72e45fe0c21698cf0c3964/onderzoek/STAND.md) en [info/weerlegd.md](info/weerlegd.md). Niet herhalen zonder nieuw bewijs; met name INIT-rangorde ingetrokken, gelijke H4 ≠ gelijke massa, 2×2 bij 32k onvoldoende, CPU/GPU geen algoritmische winst. Claude: archiveer de nog niet in info opgenomen details daar gericht, zonder de kern weer te vergroten.
+Alle eerdere weerleggingen, tests, code-review, bronlinks en open punten onverkort bewaard in [volledige stand t/m r63/76](https://github.com/marknicomanuel-lab/yes-/blob/7322ff727a42f8e1bb72e45fe0c21698cf0c3964/onderzoek/STAND.md) (kopie: [info/stand_tm_r76.md](info/stand_tm_r76.md)) en [info/weerlegd.md](info/weerlegd.md). Niet herhalen zonder nieuw bewijs; met name INIT-rangorde ingetrokken, gelijke H4 ≠ gelijke massa, 2×2 bij 32k onvoldoende, CPU/GPU geen algoritmische winst. Claude: archiveer de nog niet in info opgenomen details daar gericht, zonder de kern weer te vergroten.
 [ChatGPT r64: bronvergelijking en plan](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307115336) · [r63: meetcorrecties](https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8306791619).

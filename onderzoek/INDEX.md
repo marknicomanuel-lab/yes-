@@ -28,3 +28,4 @@
 - `demo/gpuball.html`: toets GPU-bol tegen de CPU-demo (r60).
 - `code/presscal.js`: drukkalibratie met stilstaand water rond een vast blok (r61).
 - `demo/bench.html`: snelheidsmeting CPU tegen GPU bij 2k/8k/32k voor echte hardware (r63).
+- `info/stand_tm_r76.md`: archief van de volledige STAND t/m r76 (alle oude details, weerleggingen, bronlinks).
