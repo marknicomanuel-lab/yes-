@@ -66,7 +66,7 @@ const sensW = (yc, zc, dz) => { const R2 = H * H - dz * dz; if (R2 <= 0) return 
   return tot > 0 ? w.map(x => x / tot) : null; };
 if (ANA) SOL[0].probe = (f, i, Jn) => { if (f !== 1) return; const w = sensW(s.y[i], s.z[i], Math.max(0, s.x[i] - box.x1)); if (w) for (let m = 0; m < 4; m++) Jsens[m] -= w[m] * Jn; };
 const nearestFront = (y, z) => front.reduce((b, [p, i]) => { const dd = Math.hypot(p[1] - y, p[2] - z); return dd < b[0] ? [dd, i] : b; }, [Infinity, -1])[1];
-const rows = [], all = [], arrive = {}; let tms = 0, inBox = 0, frames = 0; // frames: expliciete teller (r58: tms/rows/6 was fout)
+const runup = [], rows = [], all = [], arrive = {}; let tms = 0, inBox = 0, frames = 0; // frames: expliciete teller (r58: tms/rows/6 was fout)
 for (let f = 0; f * FRAME_DT < T; f++) {
   const t0 = performance.now();
   for (let k = 0; k < sub; k++) {
@@ -94,6 +94,9 @@ for (let f = 0; f * FRAME_DT < T; f++) {
   const t = (f + 1) * FRAME_DT, hs = Object.fromEntries(Object.entries(probes).map(([k, x]) => [k, height(x)]));
   for (const k of ['H1', 'H2', 'H3']) if (arrive[k] === undefined && hs[k] > 0.02) arrive[k] = t;
   all.push([t, hs]); if ((f + 1) % 3 === 0) rows.push([t, hs]);
+  // r66: oploop vlak vóór het voorvlak (x ∈ [x1, x1 + 2d], z = sensorkolom ± 0,05): hoogste verbonden water.
+  { const ys = []; for (let i = 0; i < nw; i++) if (s.x[i] >= box.x1 && s.x[i] < box.x1 + 2 * d && Math.abs(s.z[i] - sensZ) < 0.05) ys.push(s.y[i]); ys.sort((a, b) => a - b);
+    let top = 0; if (ys.length && ys[0] < 1.5 * d) { top = ys[0]; for (const y of ys) { if (y - top > 1.5 * d) break; top = y; } top += d / 2; } runup.push([t, top]); }
 }
 console.log(`beginvolume ${Vwater.toFixed(4)} m³ tegen ${Vtarget.toFixed(4)} (${(100 * (Vwater / Vtarget - 1)).toFixed(1)}%), kolom ${(Math.round(1.228 / d) * d).toFixed(4)} × ${(Math.round(0.55 / d) * d).toFixed(4)} m`);
 console.log(`SPHERIC 02 grof: d = ${d} m, ${nw} water + ${bnd.length} obstakeldeeltjes, koud PBF ${sub}×2, ${(tms / frames).toFixed(0)} ms/frame (CPU, ${frames} frames)`);
@@ -116,6 +119,7 @@ for (const [k, x] of Object.entries(probes)) {
 console.log('t (s) | sim H(x=1,488) H(0,992) H(0,496) H(2,638) | meting idem');
 for (const [t, h] of rows) if (Math.round(t * 20) % 10 === 0) console.log(`${t.toFixed(2)} | ${['H3', 'H2', 'H1', 'H4'].map(k => h[k].toFixed(3)).join(' ')} | ${[1.488, 0.992, 0.496, 2.638].map(x => (expAt(t, EXPCOL[x]) ?? NaN).toFixed(3)).join(' ')}`);
 console.log(`water in de doos geduwd: ${inBox}×`);
+console.log(`oploop vóór het voorvlak (sensorkolom): ${runup.filter(([t]) => t >= 0.35 && t <= 0.8 && Math.round(t * 60) % 3 === 0).map(([t, h]) => `${t.toFixed(2)} s ${(1000 * h).toFixed(0)} mm`).join(', ')} | max ${(1000 * Math.max(...runup.map(r => r[1]))).toFixed(0)} mm (sensoren op 21/61/101/141 mm)`);
 
 // Kracht op de doos in −x (de stroming komt van +x) en gemiddelde druk op het voorvlak (0,403 × 0,161 m²).
 // Indicatief: P1 is LOKAAL (laag, y = 0,021) en dus hoger dan het vlakgemiddelde.

@@ -196,7 +196,8 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
 | 0,034375 (na fix) | 106% | 91% | 66% | 42% | 344 N |
 | 0,0275 | 101% | 91% | 63% | 34% | 297 N |
 
-  - P3/P4 verbeteren niet met fijnere d (H 6,9 → 5,5 cm). Ruimtelijke middeling is dus waarschijnlijk niet de verklaring; eerder een te lage oploop tegen de doos bij de inslag (niet gemeten).
+  - P3/P4 verbeteren niet met fijnere d (H 6,9 → 5,5 cm), dus ruimtelijke middeling is waarschijnlijk niet de verklaring.
+  - **Oploop vóór het voorvlak:** 72 mm op 0,45 s, 256 mm op 0,50 s, max 324 mm. De oploop is niet te laag, maar de snelle eerste inslag op 0,45 s ontbreekt. Het is een timing- en frontsnelheidsprobleem (het front is ~0,03 s te laat bij H2/H3).
   - Hoogten over 1,5 s: 57/9/23/3% (d 0,034: 71/8/25/2%).
 - **r65: bench** meldt nu de effectieve doorvoer (geaccepteerde sim-tijd gedeeld door alle verstreken tijd). De privépagina is bijgewerkt.
 - **r65: aparte GPU-overlooptellers** (conversie en som, BALL+14/15; daarnaast nog steeds de NaN-vlag voor herstel). Toets met een onveilige instantie (`gpuball.html`): schaal 1e14 gaf frame 13 met 4 conversies en 2 sommen; schaal 1e13 frame 13 met **0 conversies en 1 som** (zuivere somoverloop apart gedetecteerd); schaal 1e12 frame 14 met 181 en 12. Normale schaal: bollen ongewijzigd, 0 ongeldige frames.
