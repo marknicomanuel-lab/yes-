@@ -33,6 +33,7 @@ def cb():  # na elke tijdstap (binnen run(), zodat de randsimulator is opgezet)
   sim = sph.Simulation.getCurrent(); fm = sim.getFluidModel(0); tm = sph.TimeManager.getCurrent()
   if state['n'] is None:
     state['n'] = fm.numActiveParticles(); state['t0'] = time.time(); X0 = np.array([fm.getPosition(i) for i in range(state['n'])])
+    if os.environ.get('DUMP0'): np.savetxt(os.environ['DUMP0'], X0, fmt='%.6f', delimiter=',')  # r73: beginposities voor B (zelfde beginblok)
     print(f'SPlisHSPlasH {meth}: d {d}, {state["n"]} water (Σm/ρ0 = {state["n"] * d ** 3:.4f} m³ tegen 0,6754), x {X0[:, 0].min():.3f}–{X0[:, 0].max():.3f}, y max {X0[:, 1].max():.3f}, threads {os.environ.get("OMP_NUM_THREADS", "alle")}', flush=True)
   state['steps'] += 1
   if os.environ.get('PRESS'):  # r71 (ChatGPT r58): p = veld·ρ²/(ρ0·Δt²) (warme start ×Δt²; gekalibreerd: 2328 tegen 2337 Pa hydrostatisch); per tijdstap geïntegreerd

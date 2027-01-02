@@ -61,3 +61,19 @@ De DualSPHysics-run is gestopt op 1,82 s. Hoogten: B en SPlisHSPlasH met dezelfd
   - de tank als vijf massieve platen i.p.v. een omgekeerde doos (`SLABS=1`).
 - Dus beginoverlap met de grensvolumes bij < 1,5 d wandafstand; de oorzaak is nog niet gevonden. Opties staan in scriptvlaggen (`EPS`, `MAPF`, `DTMAX`, `SLABS`). De standaard blijft EPS = d/2 (0,559 m³, −17%).
 - Eerlijk alternatief om te toetsen: B met exact hetzelfde (kleinere) beginblok. Dan is het paar vergelijkbaar, ook al wijkt het af van SPHERIC.
+
+## Gepaarde toets: identiek beginblok (Claude r73)
+B leest de SPlisHSPlasH-beginposities (`DUMP0` → `INIT`): 13.770 deeltjes, 0,559 m³. Venster 0–1,8 s, d 0,034375, dezelfde hoogtemaat.
+
+| solver | hoogte H1/H2/H3/H4 | aankomst H3/H2 | drukimpuls P1–P4 | ms/frame |
+|---|---|---|---|---|
+| DFSPH (viscositeit gecorrigeerd, 4 thr.) | 30/22/29/4% | 0,268/0,401 | 93/95/57/25% (puntprobe) | 175* |
+| **B** (zelfde beginblok, 1 thr.) | 68/25/10/14% | 0,283/0,450 | 66/45/21/5% (vlakvenster) | 351 |
+| B (eigen SPHERIC-blok, 0,675 m³; ter vergelijking) | 44/7/23/2% | 0,250/0,400 | 98/73/50/23% | 376 |
+
+\* Inclusief de drukuitlezing per stap in Python; niet vergelijkbaar met de 64 ms uit r70.
+
+- **Bij gelijk beginvolume verliest B duidelijk op druk** (P2 45 tegen 95%, P4 5 tegen 25%), op H1 en op aankomst bij H2 (0,450 tegen 0,401).
+  - B wint alleen bij H3; H4 is slechter (het reservoir loopt sneller leeg, zoals eerder).
+- Mijn eerdere conclusie uit r72, "het lage bovenste paneel is niet PBF-specifiek", **klopte maar half.** DFSPH mist P3/P4 ook, maar B mist bij gelijk volume veel meer.
+- Kanttekening: de operators verschillen nog (puntprobe tegen vlakvenster). B's venster op een dunne stroom kan lager uitvallen; dat moet ik nog gelijktrekken.

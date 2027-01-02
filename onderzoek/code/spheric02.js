@@ -24,7 +24,9 @@ const rhoRel = 315 * (64 + 162 + 96 + 8) / (32768 * Math.PI);
 const LX = 3.22, LY = 1, LZ = 1, box = { x0: 0.6635, x1: 0.8245, z0: 0.295, z1: 0.698, y1: 0.161 };
 const walls = [{ n: [0, 1, 0], o: 0 }, /* open bovenkant (ChatGPT r44) */ { n: [1, 0, 0], o: 0 }, { n: [-1, 0, 0], o: -LX }, { n: [0, 0, 1], o: 0 }, { n: [0, 0, -1], o: -LZ }];
 const water = [];
-for (let i = 0; i < Math.round(1.228 / d); i++) for (let j = 0; j < Math.round(0.55 / d); j++) for (let k = 0; k < Math.round(LZ / d); k++)
+if (process.env.INIT) { /* r73: beginposities uit een bestand (bv. het SPlisHSPlasH-beginblok, DUMP0) voor een gepaarde vergelijking */
+  for (const l of readFileSync(process.env.INIT, 'utf8').trim().split('\n')) water.push(l.split(',').map(Number));
+} else for (let i = 0; i < Math.round(1.228 / d); i++) for (let j = 0; j < Math.round(0.55 / d); j++) for (let k = 0; k < Math.round(LZ / d); k++)
   water.push([LX - (i + 0.5) * d, (j + 0.5) * d, (k + 0.5) * d]);
 // Beginvolume (ChatGPT r46): aantallen worden afgerond, dus het volume verschilt per d. Kies d = 0,55/k
 // zodat de hoogte exact klopt; de lengte wijkt dan hoogstens ~2% af. Wordt gemeld.
