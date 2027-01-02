@@ -67,6 +67,10 @@ const sensW = (yc, zc, dz) => { const R2 = H * H - dz * dz; if (R2 <= 0) return 
 if (ANA) SOL[0].probe = (f, i, Jn) => { if (f !== 1) return; const w = sensW(s.y[i], s.z[i], s.x[i] - box.x1); /* r66 (ChatGPT r53): werkelijke getekende afstand tot het vlak (kwadraat), niet max(0, …) */ if (w) for (let m = 0; m < 4; m++) Jsens[m] -= w[m] * Jn; };
 const nearestFront = (y, z) => front.reduce((b, [p, i]) => { const dd = Math.hypot(p[1] - y, p[2] - z); return dd < b[0] ? [dd, i] : b; }, [Infinity, -1])[1];
 const FTR = [], runup = [], rows = [], all = [], arrive = {}; let tms = 0, inBox = 0, frames = 0; // frames: expliciete teller (r58: tms/rows/6 was fout)
+// r68 (ChatGPT r54): SETTLE=<s> laat de kolom eerst rusten achter een tijdelijke poort (hydrostatische begintoestand, zoals in het experiment), daarna snelheden op nul en poort weg.
+if (+process.env.SETTLE > 0) { let xmin = Infinity; for (let i = 0; i < nw; i++) xmin = Math.min(xmin, s.x[i]); const gate = { n: [1, 0, 0], o: xmin - d / 2 }; /* x ≥ poort */ walls.push(gate);
+  for (let f = 0; f * FRAME_DT < +process.env.SETTLE; f++) { for (let k = 0; k < sub; k++) pbfStep(s, dt, P, stats); for (let i = 0; i < nw; i++) { s.vx[i] *= 0.5; s.vy[i] *= 0.5; s.vz[i] *= 0.5; } }
+  walls.pop(); for (let i = 0; i < nw; i++) s.vx[i] = s.vy[i] = s.vz[i] = 0; let ym = 0; for (let i = 0; i < nw; i++) ym = Math.max(ym, s.y[i]); console.log(`bezonken ${process.env.SETTLE} s achter poort x ${(xmin - d / 2).toFixed(3)}; hoogste deeltje ${ym.toFixed(3)} m`); }
 for (let f = 0; f * FRAME_DT < T; f++) {
   const t0 = performance.now();
   for (let k = 0; k < sub; k++) {

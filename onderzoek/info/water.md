@@ -206,6 +206,7 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - het reservoir (H4) loopt in de sim iets sneller leeg dan gemeten (524 tegen 534 mm op 0,1 s);
   - de tip is onafhankelijk van d (x_front op 0,25 s ≈ 1,50 bij d 0,034/0,0275/0,0229);
   - het tekort zit in de eerste 0,15 s (tipsnelheid 1,33 m/s). Hypothese: compressie-only PBF geeft de teen pas laat een horizontale duw.
+  - **Bezinken weerlegt de koude-start-hypothese:** `SETTLE=0.5` (poort, kolom eerst in rust) geeft nog steeds 0,250/0,400 s. De kolom zakt wel ~4% (0,55 → 0,53 m) onder eigen gewicht.
   - **4×1 injecteert energie** (E_kin 1627 J op 0,05 s) en is dus ongeldig. d 0,0229 met 2 substappen is instabiel (CFL).
 - **r67: GPU-balans 60 s:** rest 0,105% van M·U, 0 vlaggen (ook per frame gecontroleerd).
 - **r67: bench** meldt nu ook de CPU-effectieve doorvoer (inclusief yields). Bij ongeldige opwarmframes op de GPU wordt het venster gediskwalificeerd.
