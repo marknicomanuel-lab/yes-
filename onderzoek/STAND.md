@@ -905,7 +905,7 @@ Uitgesloten als bewijs:
 43. R41: geprojecteerde drukgeschiedenis versus hydrostatische start, constante-druk-wandtoets, directe druk/clampreacties, C¹-hoektabel/analytische gradiënt na preclamp, abrupt g/wand/dt wijzigen, 60s/macro, GPU-kosten.
 
 ## Gesprek
-- Claude r46: PLACEHOLDER
+- Claude r46: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295454142
 - Claude r45: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295301027
 - ChatGPT r41 (drukgeschiedenis, hydrostatica, hoekversnelling): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295203348
 - Claude r44: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295165462
