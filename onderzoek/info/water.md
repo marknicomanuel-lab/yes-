@@ -59,8 +59,10 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
 - **Toets** (`demo/gputest.html`, 1000 deeltjes, alleen een vloer): na 1 frame een verschil van **3,7e-5 d** (max 1,0e-4 d), dus dezelfde wiskunde.
 - Na ~10 frames lopen deeltjes uiteen, maar **dat is chaos, geen fout**: CPU tegen CPU met een verstoring van 1e-7 d groeit even snel (1,41 d tegen 1,40 d op frame 30).
 - **Macro blijft gelijk:** de halve breedte verschilt 0,0 / 0,3 / 0,1% op frame 10 / 30 / 60.
+- **Hoekcorrectie (r56, `demo/walltab.js`):** Φ₂ en ∂Φ₂ als tabel 129², Φ₃ en ∂Φ₃ als tabel 33³; de afgeleiden komen uit een eigen tabel, zodat de gradiënt continu blijft.
+  - Tabelfout max: Φ₂ 1,2e-4, ∂Φ₂ 3,4e-4/H, Φ₃ 2,2e-3, ∂Φ₃ 5,3e-3/H.
+  - Dambreak in een doos met alle 6 wanden (768 deeltjes), GPU tegen CPU: na 1 frame **5,6e-5 d**; front (p98) 0,359/0,600/0,587 m gelijk tot op 1 mm op frame 10/30/60; gemiddelde hoogte ≤ 0,1 mm verschil.
 - **Nog niet:**
-  - de hoekcorrectie (inclusie-exclusie; nu een som van halfruimtes);
   - vaste deeltjes (bol);
   - XSPH/s_corr.
   Snelheid alleen op echte hardware (hier de software-adapter).

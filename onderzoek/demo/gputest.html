@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="nl"><head><meta charset="utf-8"><title>GPU-toets PBF</title></head><body>
 <pre id="out">Bezig…</pre>
+<pre id="out2"></pre>
 <script type="module">
 // Toets (Claude r55): WebGPU-PBF tegen pbfStep (CPU, f64) op een waterblok op de vloer
 // (alleen een vloer: dan is de wandterm zonder hoekcorrectie exact gelijk).
@@ -35,6 +36,27 @@ try {
   }
   const ov = await gpu.overflow();
   log(`burenlijst max ${ov.maxNeighbours} (grens ${ov.MAXN}) | CPU ${(cpuMs / 60).toFixed(1)} ms/frame, GPU (software-adapter, geen snelheidsclaim) ${(gpuMs / 60).toFixed(1)} ms/frame`);
-  window.gpuTest = { res, ov, cpuMs: cpuMs / 60, gpuMs: gpuMs / 60 };
+  window.gpuTest0 = { res, ov, cpuMs: cpuMs / 60, gpuMs: gpuMs / 60 };
+  // Toets 2 (r56): dambreak in een doos met alle wanden (hoeken!), kolom in de hoek.
+  const log2 = t => { document.getElementById('out2').textContent += t + '\n'; };
+  const box2 = [0.6, 0.4, 0.2], walls2 = [{ n: [0, 1, 0], o: 0 }, { n: [0, -1, 0], o: -box2[1] }, { n: [1, 0, 0], o: 0 }, { n: [-1, 0, 0], o: -box2[0] }, { n: [0, 0, 1], o: 0 }, { n: [0, 0, -1], o: -box2[2] }];
+  const s2 = createState(8 * 12 * 8, 0); i = 0;
+  for (let a = 0; a < 8; a++) for (let b = 0; b < 12; b++) for (let c = 0; c < 8; c++, i++) { s2.x[i] = (a + 0.5) * d; s2.y[i] = (b + 0.5) * d; s2.z[i] = (c + 0.5) * d; s2.volume[i] = d ** 3; s2.mass[i] = 1000 * d ** 3; }
+  const P2 = { H, rhoRel, iters: 2, omega: 1, gravity: -9.81, walls: walls2 };
+  const g2 = await makeGpuPbf({ n: s2.n, x: s2.x, y: s2.y, z: s2.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls: walls2, box: box2, iters: 2 });
+  const res2 = [];
+  log2(`Dambreak in een doos (alle 6 wanden), ${s2.n} deeltjes:`);
+  for (let f = 1; f <= 60; f++) {
+    for (let k = 0; k < 2; k++) pbfStep(s2, FRAME_DT / 2, P2);
+    g2.step(FRAME_DT / 2, 2); await g2.done();
+    if ([1, 10, 30, 60].includes(f)) {
+      const g = await g2.read(); let se = 0; const fr = [[], []], hy = [0, 0];
+      for (let k = 0; k < s2.n; k++) { se += (g[4 * k] - s2.x[k]) ** 2 + (g[4 * k + 1] - s2.y[k]) ** 2 + (g[4 * k + 2] - s2.z[k]) ** 2; fr[0].push(s2.x[k]); fr[1].push(g[4 * k]); hy[0] += s2.y[k]; hy[1] += g[4 * k + 1]; }
+      fr.forEach(a => a.sort((u, v) => u - v)); const q = Math.floor(0.98 * s2.n), front = [fr[0][q], fr[1][q]];
+      const r = { frame: f, rms_d: Math.sqrt(se / s2.n) / d, front, meanY: hy.map(v => v / s2.n) }; res2.push(r);
+      log2(`frame ${f}: RMS ${r.rms_d.toExponential(2)} d | front (p98 x) CPU ${front[0].toFixed(3)} GPU ${front[1].toFixed(3)} m | gem. hoogte CPU ${(1000 * r.meanY[0]).toFixed(1)} GPU ${(1000 * r.meanY[1]).toFixed(1)} mm`);
+    }
+  }
+  window.gpuTest = { ...window.gpuTest0, res2 };
 } catch (e) { log('FOUT: ' + e.message); window.gpuTest = { error: e.message }; }
 </script></body></html>

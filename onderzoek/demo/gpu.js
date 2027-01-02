@@ -4,10 +4,12 @@
 //   3 burenlijst (één keer per substep, zoals de CPU), dan per iteratie:
 //   4 dichtheid, C, λ (alleen compressie), 5 Δx (gather, geen atomics), 6 toepassen + klemmen;
 //   7 snelheid uit de verplaatsing.
-// Beperking (nog): wanden als SOM van halfruimtes, zonder de hoekcorrectie (inclusie-exclusie)
-// van de CPU. Alleen exact gelijk als geen deeltje binnen H van twee wanden tegelijk komt.
+// Wanden: halfruimtes met hoekcorrectie (inclusie-exclusie, r56) via opzoektabellen
+// voor Φ₂, Φ₃ en hun afgeleiden (walltab.js, bilineair/trilineair).
 // Verder: f32, geen vaste deeltjes, geen XSPH/s_corr, geen bol (die blijft op de CPU).
+import { buildTables, N2, N3 } from './walltab.js';
 const MAXC = 32, MAXN = 80, WG = 64;
+let TABLES = null; // één keer per pagina (~2 s op de CPU)
 
 const WGSL = /* wgsl */`
 struct P { n: u32, nwalls: u32, gx: u32, gy: u32, gz: u32, _a: u32, _b: u32, _c: u32,
@@ -18,12 +20,34 @@ struct P { n: u32, nwalls: u32, gx: u32, gy: u32, gz: u32, _a: u32, _b: u32, _c:
 @group(0) @binding(2) var<storage, read_write> vel: array<vec4f>;
 @group(0) @binding(3) var<storage, read_write> x0: array<vec4f>;
 @group(0) @binding(4) var<storage, read_write> aux: array<vec4f>;   // x = Λ, y = dl
-@group(0) @binding(5) var<storage, read_write> wallG: array<vec4f>;
-@group(0) @binding(6) var<storage, read_write> dX: array<vec4f>;
+@group(0) @binding(5) var<storage, read_write> tab: array<f32>;     // Φ₂, ∂Φ₂, Φ₃, ∂Φ₃ (walltab.js)
+@group(0) @binding(6) var<storage, read_write> dX: array<vec4f>;    // eerst de wandgradiënt (lambda), dan Δx (delta)
 @group(0) @binding(7) var<storage, read_write> cells: array<atomic<u32>>;
 @group(0) @binding(8) var<storage, read_write> nbr: array<u32>;
 const PI = 3.14159265358979;
-const MAXC = ${MAXC}u; const MAXN = ${MAXN}u;
+const MAXC = ${MAXC}u; const MAXN = ${MAXN}u; const N2 = ${N2}u; const N3 = ${N3}u;
+fn tix(a: f32, N: u32) -> vec2f { let u = (clamp(a, -1.0, 1.0) + 1.0) * 0.5 * f32(N - 1u); let i = min(floor(u), f32(N - 2u)); return vec2f(i, u - i); }
+fn t2(off: u32, a: f32, b: f32) -> f32 { let I = tix(a, N2); let J = tix(b, N2); let i = u32(I.x); let j = u32(J.x);
+  let g00 = tab[off + j * N2 + i]; let g10 = tab[off + j * N2 + i + 1u]; let g01 = tab[off + (j + 1u) * N2 + i]; let g11 = tab[off + (j + 1u) * N2 + i + 1u];
+  return mix(mix(g00, g10, I.y), mix(g01, g11, I.y), J.y); }
+fn t3(off: u32, a: f32, b: f32, c: f32) -> f32 { let I = tix(a, N3); let J = tix(b, N3); let K = tix(c, N3); let i = u32(I.x); let j = u32(J.x); let k = u32(K.x);
+  var r = array<f32, 4>(); for (var q = 0u; q < 4u; q++) { let y = j + (q & 1u); let z = k + (q >> 1u); r[q] = mix(tab[off + (z * N3 + y) * N3 + i], tab[off + (z * N3 + y) * N3 + i + 1u], I.y); }
+  return mix(mix(r[0], r[1], J.y), mix(r[2], r[3], J.y), K.y); }
+// Wanddichtheid met inclusie-exclusie (zoals wallDensity in pbf.js): xyz = gradiënt, w = waarde.
+fn wallDens(x: vec3f) -> vec4f {
+  var z: array<f32, 6>; var v = 0.0; var g = vec3f(0.0); let iH = 1.0 / p.H;
+  let O2 = N2 * N2; let O3 = 2u * N2 * N2; let M3 = N3 * N3 * N3;
+  for (var w = 0u; w < p.nwalls; w++) { z[w] = dot(p.walls[w].xyz, x) - p.walls[w].w; v += phi(z[w]); g += dphi(z[w]) * p.walls[w].xyz; }
+  for (var i = 0u; i < p.nwalls; i++) { if (z[i] >= p.H) { continue; }
+    for (var j = i + 1u; j < p.nwalls; j++) { if (z[j] >= p.H || abs(dot(p.walls[i].xyz, p.walls[j].xyz)) > 1e-6) { continue; }
+      let a = z[i] * iH; let b = z[j] * iH;
+      v -= t2(0u, a, b); g -= iH * (t2(O2, a, b) * p.walls[i].xyz + t2(O2, b, a) * p.walls[j].xyz);
+      for (var k = j + 1u; k < p.nwalls; k++) { if (z[k] >= p.H || abs(dot(p.walls[i].xyz, p.walls[k].xyz)) > 1e-6 || abs(dot(p.walls[j].xyz, p.walls[k].xyz)) > 1e-6) { continue; }
+        let c = z[k] * iH;
+        v += t3(O3, a, b, c); g += iH * (t3(O3 + M3, a, b, c) * p.walls[i].xyz + t3(O3 + M3, b, a, c) * p.walls[j].xyz + t3(O3 + M3, c, a, b) * p.walls[k].xyz);
+      } } }
+  return vec4f(g, v);
+}
 fn poly6(r2: f32) -> f32 { let H2 = p.H * p.H; if (r2 >= H2) { return 0.0; } let t = H2 - r2; return 315.0 / (64.0 * PI * pow(p.H, 9.0)) * t * t * t; }
 fn spiky(r: f32) -> f32 { if (r >= p.H || r <= 0.0) { return 0.0; } return -45.0 / (PI * pow(p.H, 6.0)) * (p.H - r) * (p.H - r); }
 // Halfruimte-integraal Φ(z) en dΦ/dz (gesloten vorm, zoals wallPhi in pbf.js).
@@ -73,9 +97,8 @@ fn cid(c: vec3i) -> u32 { return (u32(c.z) * p.gy + u32(c.y)) * p.gx + u32(c.x);
     rho += p.V * poly6(r2);
     if (r > 0.0) { let g = spiky(r); G += p.V * g * d / r; den += p.V * p.V * g * g * p.invM; }
   }
-  var wg = vec3f(0.0);
-  for (var w = 0u; w < p.nwalls; w++) { let W = p.walls[w]; let z = dot(W.xyz, xi) - W.w; rho += p.rhoRel * phi(z); wg += p.rhoRel * dphi(z) * W.xyz; }
-  G += wg; wallG[i] = vec4f(wg, 0.0);
+  let wd = wallDens(xi); let wg = p.rhoRel * wd.xyz; rho += p.rhoRel * wd.w;
+  G += wg; dX[i] = vec4f(wg, 0.0);
   let C = rho / p.rhoRel - 1.0; let A = dot(G, G) * p.invM + den + p.eps;
   let L = aux[i].x; let nl = L - p.omega * max(C, 0.0) / A;
   aux[i] = vec4f(nl, nl - L, C, 0.0);
@@ -88,7 +111,7 @@ fn cid(c: vec3i) -> u32 { return (u32(c.z) * p.gy + u32(c.y)) * p.gx + u32(c.x);
     let j = nbr[i * (MAXN + 1u) + 1u + k]; let d = xi - pos[j].xyz; let r = length(d);
     if (r > 0.0) { dx += (dli * p.V + aux[j].y * p.V) * spiky(r) * d / r; }
   }
-  dX[i] = vec4f(p.invM * (dx + dli * wallG[i].xyz), 0.0);
+  dX[i] = vec4f(p.invM * (dx + dli * dX[i].xyz), 0.0); // dX[i] hield de wandgradiënt (alleen eigen index)
 }
 @compute @workgroup_size(${WG}) fn applyDx(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= p.n) { return; }
@@ -107,7 +130,8 @@ export async function makeGpuPbf(opts) {
   const { n, H, box, walls } = opts, iters = opts.iters ?? 2;
   const gx = Math.ceil(box[0] / H), gy = Math.ceil(box[1] / H), gz = Math.ceil(box[2] / H), nc = gx * gy * gz;
   const buf = (bytes, usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST) => device.createBuffer({ size: Math.max(16, bytes), usage });
-  const B = { pos: buf(16 * n), vel: buf(16 * n), x0: buf(16 * n), aux: buf(16 * n), wallG: buf(16 * n), dX: buf(16 * n), cells: buf(4 * nc * (MAXC + 1)), nbr: buf(4 * n * (MAXN + 1)) };
+  TABLES = TABLES ?? buildTables();
+  const B = { pos: buf(16 * n), vel: buf(16 * n), x0: buf(16 * n), aux: buf(16 * n), tab: buf(4 * TABLES.length), dX: buf(16 * n), cells: buf(4 * nc * (MAXC + 1)), nbr: buf(4 * n * (MAXN + 1)) };
   const uni = device.createBuffer({ size: 32 + 32 + 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const setParams = dt => {
     const ab = new ArrayBuffer(160), u = new Uint32Array(ab), f = new Float32Array(ab);
@@ -122,6 +146,7 @@ export async function makeGpuPbf(opts) {
     device.queue.writeBuffer(B.pos, 0, P); device.queue.writeBuffer(B.vel, 0, V);
   };
   upload(opts.x, opts.y, opts.z, opts.vx, opts.vy, opts.vz);
+  device.queue.writeBuffer(B.tab, 0, TABLES);
   const module = device.createShaderModule({ code: WGSL });
   const info = await module.getCompilationInfo();
   const errs = info.messages.filter(m => m.type === 'error');
@@ -131,7 +156,7 @@ export async function makeGpuPbf(opts) {
   const pl = device.createPipelineLayout({ bindGroupLayouts: [layout] });
   const pipe = Object.fromEntries(['predict', 'clearCells', 'insert', 'neighbours', 'lambda', 'delta', 'applyDx', 'velocity']
     .map(e => [e, device.createComputePipeline({ layout: pl, compute: { module, entryPoint: e } })]));
-  const bg = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uni } }, ...['pos', 'vel', 'x0', 'aux', 'wallG', 'dX', 'cells', 'nbr'].map((k, q) => ({ binding: q + 1, resource: { buffer: B[k] } }))] });
+  const bg = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uni } }, ...['pos', 'vel', 'x0', 'aux', 'tab', 'dX', 'cells', 'nbr'].map((k, q) => ({ binding: q + 1, resource: { buffer: B[k] } }))] });
   let lastDt = 0;
   // steps substeps van dt, in één command buffer.
   const step = (dt, steps = 1) => {
