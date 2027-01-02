@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs';
 const EXP = readFileSync(new URL('./spheric02_exp.csv', import.meta.url), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => l.split(',').map(Number));
 const EXPCOL = { 1.488: 2, 0.992: 3, 0.496: 4, 2.638: 5 }; // kolom in EXP per probe-x
 
-const ANA = process.argv[4] === 'ana'; // r64: doos als analytisch lichaam (pbf.js solids) i.p.v. grensdeeltjes
+const ANA = process.argv[4] === 'ana', SUBS = +(process.argv[5] ?? 2), ITS = +(process.argv[6] ?? 2), OMEGA = +(process.argv[7] ?? 1); // r67: dt/ω-reeks (ChatGPT r53) // r64: doos als analytisch lichaam (pbf.js solids) i.p.v. grensdeeltjes
 const d = +(process.argv[2] ?? 0.05), T = +(process.argv[3] ?? 1.5), H = 2 * d, g = -9.81, RHO = 1000;
 const rhoRel = 315 * (64 + 162 + 96 + 8) / (32768 * Math.PI);
 const LX = 3.22, LY = 1, LZ = 1, box = { x0: 0.6635, x1: 0.8245, z0: 0.295, z1: 0.698, y1: 0.161 };
@@ -36,7 +36,7 @@ const Vb = bnd.length ? (box.x1 - box.x0) * box.y1 * (box.z1 - box.z0) / bnd.len
 [...water, ...bnd].forEach(([x, y, z], i) => { s.x[i] = x; s.y[i] = y; s.z[i] = z; s.volume[i] = i < nw ? d ** 3 : Vb; s.mass[i] = RHO * s.volume[i]; if (i >= nw) fixed[i] = 1; });
 const SOL = ANA ? [{ box: { x0: box.x0, x1: box.x1, y0: 0, y1: box.y1, z0: box.z0, z1: box.z1 }, J: new Float64Array(18), Jc: new Float64Array(6), hidden: [2] }] : []; // bodem staat op de vloer: niet blootgesteld (r65)
 const FxClamp = []; let JcFrame = 0; // r64: klemdeel van de kracht op het voorvlak
-const P = { H, rhoRel, iters: 2, omega: 1, gravity: g, walls, fixed, solids: SOL }, sub = 2, dt = FRAME_DT / sub;
+const P = { H, rhoRel, iters: ITS, omega: OMEGA, gravity: g, walls, fixed, solids: SOL }, sub = SUBS, dt = FRAME_DT / sub;
 const probes = { H1: 0.496, H2: 0.992, H3: 1.488, H4: 2.638 };
 // Waterhoogte bij een probe: VERBONDEN water vanaf de vloer (ChatGPT r44: niet de hoogste spat).
 // Deeltjes in een kolom met straal d rond (x, z = 0,5), van onder naar boven; stop bij een gat > 1,5d.
@@ -58,7 +58,7 @@ const Jsens = [0, 0, 0, 0], Psens = [], JobsFrame = [0, 0, 0];
 // r65 (ChatGPT r52): niet meer op het deeltjescentrum (venster 1,16d ≪ H), maar verdeeld volgens de kernelsteun:
 // gewicht_m = ∫_{venster m ∩ vlak} W dA / ∫_{vlak} W dA in het vlak op afstand z van het deeltje (W ∝ (R² − ρ²)³, R² = H² − z²).
 // Som over een volledige verdeling van het vlak = de hele impuls.
-const QN = 14, faceWin = [box.z0, box.z1, 0, box.y1];
+const QN = +(process.env.QN ?? 14) /* r67: ablatie 14/28/56 */, faceWin = [box.z0, box.z1, 0, box.y1];
 const sensW = (yc, zc, dz) => { const R2 = H * H - dz * dz; if (R2 <= 0) return null; const R = Math.sqrt(R2), w = [0, 0, 0, 0]; let tot = 0;
   for (let a = 0; a < QN; a++) for (let b = 0; b < QN; b++) { const u = -R + (a + 0.5) * 2 * R / QN, v = -R + (b + 0.5) * 2 * R / QN, r2 = u * u + v * v; if (r2 >= R2) continue;
     const Y = yc + u, Z = zc + v; if (Z < faceWin[0] || Z > faceWin[1] || Y < faceWin[2] || Y > faceWin[3]) continue; const k = (R2 - r2) ** 3; tot += k;
@@ -99,7 +99,7 @@ for (let f = 0; f * FRAME_DT < T; f++) {
     let top = 0; if (ys.length && ys[0] < 1.5 * d) { top = ys[0]; for (const y of ys) { if (y - top > 1.5 * d) break; top = y; } top += d / 2; } runup.push([t, top]); }
 }
 console.log(`beginvolume ${Vwater.toFixed(4)} m³ tegen ${Vtarget.toFixed(4)} (${(100 * (Vwater / Vtarget - 1)).toFixed(1)}%), kolom ${(Math.round(1.228 / d) * d).toFixed(4)} × ${(Math.round(0.55 / d) * d).toFixed(4)} m`);
-console.log(`SPHERIC 02 grof: d = ${d} m, ${nw} water + ${bnd.length} obstakeldeeltjes, koud PBF ${sub}×2, ${(tms / frames).toFixed(0)} ms/frame (CPU, ${frames} frames)`);
+console.log(`SPHERIC 02 grof: d = ${d} m, ${nw} water + ${bnd.length} obstakeldeeltjes, koud PBF ${sub}×${ITS}, ω ${OMEGA}, ${(tms / frames).toFixed(0)} ms/frame (CPU, ${frames} frames)`);
 // Vergelijking met de meting: per probe de RMS-fout over de tijd en de aankomsttijd (> 2 cm).
 const expAt = (t, col) => { const r = EXP.find(r => Math.abs(r[0] - t) < 0.026); return r ? r[col] : null; };
 const arrExp = col => EXP.find(r => r[col] > 0.02)?.[0];

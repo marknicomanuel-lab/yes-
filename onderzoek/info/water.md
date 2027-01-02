@@ -188,6 +188,21 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
     - **ruis na 1 s RMS/gemiddelde 21/26/28/45%** (was 52/52/51/65%);
     - hoogten 25/16/23/18%.
   - P3/P4 zijn te laag: de kernelspreiding (H = 6,9 cm tegen 4 cm sensorafstand) middelt de bovenste sensoren ruimtelijk uit.
+- **r67: dt/ω-reeks (ChatGPT r53)**, SPHERIC met analytische doos, d 0,034375. Aankomst H3/H2 (meting 0,218 / 0,368 s) en CPU-tijd:
+
+| schema | H3 | H2 | ms/frame |
+|---|---|---|---|
+| 2×2, ω 1 | 0,250 | 0,400 | 335 |
+| 4×1, ω 1 | **0,183** | **0,283** | 424 |
+| 4×2, ω 1 | 0,250 | 0,383 | 650 |
+| 2×4, ω 1 | 0,250 | 0,417 | 515 |
+| 2×2, ω 0,75 / 0,5 | 0,267 | 0,417 | 331 |
+
+  - Meer projecties per substap maakt het front trager; minder (4×1) te snel.
+  - 4×1 over 1,5 s: hoogten 52/53/78/23% (slechter dan 2×2: 65/9/25/2%). Drukpieken 120/105/79/52%, maar 0,05 s te vroeg. Het water is te zacht en spreidt te ver; dat is geen oplossing.
+  - Kleinere ω vertraagt alleen.
+  - Conclusie: de frontsnelheid hangt af van de stijfheid per substap (aantal projecties). Geen enkel goedkoop schema haalt tegelijk aankomst en hoogten. Het is een modelfout van koude compressie-only PBF, geen afronding.
+- **r67: sensorkwadratuur 14/28/56** op dezelfde stroom (de waarnemer beïnvloedt de dynamica niet): P1–P4 verschillen hoogstens 0,3 kPa (≤ 4%), dus 14² is voldoende.
 - **r66: onafhankelijke impulsbalans GPU-bol (ChatGPT r53)**, in `gpuball.html`, 120 frames. De rest ΔP(water + bol) − g·M·Δt − J_wand(water) − J_wand(bol) wordt in f64 op de CPU gesommeerd.
   - De wandimpuls van het water wordt geboekt in de dichtheidsterm (delta, vóór het overschrijven van dX) en in de klemmen in predict en applyDx, als m·Δx/dt. De bol boekt hem in ballPredict en ballCorrect. Pushout telt niet mee: die verandert alleen de positie, na de snelheidsreconstructie.
   - **Rest p50 2,4e-4%, p95 4,3e-4%, max 6,1e-4% van de zwaartekrachtimpuls per frame** (f32-afronding). Controle zonder de bolwandimpuls: 11,7%, dus de toets onderscheidt.
