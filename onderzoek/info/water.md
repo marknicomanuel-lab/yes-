@@ -173,6 +173,11 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - **Gevonden: de CFL-grens.** Bij 32k (d = 0,0094) met 2 substappen (CFL v·dt/H ≈ 1,33 bij 3 m/s; eerder fout als 0,9 opgegeven) klonteren de tankhoeken tot 86 deeltjes per 2d-cel (rust 8), met 13,5 m/s; de GPU vergrendelt dan terecht (NaN/Inf-vlag). Met 4 substappen: max 13, geen klonten.
   - De substappen groeien daarom mee: ⌈2·0,025/d⌉ = 2/4/6. Kosten bij fijnere d schalen dan met N × substappen; ~N^(4/3) is een afgeleide hypothese (vast volume, constante v_max), geen gemeten schaalwet (ChatGPT r51). **r64:** CPU en GPU meten nu hetzelfde venster (begintoestand, 30 frames opwarmen, frames 31–70), met wisselende volgorde.
   - **Software-adapter (geen claim):** 2k CPU 30 / GPU 22 ms; 8k 235 / 181 ms; 32k GPU 862 ms, CPU overgeslagen.
+- **r65: oorzaak van de hoekklonten bij 32k (ChatGPT r51: ontbrekende buren).** Met `stats.projMax` (verplaatsing sinds de burenbouw) en `checkMissed`, d = 0,0094, H = 2d:
+  - 2 substappen: de verplaatsing sinds de burenbouw groeit van 0,70 H (frame 4) via 1,56 H naar 2,42 H. De gemiste paren per frame gaan van 68k naar 259k en 425k, en v_max van 2,1 naar 7,0, 11,3 en 13,5 m/s. **Positieve terugkoppeling:** gemiste buren geven geen weerstand, dus meer compressie, grotere correcties en nog meer gemiste paren.
+  - 4 substappen: verplaatsing ≤ 0,57 H, v_max ≤ 4,9 m/s, maar nog steeds 61–133k gemiste paren per frame.
+  - Tegenmaatregel (nog niet gedaan): opnieuw buren zoeken als projMax > s/2 bij een lijststraal H + s (LAMMPS-regel), of een skin.
+- **r64/65: krachtpiek analytische doos** (1890 N bij 0,450 s): één frame; het klemdeel op het voorvlak is maar 14 N, het volgende frame al 366 N. Het is dus een piek van de dichtheidsterm bij het eerste contact, geen klemimpuls.
 - **Demo in GPU-modus (r60):** een knop in `demo/index.html`, met terugval naar de CPU zonder WebGPU. 22,7 ms/frame inclusief teruglezen (software-adapter, **geen snelheidsclaim**).
 - **Nog niet:**
   - volledige sortering bij overloop (Green 2010), in plaats van alleen verdubbelen;

@@ -287,7 +287,7 @@ export function pbfStep(s, dt, params, stats = {}) {
   const clampSolids = () => { for (const so of solids) for (let i = 0; i < n; i++) { if (!invM[i]) continue;
     const zs = boxDist(so.box, s.x[i], s.y[i], s.z[i]); let f = 0; for (let k = 1; k < 6; k++) if (zs[k] > zs[f]) f = k; if (zs[f] >= 0) continue;
     const dz = -zs[f], N = BOX_N[f]; s.x[i] += dz * N[0]; s.y[i] += dz * N[1]; s.z[i] += dz * N[2];
-    for (let k = 0; k < 3; k++) so.J[3 * f + k] += s.mass[i] * dz * N[k] / dt; so.probe?.(f, i, s.mass[i] * dz / dt); } };
+    for (let k = 0; k < 3; k++) so.J[3 * f + k] += s.mass[i] * dz * N[k] / dt; so.probe?.(f, i, s.mass[i] * dz / dt); if (so.Jc) so.Jc[f] += s.mass[i] * dz / dt; } }; // so.Jc (optioneel, r64): alleen het klemdeel, normaal per vlak
   // so.probe(f, i, Jn) (optioneel, r64): normale impuls van vlak f op waterdeeltje i (> 0 = duwt het water weg), voor lokale drukmeting.
   // walls: vlakken {n: [nx,ny,nz] (eenheid, naar het water), o} met n·x ≥ o;
   //   ze tellen mee in de dichtheid (halfruimte) en klemmen de posities.
@@ -329,6 +329,8 @@ export function pbfStep(s, dt, params, stats = {}) {
   clampSolids();
   // 2) Buren één keer per frame, op de voorspelde posities.
   let pairs = fluidPairs(s, H, L);
+  // r64 (ChatGPT r51): optioneel stats.projMax = grootste verplaatsing sinds de burenbouw (projecties + klemmen), in m.
+  const X0p = stats.projMax !== undefined ? Float64Array.from({ length: 3 * n }, (_, k) => k % 3 === 0 ? s.x[k / 3] : k % 3 === 1 ? s.y[(k - 1) / 3] : s.z[(k - 2) / 3]) : null;
   const lam = new Float64Array(n), G = new Float64Array(3 * n), den = new Float64Array(n);
   const dX = new Float64Array(3 * n);
   stats.coincident = 0; stats.maxC = [];
@@ -476,6 +478,7 @@ export function pbfStep(s, dt, params, stats = {}) {
     if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; const m = s.mass[i] / dt; stats.Jclamp[0] -= m * z * nx; stats.Jclamp[1] -= m * z * ny; stats.Jclamp[2] -= m * z * nz; if (JWI) { JWI[3 * i] -= m * z * nx; JWI[3 * i + 1] -= m * z * ny; JWI[3 * i + 2] -= m * z * nz; } }
   }
   clampSolids();
+  if (X0p) { let m = 0; for (let i = 0; i < n; i++) if (invM[i]) m = Math.max(m, Math.hypot(s.x[i] - X0p[3 * i], s.y[i] - X0p[3 * i + 1], s.z[i] - X0p[3 * i + 2])); stats.projMax = Math.max(stats.projMax, m); }
   // Eindtelling gemiste paren, NA de klemming (ChatGPT r39).
   if (have) stats.missed = (stats.missed ?? 0) + countMissed();
   // 5) Snelheid uit de verplaatsing (minimum-image bij een periodieke doos).

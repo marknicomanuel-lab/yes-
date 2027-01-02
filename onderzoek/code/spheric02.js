@@ -34,7 +34,8 @@ if (!ANA) for (let x = box.x0 + d / 2; x < box.x1; x += d) for (let y = d / 2; y
 const nw = water.length, n = nw + bnd.length, s = createState(n, 0), fixed = new Uint8Array(n);
 const Vb = bnd.length ? (box.x1 - box.x0) * box.y1 * (box.z1 - box.z0) / bnd.length : 0; // volumecorrectie (Akinci)
 [...water, ...bnd].forEach(([x, y, z], i) => { s.x[i] = x; s.y[i] = y; s.z[i] = z; s.volume[i] = i < nw ? d ** 3 : Vb; s.mass[i] = RHO * s.volume[i]; if (i >= nw) fixed[i] = 1; });
-const SOL = ANA ? [{ box: { x0: box.x0, x1: box.x1, y0: 0, y1: box.y1, z0: box.z0, z1: box.z1 }, J: new Float64Array(18) }] : [];
+const SOL = ANA ? [{ box: { x0: box.x0, x1: box.x1, y0: 0, y1: box.y1, z0: box.z0, z1: box.z1 }, J: new Float64Array(18), Jc: new Float64Array(6) }] : [];
+const FxClamp = []; let JcFrame = 0; // r64: klemdeel van de kracht op het voorvlak
 const P = { H, rhoRel, iters: 2, omega: 1, gravity: g, walls, fixed, solids: SOL }, sub = 2, dt = FRAME_DT / sub;
 const probes = { H1: 0.496, H2: 0.992, H3: 1.488, H4: 2.638 };
 // Waterhoogte bij een probe: VERBONDEN water vanaf de vloer (ChatGPT r44: niet de hoogste spat).
@@ -60,9 +61,9 @@ const rows = [], all = [], arrive = {}; let tms = 0, inBox = 0, frames = 0; // f
 for (let f = 0; f * FRAME_DT < T; f++) {
   const t0 = performance.now();
   for (let k = 0; k < sub; k++) {
-    if (ANA) SOL[0].J.fill(0);
+    if (ANA) { SOL[0].J.fill(0); SOL[0].Jc.fill(0); }
     pbfStep(s, dt, P, stats); for (let q = nw; q < n; q++) JxFrame += stats.Jfixed[3 * q]; // directe impuls op de doos (x)
-    if (ANA) for (let f = 0; f < 6; f++) JxFrame -= SOL[0].J[3 * f]; // impuls op de doos = −impuls op het water
+    if (ANA) { for (let f = 0; f < 6; f++) JxFrame -= SOL[0].J[3 * f]; JcFrame += SOL[0].Jc[1]; } // impuls op de doos = −impuls op het water
     sens.forEach((q, m) => { Jsens[m] += stats.Jfixed[3 * q]; });
     for (let i = 0; i < (ANA ? 0 : nw); i++) { // water uit de doos duwen, naar het dichtstbijzijnde vlak
       const x = s.x[i], y = s.y[i], z = s.z[i];
@@ -79,7 +80,7 @@ for (let f = 0; f * FRAME_DT < T; f++) {
     }
     bnd.forEach(([x, y, z], k) => { const i = nw + k; s.x[i] = x; s.y[i] = y; s.z[i] = z; s.vx[i] = s.vy[i] = s.vz[i] = 0; });
   }
-  tms += performance.now() - t0; frames++; Fx.push([(f + 1) * FRAME_DT, JxFrame / FRAME_DT]); JxFrame = 0;
+  tms += performance.now() - t0; frames++; Fx.push([(f + 1) * FRAME_DT, JxFrame / FRAME_DT]); JxFrame = 0; FxClamp.push(JcFrame / FRAME_DT); JcFrame = 0;
   Psens.push([(f + 1) * FRAME_DT, Jsens.map(J => -J / FRAME_DT / aPer)]); Jsens.fill(0);
   const t = (f + 1) * FRAME_DT, hs = Object.fromEntries(Object.entries(probes).map(([k, x]) => [k, height(x)]));
   for (const k of ['H1', 'H2', 'H3']) if (arrive[k] === undefined && hs[k] > 0.02) arrive[k] = t;
@@ -112,6 +113,9 @@ console.log(`water in de doos geduwd: ${inBox}×`);
 const A = (box.z1 - box.z0) * box.y1, pk = Fx.reduce((m, [t, F]) => (-F > m[1] ? [t, -F] : m), [0, 0]);
 const avgWin = (t0, t1) => { const w = Fx.filter(([t]) => t >= t0 && t < t1); return -w.reduce((a, [, F]) => a + F, 0) / w.length; };
 console.log(`kracht op de doos: piek ${pk[1].toFixed(0)} N bij ${pk[0].toFixed(3)} s (vlakgemiddelde ${(pk[1] / A / 1000).toFixed(1)} kPa); gemiddeld 0,4–0,6 s ${(avgWin(0.4, 0.6) / A / 1000).toFixed(1)} kPa, 1–2 s ${(avgWin(1, 2) / A / 1000).toFixed(1)} kPa`);
+if (ANA) { const top = Fx.map(([t, F], k) => [t, -F, FxClamp[k]]).sort((u, v) => v[1] - u[1]).slice(0, 5);
+  console.log(`grootste krachtframes (t, kracht −x, waarvan klem voorvlak): ${top.map(([t, F, c]) => `${t.toFixed(3)} s ${F.toFixed(0)} N (klem ${c.toFixed(0)})`).join('; ')}`);
+  const w = Fx.filter(([t]) => t > 0.4 && t < 0.6).length; console.log(`klemdeel 0,4–0,6 s: ${(Fx.reduce((a, [t], k) => a + (t > 0.4 && t < 0.6 ? FxClamp[k] : 0), 0) / w).toFixed(0)} N gem.`); }
 const P1 = t0 => { const w = EXP.filter(r => r[0] >= t0[0] && r[0] < t0[1]); return w.reduce((a, r) => a + r[1], 0) / w.length / 1000; };
 console.log(`meting P1 (lokaal, 0,05-s-bins): 0,4–0,6 s ${P1([0.4, 0.6]).toFixed(1)} kPa, 1–2 s ${P1([1, 2]).toFixed(1)} kPa (ruwe piek 11,2 kPa bij 0,415 s)`);
 

@@ -31,7 +31,7 @@ export function stepFrame(sc) {
     rel.forEach(([x, y, z], q) => { const i = nw + q; s.x[i] = b.x + x; s.y[i] = b.y + y; s.z[i] = b.z + z; s.vx[i] = s.vy[i] = s.vz[i] = 0; });
     const P0 = [0, 0, 0], P1 = [0, 0, 0];
     for (let i = 0; i < nw; i++) { P0[0] += s.mass[i] * s.vx[i]; P0[1] += s.mass[i] * s.vy[i]; P0[2] += s.mass[i] * s.vz[i]; }
-    const st = pbfStep(s, dt, P);
+    const st = pbfStep(s, dt, P, sc.stats); // sc.stats optioneel (r64: diagnose)
     for (let i = 0; i < nw; i++) { P1[0] += s.mass[i] * s.vx[i]; P1[1] += s.mass[i] * s.vy[i]; P1[2] += s.mass[i] * s.vz[i]; }
     const J = [0, 1, 2].map(c => P1[c] - P0[c] - (c === 1 ? Mw * g * dt : 0) - st.Jwall[c] - st.Jclamp[c]);
     b.x -= J[0] * dt / b.M; b.y -= J[1] * dt / b.M; b.z -= J[2] * dt / b.M;
