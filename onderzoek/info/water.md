@@ -202,6 +202,9 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - 4×1 over 1,5 s: hoogten 52/53/78/23% (slechter dan 2×2: 65/9/25/2%). Drukpieken 120/105/79/52%, maar 0,05 s te vroeg. Het water is te zacht en spreidt te ver; dat is geen oplossing.
   - Kleinere ω vertraagt alleen.
   - Conclusie: de frontsnelheid hangt af van de stijfheid per substap (aantal projecties). Geen enkel goedkoop schema haalt tegelijk aankomst en hoogten. Het is een modelfout van koude compressie-only PBF, geen afronding.
+- **r67: bench** meldt nu ook de CPU-effectieve doorvoer (inclusief yields). Bij ongeldige opwarmframes op de GPU wordt het venster gediskwalificeerd.
+  - Software-adapter: 2k CPU 0,57 effectief (0,66 zuiver) tegen GPU 1,05 sim-s/s; 8k 0,07 tegen 0,14; 32k GPU 0,02. Geen afgewezen frames.
+  - De privépagina is bijgewerkt.
 - **r67: sensorkwadratuur 14/28/56** op dezelfde stroom (de waarnemer beïnvloedt de dynamica niet): P1–P4 verschillen hoogstens 0,3 kPa (≤ 4%), dus 14² is voldoende.
 - **r66: onafhankelijke impulsbalans GPU-bol (ChatGPT r53)**, in `gpuball.html`, 120 frames. De rest ΔP(water + bol) − g·M·Δt − J_wand(water) − J_wand(bol) wordt in f64 op de CPU gesommeerd.
   - De wandimpuls van het water wordt geboekt in de dichtheidsterm (delta, vóór het overschrijven van dX) en in de klemmen in predict en applyDx, als m·Δx/dt. De bol boekt hem in ballPredict en ballCorrect. Pushout telt niet mee: die verandert alleen de positie, na de snelheidsreconstructie.
