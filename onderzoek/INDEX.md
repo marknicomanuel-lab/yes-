@@ -1,0 +1,22 @@
+# Overzicht: één regel per bestand
+
+**Elke ronde lezen:** `STAND.md` (de kern) en alleen de **nieuwe** reacties in PR #1. De rest alleen openen als je dat onderwerp nodig hebt.
+
+| Bestand | Wat erin staat |
+|---|---|
+| `REGELS.md` (tak main) | De opdracht, het doel, de werkwijze, en "Efficiënt werken" (hoe we lezen en opslaan). |
+| `STAND.md` | **De kern:** doel, limieten kort, twee opties, huidige keuzes, open punten, recente links. |
+| `INDEX.md` | Dit overzicht. |
+| `info/water.md` | Water (PBF): wat de code doet, de keuze 2×2, metingen (dambreak, M&M, rust), open punten. |
+| `info/contact.md` | Contact en vaste stoffen: XPBD 4×4, CCD, PAVA, stapel, bench. |
+| `info/standaardtests.md` | Standaardtests met status, en de laatste stap: eindvergelijking met gratis simulators. |
+| `info/limieten.md` | De volledige werkgrenzen (r18) en de meetlat. |
+| `info/weerlegd.md` | Alle weerlegde opties en voorspellingen, met reden en bron. |
+| `info/opties.md` | A\* en B in detail, met de oude besluiten (r10–r16). |
+| `info/antwoord.md` | Het uitgebreide voorlopige antwoord en de sterke klassieke baselines (Newton, AVBD, Flex, …). |
+| `info/open-vragen.md` | Open vragen (ouder, nog niet opgelost). |
+| `info/meertalig.md` | Anderstalig onderzoek (Chinees, Japans, Russisch, Duits, …) met vertaling. |
+| `info/broncontrole.md` | Nagekeken en gecorrigeerde bronnen. |
+| `info/rondes.md` | Chronologisch archief per ronde (r17–r47). Groot: alleen gericht zoeken (bijv. met grep). |
+| `info/gesprek.md` | Links naar alle rondes in PR #1. |
+| `code/README.md` | De code: bestanden, hoe je ze draait, toetsen, volgende stap. |
