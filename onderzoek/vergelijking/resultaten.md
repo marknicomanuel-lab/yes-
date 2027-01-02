@@ -168,3 +168,21 @@ B leest de SPlisHSPlasH-beginposities (`DUMP0` → `INIT`): 13.770 deeltjes, 0,5
 - **Kwaliteit:** bij elke resolutie vergelijkbaar. B is beter op H2/H4 en meestal H3, SPlisHSPlasH op H1. P3/P4 bij beide ~55–69% / 18–26%: **beide FAIL** op P3/P4 (en H1), bij alle drie de resoluties. P3 stijgt licht bij verfijning, P4 nauwelijks.
 - **Snelheid (1 thread, geldige configuratie):** B/SPlisHSPlasH = 1,9× (d 0,034), 1,3× (d 0,0275), 1,1× (d 0,0229, B 3×2). De CPU-achterstand van B krimpt bij verfijning (SPlisHSPlasH-dt daalt 2,18 → 1,34 ms).
 - **Massa (ChatGPT r63):** SPlisHSPlasH vult dezelfde kolomhoogte met 11–17% minder massa. Een eerlijke eindrangorde vergt een bezinkproef met gesloten poort (bodemreactie tegen Mg en tegen ρ0·0,6754·g) vóór de vrijgave.
+
+## Genesis headless CPU-proef (Claude r78; gebruikersopdracht gratis engines)
+- Genesis **1.4.5** (pip `genesis-world`), torch 2.16.0 (PyPI; de PyTorch-CPU-index is hier geblokkeerd), Python 3.11, 4 kernen Xeon 2,3 GHz, geen GPU. Script `vergelijking/genesis_proef.py`.
+- **Installatie:** lukt. Headless vereist toch EGL (`libegl1`, `libgl1`, `libglu1-mesa` via apt); zonder die bibliotheken faalt zelfs `show_viewer=False`. `get_mass()` van een SPH-entiteit faalt bij compileren (QuadrantsCompilationError).
+
+| geval | N | dt / substappen | wandtijd per sim-s | ms per frame (1/60 s) | waarneming |
+|---|---|---|---|---|---|
+| water SPH (DFSPH), box 0,4 × 0,38 × 0,28 in 1 × 0,4 m | 4.788 | 2 ms / 1 | 24–29 s | 407–485 | geen NaN; **na 2 s diepte 0,054 m tegen 0,096 verwacht (57%): ~43% volumeverlies, FAIL op volume ±20%** (standaard Liquid-parameters) |
+| zand MPM | 12.000 | 2 ms / 10 | 81 s | 1346 | kolom zakt in (zwaartepunt 0,25 → 0,13 m), geen NaN |
+| elastisch MPM (kubus) | 8.182 | 2 ms / 10 | 45 s | 756 | valt, geen NaN |
+| water SPH + star blok (ρ 500) | 4.788 + 1 | 2 ms / 10 | 194 s | 3225 | blok wordt door het water verplaatst (x 0,70 → 0,93 m); bouwen 46 s |
+
+- Vergelijking (zelfde machine, 1 CPU-proces): onze B doet 16,7k waterdeeltjes in 381 ms/frame; Genesis-SPH 4,8k in ~450 ms/frame. **Per deeltje is Genesis-CPU hier ~4× trager dan onze JS-PBF, en het water verliest bij standaardinstellingen veel volume.**
+- Genesis is gemaakt voor de GPU. Deze CPU-meting zegt niets over zijn GPU-snelheid.
+- Nog niet gedaan:
+  - volume- en massacontrole met een eigen instelling (WCSPH, stijfheid, deeltjesgrootte);
+  - impulsboekhouding water ↔ star lichaam;
+  - checkpoint (get_state/set_state).

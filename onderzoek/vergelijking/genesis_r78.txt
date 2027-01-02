@@ -1,0 +1,27 @@
+== water
+Genesis 1.4.5 water: 4788 deeltjes, deeltjesgrootte 0.02, dt 0.002, bouwen 1.3 s
+  1.0 s sim in 24.4 s wandtijd = 24.4 s per sim-s (48.9 ms/stap, 407 ms per frame van 1/60 s)
+  zwaartepunt z 0.160 → 0.022 m, x-bereik 0.000–1.000, v p50/p95/max 0.049/0.149/0.187 m/s, NaN 0
+== zand
+    raise gs.GenesisException(msg)
+genesis.GenesisException: Entity has particles outside solver boundary. Note that for MPMSolver, boundary is slightly tighter than the specified domain due to safety padding.
+[38;5;9m[Genesis] [12:53:29] [ERROR] GenesisException: Entity has particles outside solver boundary. Note that for MPMSolver, boundary is slightly tighter than the specified domain due to safety padding.
+== elastisch
+Genesis 1.4.5 elastisch: 8182 deeltjes, deeltjesgrootte 0.01, dt 0.002, bouwen 4.4 s
+  0.5 s sim in 22.7 s wandtijd = 45.4 s per sim-s (90.7 ms/stap, 756 ms per frame van 1/60 s)
+  zwaartepunt z 0.400 → 0.334 m, x-bereik 0.405–0.595, v p50/p95/max 0.639/0.901/0.922 m/s, NaN 0
+== star
+Genesis 1.4.5 star: 4788 deeltjes, deeltjesgrootte 0.02, dt 0.002, bouwen 46.4 s
+  0.5 s sim in 96.8 s wandtijd = 193.5 s per sim-s (387.0 ms/stap, 3225 ms per frame van 1/60 s)
+  zwaartepunt z 0.160 → 0.029 m, x-bereik 0.000–1.000, v p50/p95/max 0.419/1.010/1.074 m/s, NaN 0
+  star lichaam: positie [0.934 0.195 0.062], snelheid [-0.04  -0.005  0.075]
+== water
+    print(f'  volume: N·ps³ = {n * ps ** 3:.4f} m³; verwachte diepte over 1,0 × 0,4 m {n * ps ** 3 / 0.4:.3f} m; gemeten diepte (p99 + ps/2, x 0,4–0,6) {top:.3f} m ({100 * top / (n * ps ** 3 / 0.4):.0f}%); massa entiteit {float(to_np(fluid.get_mass())):.2f} kg')
+quadrants.lang.exception.QuadrantsCompilationError: 
+AttributeError: '_IntermediateStruct238' object has no attribute 'm'
+[38;5;9m[Genesis] [12:59:14] [ERROR] QuadrantsCompilationError: 
+AttributeError: '_IntermediateStruct238' object has no attribute 'm'
+== zand
+Genesis 1.4.5 zand: 12000 deeltjes, deeltjesgrootte 0.01, dt 0.002, bouwen 6.3 s
+  0.5 s sim in 40.4 s wandtijd = 80.8 s per sim-s (161.6 ms/stap, 1346 ms per frame van 1/60 s)
+  zwaartepunt z 0.249 → 0.127 m, x-bereik 0.079–0.583, v p50/p95/max 0.213/0.524/0.758 m/s, NaN 0
