@@ -10,35 +10,55 @@ button{font:inherit;min-height:44px;padding:0 16px;margin:8px 8px 0 0;border:0;b
 #info{font-variant-numeric:tabular-nums}
 </style></head><body><main>
 <h1>Water en een drijvende bol</h1>
-<p>Koud PBF, 2 substappen × 2 iteraties (optie B uit het onderzoek), in gewone JavaScript op de CPU. Zijaanzicht; kleur = snelheid.</p>
+<p>Koud PBF, 2 substappen × 2 iteraties (optie B uit het onderzoek). CPU: gewone JavaScript; GPU: WebGPU-compute (knop), met terugval naar de CPU als WebGPU ontbreekt. Zijaanzicht; kleur = snelheid.</p>
 <canvas id="c" width="1000" height="625"></canvas>
-<div><button id="reset">Opnieuw</button><button id="pause">Pauze</button></div>
+<div><button id="reset">Opnieuw</button><button id="pause">Pauze</button><button id="mode">GPU</button></div>
 <p id="info">Laden…</p>
 </main>
 <script type="module">
 import { makeScene, stepFrame } from './sim.js';
+import { makeSafeGpuPbf } from './gpu.js';
 {
-  const cv = document.getElementById('c'), cx = cv.getContext('2d'), info = document.getElementById('info');
-  let sc = makeScene(), run = true, frames = 0, simMs = 0, t0 = performance.now();
-  document.getElementById('reset').onclick = () => { sc = makeScene(); frames = 0; simMs = 0; t0 = performance.now(); };
-  document.getElementById('pause').onclick = e => { run = !run; e.target.textContent = run ? 'Pauze' : 'Verder'; };
-  const draw = () => {
-    const k = cv.width / sc.Lx, h = cv.height, { s, b, nw, d } = sc;
-    cx.fillStyle = '#101c44'; cx.fillRect(0, 0, cv.width, h);
-    const rp = Math.max(2, 0.6 * d * k);
-    for (let i = 0; i < nw; i++) {
-      const v = Math.min(Math.hypot(s.vx[i], s.vy[i], s.vz[i]) / 2, 1);
-      cx.fillStyle = `hsl(${200 - 160 * v} 80% ${50 + 20 * v}%)`;
-      cx.beginPath(); cx.arc(s.x[i] * k, h - s.y[i] * k, rp, 0, 7); cx.fill();
-    }
-    cx.fillStyle = '#f7e463'; cx.beginPath(); cx.arc(b.x * k, h - b.y * k, b.R * k, 0, 7); cx.fill();
+  const cv = document.getElementById('c'), cx = cv.getContext('2d'), info = document.getElementById('info'), modeBtn = document.getElementById('mode');
+  let sc = makeScene(), run = true, frames = 0, simMs = 0, t0 = performance.now(), gpu = null, mode = 'CPU', note = '', busy = false;
+  const view = { x: sc.s.x, y: sc.s.y, vx: sc.s.vx, vy: sc.s.vy, vz: sc.s.vz, b: sc.b, gpuPos: null, gpuVel: null };
+  const startGpu = async () => {
+    const { s, b, rel, nw, d, H, P } = sc;
+    gpu = await makeSafeGpuPbf({ n: nw, x: s.x, y: s.y, z: s.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel: P.rhoRel, gravity: -9.81, walls: P.walls, box: [sc.Lx, sc.Ly, sc.Lz], iters: 2, ball: { x: b.x, y: b.y, z: b.z, R: b.R, M: b.M, rel, Vb: s.volume[nw] } });
   };
-  const loop = () => {
-    if (run) { const a = performance.now(); stepFrame(sc); simMs += performance.now() - a; frames++; }
+  const reset = async () => { sc = makeScene(); frames = 0; simMs = 0; t0 = performance.now(); view.gpuPos = null; if (mode === 'GPU') await startGpu(); };
+  document.getElementById('reset').onclick = reset;
+  document.getElementById('pause').onclick = e => { run = !run; e.target.textContent = run ? 'Pauze' : 'Verder'; };
+  modeBtn.onclick = async () => {
+    if (mode === 'CPU') {
+      if (!navigator.gpu) { note = 'WebGPU niet beschikbaar in deze browser: blijft op de CPU.'; return; }
+      try { mode = 'GPU'; await reset(); modeBtn.textContent = 'CPU'; note = ''; } catch (e) { mode = 'CPU'; note = 'WebGPU faalde (' + e.message + '): terug naar de CPU.'; }
+    } else { mode = 'CPU'; modeBtn.textContent = 'GPU'; gpu = null; await reset(); }
+  };
+  const draw = () => {
+    const k = cv.width / sc.Lx, h = cv.height, { nw, d } = sc, gp = mode === 'GPU' ? view.gpuPos : null, gv = mode === 'GPU' ? view.gpuVel : null;
+    cx.fillStyle = '#101c44'; cx.fillRect(0, 0, cv.width, h);
+    const rp = Math.max(2, 0.6 * d * k), s = sc.s;
+    for (let i = 0; i < nw; i++) {
+      const X = gp ? gp[4 * i] : s.x[i], Y = gp ? gp[4 * i + 1] : s.y[i];
+      const v = Math.min((gv ? Math.hypot(gv[4 * i], gv[4 * i + 1], gv[4 * i + 2]) : Math.hypot(s.vx[i], s.vy[i], s.vz[i])) / 2, 1);
+      cx.fillStyle = `hsl(${200 - 160 * v} 80% ${50 + 20 * v}%)`;
+      cx.beginPath(); cx.arc(X * k, h - Y * k, rp, 0, 7); cx.fill();
+    }
+    const b = mode === 'GPU' && view.ball ? view.ball : sc.b;
+    cx.fillStyle = '#f7e463'; cx.beginPath(); cx.arc(b.x * k, h - b.y * k, sc.b.R * k, 0, 7); cx.fill();
+  };
+  const loop = async () => {
+    if (run && !busy) {
+      busy = true; const a = performance.now();
+      if (mode === 'GPU' && gpu) { const r = await gpu.frame(1 / 120, 2); if (!r.ok) note = 'GPU-frame ongeldig (' + (r.locked ?? 'overloop') + ')'; view.gpuPos = await gpu.read('pos'); view.gpuVel = await gpu.read('vel'); view.ball = await gpu.readBall(); }
+      else stepFrame(sc);
+      simMs += performance.now() - a; frames++; busy = false;
+    }
     draw();
     const sec = (performance.now() - t0) / 1000;
-    info.textContent = `${sc.nw} waterdeeltjes + bol · simulatie ${(simMs / Math.max(frames, 1)).toFixed(1)} ms/frame · ${(frames / sec).toFixed(1)} fps · simulatietijd ${(frames / 60).toFixed(1)} s`;
-    window.demoStats = { nw: sc.nw, msPerFrame: simMs / Math.max(frames, 1), fps: frames / sec, frames, ballY: sc.b.y };
+    info.textContent = `${mode} · ${sc.nw} waterdeeltjes + bol · ${(simMs / Math.max(frames, 1)).toFixed(1)} ms/frame (incl. teruglezen bij GPU) · ${(frames / sec).toFixed(1)} fps · simulatietijd ${(frames / 60).toFixed(1)} s${note ? ' · ' + note : ''}`;
+    window.demoStats = { mode, nw: sc.nw, msPerFrame: simMs / Math.max(frames, 1), fps: frames / sec, frames, note };
     requestAnimationFrame(loop);
   };
   loop();

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><title>GPU-toets bol</title></head><body>
+<pre id="out">Bezig…</pre>
+<script type="module">
+// Toets (Claude r60): GPU-bol tegen de CPU-demo (sim.js): dambreak + bol ρ 500, 4 s.
+import { FRAME_DT } from '../code/state.js';
+import { makeScene, stepFrame } from './sim.js';
+import { makeSafeGpuPbf } from './gpu.js';
+const out = document.getElementById('out'), log = t => { out.textContent += '\n' + t; };
+try {
+  const sc = makeScene(), { s, b, rel, nw, d, H, P } = sc;
+  const g = await makeSafeGpuPbf({ n: nw, x: s.x, y: s.y, z: s.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel: P.rhoRel, gravity: -9.81, walls: P.walls, box: [sc.Lx, sc.Ly, sc.Lz], iters: 2,
+    ball: { x: b.x, y: b.y, z: b.z, R: b.R, M: b.M, rel, Vb: s.volume[nw] } });
+  out.textContent = `${nw} water + ${rel.length} bol-deeltjes; CPU = sim.js (f64), GPU = gpu.js (f32, veilige modus)`;
+  const ysC = [], ysG = []; let bad = 0;
+  for (let f = 1; f <= 240; f++) {
+    stepFrame(sc); const r = await g.frame(FRAME_DT / 2, 2); if (!r.ok) bad++;
+    const bg = await g.readBall(); ysC.push(b.y); ysG.push(bg.y);
+    if ([1, 10, 30, 60, 120, 240].includes(f)) {
+      const p = await g.read('pos'); const fr = [[], []];
+      for (let k = 0; k < nw; k++) { fr[0].push(s.x[k]); fr[1].push(p[4 * k]); } fr.forEach(a => a.sort((u, v) => u - v));
+      const q = Math.floor(0.98 * nw);
+      log(`frame ${f}: bol y CPU ${(1000 * b.y).toFixed(1)} GPU ${(1000 * bg.y).toFixed(1)} mm | bol x CPU ${(1000 * b.x).toFixed(1)} GPU ${(1000 * bg.x).toFixed(1)} mm | waterfront p98 CPU ${fr[0][q].toFixed(3)} GPU ${fr[1][q].toFixed(3)} m`);
+    }
+  }
+  const mean = a => a.slice(180).reduce((t, v) => t + v, 0) / 60;
+  // Drijfdiepte: waterhoogte = volume / bodem (zelfde formule voor beide), ondergedompelde fractie.
+  const level = (nw * d ** 3) / (sc.Lx * sc.Lz);
+  log(`laatste seconde: gem. bol-y CPU ${(1000 * mean(ysC)).toFixed(1)} mm, GPU ${(1000 * mean(ysG)).toFixed(1)} mm (verschil ${(1000 * (mean(ysG) - mean(ysC))).toFixed(1)} mm = ${((mean(ysG) - mean(ysC)) / d).toFixed(2)} d) | ongeldige frames GPU: ${bad} | fallbacklog ${g.log.length}`);
+  window.ballTest = { ysC, ysG, bad };
+} catch (e) { log('FOUT: ' + e.message + '\n' + e.stack); window.ballTest = { error: e.message }; }
+</script></body></html>

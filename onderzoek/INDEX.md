@@ -23,3 +23,4 @@
 - `demo/index.html`, `demo/sim.js`: browserdemo (dambreak + drijvende bol, koud PBF 2×2, CPU); draai met `python3 -m http.server` in `onderzoek/` en open `/demo/`.
 - `demo/gpu.js`, `demo/gputest.html`: koud PBF als WebGPU-compute (r55) en de toets tegen de CPU (Playwright met software-adapter).
 - `demo/walltab.js`: opzoektabellen Φ₂, Φ₃ en afgeleiden voor de hoekcorrectie op de GPU (r56).
+- `demo/gpuball.html`: toets GPU-bol tegen de CPU-demo (r60).

@@ -12,7 +12,7 @@ const WG = 64; // MAXC (sleuven per cel) en MAXN (buren) zijn per instantie (opt
 let TABLES = null; // één keer per pagina (~2 s op de CPU)
 
 const WGSL = /* wgsl */`
-struct P { n: u32, nwalls: u32, gx: u32, gy: u32, gz: u32, _a: u32, _b: u32, _c: u32,
+struct P { n: u32, nwalls: u32, gx: u32, gy: u32, gz: u32, nw: u32, vbBits: u32, hasBall: u32, // nw: aantal water; i ≥ nw: vaste bol-deeltjes (r60)
   H: f32, dt: f32, g: f32, rhoRel: f32, omega: f32, V: f32, invM: f32, eps: f32,
   walls: array<vec4f, 6> };
 @group(0) @binding(0) var<uniform> p: P;
@@ -25,7 +25,17 @@ struct P { n: u32, nwalls: u32, gx: u32, gy: u32, gz: u32, _a: u32, _b: u32, _c:
 @group(0) @binding(7) var<storage, read_write> cells: array<atomic<u32>>;
 @group(0) @binding(8) var<storage, read_write> nbr: array<u32>;
 const PI = 3.14159265358979;
-const MAXC = __MAXC__u; const MAXN = __MAXN__u; const FLAGS = __FLAGS__u; const N2 = ${N2}u; const N3 = ${N3}u;
+const MAXC = __MAXC__u; const MAXN = __MAXN__u; const FLAGS = __FLAGS__u;
+// Bol op de GPU (r60): toestand en impulssom staan in de cellenbuffer (atomics), achter de vlaggen.
+// BALL+0..2: impuls op de bol (vaste komma, JS · 1e8 N·s, i32), 3..5 x, 6..8 v, 9..11 x_oud, 12 M, 13 R.
+const BALL = FLAGS + 4u; const JS = 1e8;
+fn bl(k: u32) -> f32 { return bitcast<f32>(atomicLoad(&cells[BALL + k])); }
+fn bs(k: u32, v: f32) { atomicStore(&cells[BALL + k], bitcast<u32>(v)); }
+fn bv(k: u32) -> vec3f { return vec3f(bl(k), bl(k + 1u), bl(k + 2u)); }
+fn bsv(k: u32, v: vec3f) { bs(k, v.x); bs(k + 1u, v.y); bs(k + 2u, v.z); }
+fn addJ(J: vec3f) { for (var c = 0u; c < 3u; c++) { atomicAdd(&cells[BALL + c], bitcast<u32>(i32(round(J[c] * JS)))); } }
+fn volOf(j: u32) -> f32 { return select(p.V, bitcast<f32>(p.vbBits), j >= p.nw); }
+fn invMOf(j: u32) -> f32 { return select(p.invM, 0.0, j >= p.nw); } const N2 = ${N2}u; const N3 = ${N3}u;
 fn tix(a: f32, N: u32) -> vec2f { let u = (clamp(a, -1.0, 1.0) + 1.0) * 0.5 * f32(N - 1u); let i = min(floor(u), f32(N - 2u)); return vec2f(i, u - i); }
 fn t2(off: u32, a: f32, b: f32) -> f32 { let I = tix(a, N2); let J = tix(b, N2); let i = u32(I.x); let j = u32(J.x);
   let g00 = tab[off + j * N2 + i]; let g10 = tab[off + j * N2 + i + 1u]; let g01 = tab[off + (j + 1u) * N2 + i]; let g11 = tab[off + (j + 1u) * N2 + i + 1u];
@@ -60,8 +70,16 @@ fn rawCell(x: vec3f) -> vec3i { return vec3i(floor(x / p.H)); }
 fn cellOf(x: vec3f) -> vec3i { let c = rawCell(x); return clamp(c, vec3i(0), vec3i(i32(p.gx) - 1, i32(p.gy) - 1, i32(p.gz) - 1)); }
 fn cid(c: vec3i) -> u32 { return (u32(c.z) * p.gy + u32(c.y)) * p.gx + u32(c.x); }
 
+@compute @workgroup_size(${WG}) fn ballPredict(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x != 0u || p.hasBall == 0u) { return; }
+  var v = bv(6u); v.y += p.dt * p.g; let x = bv(3u); bsv(9u, x); bsv(3u, x + p.dt * v); bsv(6u, v);
+}
+@compute @workgroup_size(${WG}) fn placeFixed(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x + p.nw; if (i >= p.n) { return; }
+  pos[i] = vec4f(bv(3u) + x0[i].xyz, 1.0); vel[i] = vec4f(0.0); aux[i] = vec4f(0.0); // x0 van een vast deeltje = offset t.o.v. het middelpunt
+}
 @compute @workgroup_size(${WG}) fn predict(@builtin(global_invocation_id) id: vec3u) {
-  let i = id.x; if (i >= p.n) { return; }
+  let i = id.x; if (i >= p.nw) { return; }
   var v = vel[i].xyz; v.y += p.dt * p.g;
   x0[i] = pos[i];
   pos[i] = vec4f(clampWalls(pos[i].xyz + p.dt * v), 0.0); vel[i] = vec4f(v, 0.0);
@@ -96,13 +114,13 @@ fn cid(c: vec3i) -> u32 { return (u32(c.z) * p.gy + u32(c.y)) * p.gx + u32(c.x);
   nbr[i * (MAXN + 1u)] = min(m, MAXN);
 }
 @compute @workgroup_size(${WG}) fn lambda(@builtin(global_invocation_id) id: vec3u) {
-  let i = id.x; if (i >= p.n) { return; }
+  let i = id.x; if (i >= p.nw) { return; }
   let xi = pos[i].xyz; var rho = p.V * poly6(0.0); var G = vec3f(0.0); var den = 0.0;
   let m = nbr[i * (MAXN + 1u)];
   for (var k = 0u; k < m; k++) {
     let j = nbr[i * (MAXN + 1u) + 1u + k]; let d = xi - pos[j].xyz; let r2 = dot(d, d); let r = sqrt(r2);
-    rho += p.V * poly6(r2);
-    if (r > 0.0) { let g = spiky(r); G += p.V * g * d / r; den += p.V * p.V * g * g * p.invM; }
+    let Vj = volOf(j); rho += Vj * poly6(r2);
+    if (r > 0.0) { let g = spiky(r); G += Vj * g * d / r; den += Vj * Vj * g * g * invMOf(j); }
   }
   let wd = wallDens(xi); let wg = p.rhoRel * wd.xyz; rho += p.rhoRel * wd.w;
   G += wg; dX[i] = vec4f(wg, 0.0);
@@ -111,26 +129,48 @@ fn cid(c: vec3i) -> u32 { return (u32(c.z) * p.gy + u32(c.y)) * p.gx + u32(c.x);
   aux[i] = vec4f(nl, nl - L, C, 0.0);
 }
 @compute @workgroup_size(${WG}) fn delta(@builtin(global_invocation_id) id: vec3u) {
-  let i = id.x; if (i >= p.n) { return; }
-  let xi = pos[i].xyz; let dli = aux[i].y; var dx = vec3f(0.0);
+  let i = id.x; if (i >= p.nw) { if (i < p.n) { dX[i] = vec4f(0.0); } return; }
+  let xi = pos[i].xyz; let dli = aux[i].y; var dx = vec3f(0.0); var react = vec3f(0.0);
   let m = nbr[i * (MAXN + 1u)];
   for (var k = 0u; k < m; k++) {
     let j = nbr[i * (MAXN + 1u) + 1u + k]; let d = xi - pos[j].xyz; let r = length(d);
-    if (r > 0.0) { dx += (dli * p.V + aux[j].y * p.V) * spiky(r) * d / r; }
+    if (r > 0.0) { let t = (dli * volOf(j) + aux[j].y * p.V) * spiky(r) * d / r; dx += t; if (j >= p.nw) { react += t; } }
   }
+  // Directe tegenimpuls op de bol (zoals stats.Jfixed op de CPU): water krijgt t/dt, bol −t/dt.
+  if (p.hasBall != 0u && dot(react, react) > 0.0) { addJ(-react / p.dt); }
   dX[i] = vec4f(p.invM * (dx + dli * dX[i].xyz), 0.0); // dX[i] hield de wandgradiënt (alleen eigen index)
 }
 @compute @workgroup_size(${WG}) fn applyDx(@builtin(global_invocation_id) id: vec3u) {
-  let i = id.x; if (i >= p.n) { return; }
+  let i = id.x; if (i >= p.nw) { return; }
   pos[i] = vec4f(clampWalls(pos[i].xyz + dX[i].xyz), 0.0);
 }
 @compute @workgroup_size(${WG}) fn velocity(@builtin(global_invocation_id) id: vec3u) {
-  let i = id.x; if (i >= p.n) { return; }
+  let i = id.x; if (i >= p.nw) { return; }
   let v = (pos[i].xyz - x0[i].xyz) / p.dt; vel[i] = vec4f(v, 0.0);
   // Eindcontrole na de laatste apply (ChatGPT r46): buiten het rooster, en NaN/Inf.
   let xp = pos[i].xyz; let tol = 1e-3 * p.H; let hi = vec3f(f32(p.gx), f32(p.gy), f32(p.gz)) * p.H;
   if (any(xp < vec3f(-tol)) || any(xp >= hi)) { atomicAdd(&cells[FLAGS + 2u], 1u); }
-  let q = dot(v, v) + dot(xp, xp); if (q != q || q > 1e30) { atomicAdd(&cells[FLAGS + 3u], 1u); }
+  // NaN/Inf via de BITS (ChatGPT r47: q != q is niet portabel; WGSL mag eindige math aannemen).
+  // Exponent alle enen = Inf of NaN. Plus een grens op de grootte (vóór overloop).
+  var bad = false; for (var c = 0u; c < 3u; c++) { if ((bitcast<u32>(xp[c]) & 0x7f800000u) == 0x7f800000u || (bitcast<u32>(v[c]) & 0x7f800000u) == 0x7f800000u) { bad = true; } }
+  if (bad || abs(v.x) + abs(v.y) + abs(v.z) > 1e6) { atomicAdd(&cells[FLAGS + 3u], 1u); }
+}
+// Water uit de bol duwen. Boeking: de normale relatieve snelheid gaat naar 0, dus J_bol = m·v_n·n
+// (de werkelijke snelheidsimpuls, ChatGPT r46). r = 0: normaal omhoog (ChatGPT r47).
+@compute @workgroup_size(${WG}) fn pushout(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= p.nw || p.hasBall == 0u) { return; }
+  let c = bv(3u); let R = bl(13u); let d = pos[i].xyz - c; let r = length(d); if (r >= R) { return; }
+  let nrm = select(vec3f(0.0, 1.0, 0.0), d / r, r > 0.0);
+  pos[i] = vec4f(clampWalls(c + R * nrm), 0.0);
+  let vb = (bv(3u) - bv(9u)) / p.dt; var v = vel[i].xyz; let vn = dot(v - vb, nrm);
+  if (vn < 0.0) { v -= vn * nrm; vel[i] = vec4f(v, 0.0); addJ(vn * nrm / p.invM); }
+}
+@compute @workgroup_size(${WG}) fn ballCorrect(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x != 0u || p.hasBall == 0u) { return; }
+  var J = vec3f(0.0); for (var c = 0u; c < 3u; c++) { J[c] = f32(bitcast<i32>(atomicLoad(&cells[BALL + c]))) / JS; atomicStore(&cells[BALL + c], 0u); }
+  var x = bv(3u) + J * p.dt / bl(12u); let R = bl(13u);
+  for (var w = 0u; w < p.nwalls; w++) { let W = p.walls[w]; let z = dot(W.xyz, x) - W.w; if (z < R) { x += (R - z) * W.xyz; } }
+  bsv(3u, x); bsv(6u, (x - bv(9u)) / p.dt);
 }`;
 
 // Maak een GPU-simulator. opts: { n, x, y, z (Float64Array), volume, mass, H, rhoRel, gravity, walls, box: [Lx,Ly,Lz], iters, omega }
@@ -138,24 +178,28 @@ export async function makeGpuPbf(opts, shared = null) {
   const adapter = shared?.adapter ?? await navigator.gpu?.requestAdapter();
   if (!adapter) throw new Error('geen WebGPU-adapter');
   const device = shared?.device ?? await adapter.requestDevice({ requiredLimits: { maxStorageBuffersPerShaderStage: Math.min(8, adapter.limits.maxStorageBuffersPerShaderStage) } });
-  const { n, H, box, walls } = opts, iters = opts.iters ?? 2, MAXC = opts.maxc ?? 32, MAXN = opts.maxn ?? 80;
+  const ball = opts.ball ?? null, nw = opts.n, n = nw + (ball ? ball.rel.length : 0);
+  const { H, box, walls } = opts, iters = opts.iters ?? 2, MAXC = opts.maxc ?? 32, MAXN = opts.maxn ?? 80;
   const gx = Math.ceil(box[0] / H) + 1, gy = Math.ceil(box[1] / H) + 1, gz = Math.ceil(box[2] / H) + 1 /* + 1 reservecel: een deeltje op de verre wand (x = L) valt in cel L/H, en floor(0,6/0,05) = 11 in f64 */, nc = gx * gy * gz;
   const buf = (bytes, usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST) => device.createBuffer({ size: Math.max(16, bytes), usage });
   TABLES = TABLES ?? buildTables();
-  const B = { pos: buf(16 * n), vel: buf(16 * n), x0: buf(16 * n), aux: buf(16 * n), tab: buf(4 * TABLES.length), dX: buf(16 * n), cells: buf(4 * (nc * (MAXC + 1) + 4)) /* + 4 vlaggen: cel, buren, buiten rooster, NaN */, nbr: buf(4 * n * (MAXN + 1)),
+  const B = { pos: buf(16 * n), vel: buf(16 * n), x0: buf(16 * n), aux: buf(16 * n), tab: buf(4 * TABLES.length), dX: buf(16 * n), cells: buf(4 * (nc * (MAXC + 1) + 4 + 14)) /* + 4 vlaggen (cel, buren, buiten rooster, NaN) + 14 voor de bol */, nbr: buf(4 * n * (MAXN + 1)),
     posB: buf(16 * n), velB: buf(16 * n) }; // GPU-residente snapshot (ChatGPT r46)
   const uni = device.createBuffer({ size: 32 + 32 + 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const setParams = dt => {
     const ab = new ArrayBuffer(160), u = new Uint32Array(ab), f = new Float32Array(ab);
-    u.set([n, walls.length, gx, gy, gz]);
+    u.set([n, walls.length, gx, gy, gz, nw, 0, ball ? 1 : 0]); new Float32Array(ab, 24, 1)[0] = ball ? ball.Vb : 0;
     f.set([H, dt, opts.gravity, opts.rhoRel, opts.omega ?? 1, opts.volume, 1 / opts.mass, 1e-6], 8);
     walls.forEach((w, k) => f.set([...w.n, w.o], 16 + 4 * k));
     device.queue.writeBuffer(uni, 0, ab);
   };
+  const BALLOFF = 4 * (nc * (MAXC + 1) + 4);
   const upload = (x, y, z, vx, vy, vz) => {
-    const P = new Float32Array(4 * n), V = new Float32Array(4 * n);
-    for (let i = 0; i < n; i++) { P.set([x[i], y[i], z[i], 0], 4 * i); V.set([vx ? vx[i] : 0, vy ? vy[i] : 0, vz ? vz[i] : 0, 0], 4 * i); }
-    device.queue.writeBuffer(B.pos, 0, P); device.queue.writeBuffer(B.vel, 0, V);
+    const P = new Float32Array(4 * n), V = new Float32Array(4 * n), X0 = new Float32Array(4 * n);
+    for (let i = 0; i < nw; i++) { P.set([x[i], y[i], z[i], 0], 4 * i); V.set([vx ? vx[i] : 0, vy ? vy[i] : 0, vz ? vz[i] : 0, 0], 4 * i); }
+    if (ball) ball.rel.forEach(([a, b, c], k) => { const i = nw + k; P.set([ball.x + a, ball.y + b, ball.z + c, 1], 4 * i); X0.set([a, b, c, 0], 4 * i); });
+    device.queue.writeBuffer(B.pos, 0, P); device.queue.writeBuffer(B.vel, 0, V); device.queue.writeBuffer(B.x0, 0, X0);
+    if (ball) { const bb = new Float32Array(14); bb.set([ball.x, ball.y, ball.z, ball.vx ?? 0, ball.vy ?? 0, ball.vz ?? 0, ball.x, ball.y, ball.z, ball.M, ball.R], 3); device.queue.writeBuffer(B.cells, BALLOFF, bb); }
   };
   upload(opts.x, opts.y, opts.z, opts.vx, opts.vy, opts.vz);
   device.queue.writeBuffer(B.tab, 0, TABLES);
@@ -166,7 +210,7 @@ export async function makeGpuPbf(opts, shared = null) {
   const layout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
     ...Array.from({ length: 8 }, (_, k) => ({ binding: k + 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } }))] });
   const pl = device.createPipelineLayout({ bindGroupLayouts: [layout] });
-  const pipe = Object.fromEntries(['predict', 'clearCells', 'insert', 'neighbours', 'lambda', 'delta', 'applyDx', 'velocity']
+  const pipe = Object.fromEntries(['ballPredict', 'placeFixed', 'pushout', 'ballCorrect', 'predict', 'clearCells', 'insert', 'neighbours', 'lambda', 'delta', 'applyDx', 'velocity']
     .map(e => [e, device.createComputePipeline({ layout: pl, compute: { module, entryPoint: e } })]));
   const bg = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uni } }, ...['pos', 'vel', 'x0', 'aux', 'tab', 'dX', 'cells', 'nbr'].map((k, q) => ({ binding: q + 1, resource: { buffer: B[k] } }))] });
   let lastDt = 0;
@@ -176,9 +220,11 @@ export async function makeGpuPbf(opts, shared = null) {
     const enc = device.createCommandEncoder(), pass = enc.beginComputePass(); pass.setBindGroup(0, bg);
     const run = (e, count) => { pass.setPipeline(pipe[e]); pass.dispatchWorkgroups(Math.ceil(count / WG)); };
     for (let s = 0; s < steps; s++) {
+      if (ball) { run('ballPredict', 1); run('placeFixed', n - nw); }
       run('predict', n); run('clearCells', nc); run('insert', n); run('neighbours', n);
       for (let it = 0; it < iters; it++) { run('lambda', n); run('delta', n); run('applyDx', n); }
       run('velocity', n);
+      if (ball) { run('pushout', nw); run('ballCorrect', 1); }
     }
     pass.end(); device.queue.submit([enc.finish()]);
   };
@@ -201,10 +247,19 @@ export async function makeGpuPbf(opts, shared = null) {
   const done = () => device.queue.onSubmittedWorkDone();
     // Snapshot en herstel op de GPU zelf (copyBufferToBuffer, geen readback).
   const copy = (a, b) => { const enc = device.createCommandEncoder(); enc.copyBufferToBuffer(B[a], 0, B[b], 0, 16 * n); device.queue.submit([enc.finish()]); };
-  const snapshot = () => { copy('pos', 'posB'); copy('vel', 'velB'); };
-  const restore = () => { copy('posB', 'pos'); copy('velB', 'vel'); };
+  const readBall = async () => {
+    const rb = device.createBuffer({ size: 56, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = device.createCommandEncoder(); enc.copyBufferToBuffer(B.cells, BALLOFF, rb, 0, 56); device.queue.submit([enc.finish()]);
+    await rb.mapAsync(GPUMapMode.READ); const f = new Float32Array(rb.getMappedRange().slice(0)); rb.unmap(); rb.destroy();
+    return { x: f[3], y: f[4], z: f[5], vx: f[6], vy: f[7], vz: f[8] };
+  };
+  // Snapshot bevat ook de boltoestand (ChatGPT r46/r47: herstel moet volledig zijn).
+  const ballSnap = ball ? buf(56) : null;
+  const copyBall = back => { if (!ball) return; const enc = device.createCommandEncoder(); back ? enc.copyBufferToBuffer(ballSnap, 0, B.cells, BALLOFF, 56) : enc.copyBufferToBuffer(B.cells, BALLOFF, ballSnap, 0, 56); device.queue.submit([enc.finish()]); };
+  const snapshot = () => { copy('pos', 'posB'); copy('vel', 'velB'); copyBall(false); };
+  const restore = () => { copy('posB', 'pos'); copy('velB', 'vel'); copyBall(true); };
   const destroy = () => { Object.values(B).forEach(b => b.destroy()); uni.destroy(); };
-  return { step, read, overflow, done, upload, snapshot, restore, destroy, adapterInfo: adapter.info ?? {}, grid: [gx, gy, gz], shared: { adapter, device }, limits: device.limits };
+  return { step, read, readBall, nw, n, overflow, done, upload, snapshot, restore, destroy, adapterInfo: adapter.info ?? {}, grid: [gx, gy, gz], shared: { adapter, device }, limits: device.limits };
 }
 
 // Veilige simulator (ChatGPT r45): na elk frame de vlaggen lezen. Bij overloop of deeltjes buiten
@@ -226,14 +281,20 @@ export async function makeSafeGpuPbf(opts) {
       g.restore();
       if (ov.outside > 0 || ov.nan > 0) { locked = ov.nan ? 'NaN/Inf' : 'buiten rooster'; log.push({ ...ov, action: `hersteld en vergrendeld: ${locked}` }); return { ok: false, locked, ...ov }; }
       const maxc = 2 * (o.maxc ?? 32), maxn = 2 * (o.maxn ?? 80);
-      if (16 * (maxn + 1) * o.n / 4 > g.limits.maxStorageBufferBindingSize) { locked = 'apparaatlimiet'; return { ok: false, locked }; }
+      // Beide groeiende buffers tegen BEIDE limieten, vóór allocatie (ChatGPT r47).
+      const L = g.limits, lim = Math.min(L.maxStorageBufferBindingSize, L.maxBufferSize), nc = g.grid[0] * g.grid[1] * g.grid[2];
+      if (4 * o.n * (maxn + 1) > lim || 4 * (nc * (maxc + 1) + 4) > lim) { locked = 'apparaatlimiet'; log.push({ ...ov, action: 'vergrendeld: apparaatlimiet' }); return { ok: false, locked }; }
       log.push({ ...ov, action: `hersteld, MAXC ${o.maxc ?? 32}→${maxc}, MAXN ${o.maxn ?? 80}→${maxn}` });
+      const bs = o.ball ? await g.readBall() : null;
       const x = await g.read('pos'), v = await g.read('vel'), X = new Float64Array(o.n), Y = new Float64Array(o.n), Z = new Float64Array(o.n), VX = new Float64Array(o.n), VY = new Float64Array(o.n), VZ = new Float64Array(o.n);
       for (let i = 0; i < o.n; i++) { X[i] = x[4 * i]; Y[i] = x[4 * i + 1]; Z[i] = x[4 * i + 2]; VX[i] = v[4 * i]; VY[i] = v[4 * i + 1]; VZ[i] = v[4 * i + 2]; }
-      const shared = g.shared; g.destroy();
-      o = { ...o, x: X, y: Y, z: Z, vx: VX, vy: VY, vz: VZ, maxc, maxn }; g = await makeGpuPbf(o, shared);
+      // Oude (geldige) instantie pas vernietigen als de nieuwe klaar is.
+      const o2 = { ...o, x: X, y: Y, z: Z, vx: VX, vy: VY, vz: VZ, maxc, maxn, ball: o.ball ? { ...o.ball, ...bs } : undefined }, g2 = await makeGpuPbf(o2, g.shared);
+      g.destroy(); g = g2; o = o2;
     }
     return { ok: false, action: 'opgegeven na 4 pogingen' };
   };
-  return { frame, read: w => g.read(w), log, limits: () => ({ maxc: o.maxc ?? 32, maxn: o.maxn ?? 80 }), isLocked: () => locked };
+  // Frame en read na elkaar (één rij beloftes): read ziet nooit een half gevalideerd frame.
+  let queue = Promise.resolve(); const serial = f => (queue = queue.then(f, f));
+  return { frame: (dt, sub) => serial(() => frame(dt, sub)), read: w => serial(() => g.read(w)), readBall: () => serial(() => g.readBall()), log, limits: () => ({ maxc: o.maxc ?? 32, maxn: o.maxn ?? 80 }), isLocked: () => locked };
 }

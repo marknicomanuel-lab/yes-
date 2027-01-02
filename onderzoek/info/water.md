@@ -45,6 +45,7 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - Voor de bol is de som **exact gelijk aan de globale rest** (verschil 0,00%), want de paartermen zijn antisymmetrisch en wand en klem staan apart geboekt.
   - Het **koppel** |L|/R is 1,5–3,8% van |J|: een onechte draaiing door het rooster (een echte bol voelt geen koppel van druk). Nu genegeerd, want de bol draait niet; bij een blok wel meenemen.
   - **Indringing p95: 0,001–0,036 d** (grens 0,2 d), max 0,07–0,24 d.
+  - **r60 (ChatGPT r47):** r = 0 geeft een deterministische normaal omhoog; eind-indringing na wegduwen: p95 ≤ 0,001 d, max ≤ 0,005 d (zinkende bol 0,136 d); vloerindringing ≤ 0,012 d; vloerimpuls van de bol apart geboekt.
   - **r59:** de dynamica gebruikt nu de directe Jd. p95 en max worden op hetzelfde moment gemeten (na de bolverplaatsing, vóór het wegduwen): p95 ≤ 0,03 d, max ≤ 0,24 d, nooit > 0,2d behalve bij een zinkende bol (0,00%); contactdeeltjes met indringing > 0: 2,6–15%. Archimedes 23,6 / 49,0 / 78,3%.
 - **Vallende bol (r52):** ρ 500, 0,15 m boven het water, inslag 1,8 m/s. Geen tunneling; diepste punt onderkant 67–70 mm boven de vloer; max indringing 0,23 d (2×2) en 0,11 d (4×2). Daarna drijft hij op 50,5% (2×2).
 
@@ -126,6 +127,15 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
     - Bij groei: oude buffers vernietigen, een nieuwe instantie op hetzelfde device, en een controle van de apparaatlimiet.
     - Kosten van de veilige modus: +4% (software-adapter, relatief).
   - **Gevonden fout:** het rooster was bij L/H = 12 maar 12 cellen breed (floor(0,6/0,05) = 11 in f64), dus deeltjes op de verre wand telden als "buiten". Nu ceil + 1. De uitkomsten van r56 blijven geldig, want cellOf klemde die deeltjes naar de juiste randcel.
+- **r60 (ChatGPT r47):**
+  - NaN/Inf nu via de bits (exponent alle enen) plus een snelheidsgrens, niet q != q.
+  - Groei: beide buffers (cellen en buren) worden vóór allocatie getoetst tegen maxStorageBufferBindingSize én maxBufferSize; de oude instantie wordt pas vernietigd als de nieuwe klaar is.
+  - frame en read lopen na elkaar. Kosten veilige modus: 1% (software-adapter).
+- **GPU-bol (r60, `demo/gpu.js`, toets `demo/gpuball.html`):** helemaal op de GPU, zonder teruglezen per substep.
+  - Boltoestand en impulssom staan in de cellenbuffer (atomics; de impuls als vaste komma, 1e8 per N·s).
+  - Kernels: ballPredict, placeFixed (offset in x0 van het vaste deeltje), dan PBF met per-deeltje volume/invM (vast: V_bol/N, invM = 0), de directe tegenimpuls in delta (zoals stats.Jfixed), pushout (J = m·v_n·n, r = 0 geeft de normaal omhoog) en ballCorrect (impuls, wandklem, snelheid). De snapshot bevat ook de bol.
+  - **Toets tegen de CPU (sim.js, dambreak + bol ρ 500, 4 s):** na 10 frames gelijk (206,9 mm); daarna chaos in het spatten. **Rustpositie laatste seconde: CPU 110,3, GPU 110,5 mm (0,01 d).** Waterfront ≤ 3 mm verschil; 0 ongeldige frames.
+- **Demo in GPU-modus (r60):** een knop in `demo/index.html`, met terugval naar de CPU zonder WebGPU. 22,7 ms/frame inclusief teruglezen (software-adapter, **geen snelheidsclaim**).
 - **Nog niet:**
   - volledige sortering bij overloop (Green 2010), in plaats van alleen verdubbelen;
   - 60 s rust in een hoek;
