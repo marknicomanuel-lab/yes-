@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demo: water en drijvende bol</title>
+<style>
+body{margin:0;background:#0b1433;color:#e8eefc;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:16px}
+h1{font-size:28px;margin:8px 0}
+canvas{width:100%;background:#101c44;border-radius:6px}
+button{font:inherit;min-height:44px;padding:0 16px;margin:8px 8px 0 0;border:0;border-radius:6px;background:#4fc1c6;color:#0b1433;cursor:pointer}
+#info{font-variant-numeric:tabular-nums}
+</style></head><body><main>
+<h1>Water en een drijvende bol</h1>
+<p>Koud PBF, 2 substappen × 2 iteraties (optie B uit het onderzoek). CPU: gewone JavaScript; GPU: WebGPU-compute (knop), met terugval naar de CPU als WebGPU ontbreekt. Zijaanzicht; kleur = snelheid.</p>
+<canvas id="c" width="1000" height="625"></canvas>
+<div><button id="reset">Opnieuw</button><button id="pause">Pauze</button><button id="mode">GPU</button></div>
+<p id="info">Laden…</p>
+</main>
+<script type="module">
+import { makeScene, stepFrame } from './sim.js';
+import { makeSafeGpuPbf } from './gpu.js';
+{
+  const cv = document.getElementById('c'), cx = cv.getContext('2d'), info = document.getElementById('info'), modeBtn = document.getElementById('mode');
+  let sc = makeScene(), run = true, frames = 0, simMs = 0, solve = [], drawMs = [], rejected = 0, simSec = 0, wall0 = 0, t0 = performance.now(), gpu = null, mode = 'CPU', note = '', busy = false;
+  const view = { x: sc.s.x, y: sc.s.y, vx: sc.s.vx, vy: sc.s.vy, vz: sc.s.vz, b: sc.b, gpuPos: null, gpuVel: null };
+  const startGpu = async () => {
+    const { s, b, rel, nw, d, H, P } = sc;
+    gpu = await makeSafeGpuPbf({ n: nw, x: s.x, y: s.y, z: s.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel: P.rhoRel, gravity: -9.81, walls: P.walls, box: [sc.Lx, sc.Ly, sc.Lz], iters: 2, ball: { x: b.x, y: b.y, z: b.z, R: b.R, M: b.M, rel, Vb: s.volume[nw] } });
+  };
+  // Veilig opruimen (ChatGPT r48): eerst het lopende frame afwachten, dan de oude GPU-instantie vernietigen.
+  const reset = async () => { while (busy) await new Promise(r => setTimeout(r, 5)); if (gpu) { await gpu.destroy(); gpu = null; } sc = makeScene(); frames = 0; simMs = 0; solve = []; drawMs = []; rejected = 0; simSec = 0; wall0 = 0; t0 = performance.now(); view.gpuPos = null; if (mode === 'GPU') await startGpu(); };
+  document.getElementById('reset').onclick = reset;
+  document.getElementById('pause').onclick = e => { run = !run; e.target.textContent = run ? 'Pauze' : 'Verder'; };
+  modeBtn.onclick = async () => {
+    if (mode === 'CPU') {
+      if (!navigator.gpu) { note = 'WebGPU niet beschikbaar in deze browser: blijft op de CPU.'; return; }
+      try { mode = 'GPU'; await reset(); modeBtn.textContent = 'CPU'; note = ''; } catch (e) { mode = 'CPU'; note = 'WebGPU faalde (' + e.message + '): terug naar de CPU.'; }
+    } else { mode = 'CPU'; modeBtn.textContent = 'GPU'; await reset(); }
+  };
+  const draw = () => {
+    const k = cv.width / sc.Lx, h = cv.height, { nw, d } = sc, gp = mode === 'GPU' ? view.gpuPos : null, gv = mode === 'GPU' ? view.gpuVel : null;
+    cx.fillStyle = '#101c44'; cx.fillRect(0, 0, cv.width, h);
+    const rp = Math.max(2, 0.6 * d * k), s = sc.s;
+    for (let i = 0; i < nw; i++) {
+      const X = gp ? gp[4 * i] : s.x[i], Y = gp ? gp[4 * i + 1] : s.y[i];
+      const v = Math.min((gv ? Math.hypot(gv[4 * i], gv[4 * i + 1], gv[4 * i + 2]) : Math.hypot(s.vx[i], s.vy[i], s.vz[i])) / 2, 1);
+      cx.fillStyle = `hsl(${200 - 160 * v} 80% ${50 + 20 * v}%)`;
+      cx.beginPath(); cx.arc(X * k, h - Y * k, rp, 0, 7); cx.fill();
+    }
+    const b = mode === 'GPU' && view.ball ? view.ball : sc.b;
+    cx.fillStyle = '#f7e463'; cx.beginPath(); cx.arc(b.x * k, h - b.y * k, sc.b.R * k, 0, 7); cx.fill();
+  };
+  const loop = async () => {
+    if (run && !busy) {
+      busy = true; try { const a = performance.now(); // r70 (ChatGPT r57): busy altijd vrijgeven (finally)
+      // Eerlijk meten (ChatGPT r48): alleen geaccepteerde frames tellen; solvertijd (incl. teruglezen) apart van tekenen.
+      let ok = true;
+      if (mode === 'GPU' && gpu) { const r = await gpu.frame(1 / 120, 2); ok = r.ok; if (!r.ok) note = 'GPU-frame ongeldig (' + (r.locked ?? 'overloop') + ')'; try { view.gpuPos = await gpu.read('pos'); view.gpuVel = await gpu.read('vel'); view.ball = await gpu.readBall(); } catch (e) { /* r69: toestand onbetrouwbaar (read geweigerd) → naar de CPU */ mode = 'CPU'; modeBtn.textContent = 'GPU'; note = 'GPU onbetrouwbaar (' + e.message + '): terug naar de CPU.'; const g0 = gpu; gpu = null; g0.destroy().catch(() => {}); sc = makeScene(); frames = 0; simMs = 0; solve = []; drawMs = []; rejected = 0; simSec = 0; wall0 = 0; t0 = performance.now(); /* geen reset() (wacht op busy); statistieken wel opnieuw (ChatGPT r57: geen GPU- en CPU-vensters samenvoegen) */ } }
+      else stepFrame(sc);
+      const ms = performance.now() - a;
+      if (ok) { frames++; simSec += 1 / 60; if (frames > 30) { solve.push(ms); if (!wall0) wall0 = performance.now(); } } else rejected++;
+      simMs += ms; } finally { busy = false; }
+    }
+    const d0 = performance.now(); draw(); if (frames > 30) drawMs.push(performance.now() - d0);
+        const q = (a, f) => { if (!a.length) return NaN; const b = [...a].sort((u, v) => u - v); return b[Math.min(b.length - 1, Math.floor(f * b.length))]; };
+    const rate = wall0 && run ? (solve.length / 60) / ((performance.now() - wall0) / 1000) : NaN; // gesimuleerde s per echte s na opwarming (pauze niet apart afgetrokken: reset na pauze)
+    info.textContent = `${mode} · ${sc.nw} water + bol · solver p50 ${q(solve, 0.5).toFixed(1)} / p95 ${q(solve, 0.95).toFixed(1)} ms (na 30 frames opwarmen${mode === 'GPU' ? ', incl. teruglezen' : ''}) · tekenen p50 ${q(drawMs, 0.5).toFixed(1)} ms · ${rate.toFixed(2)} sim-s per s · afgewezen ${rejected}${note ? ' · ' + note : ''}`;
+    window.demoStats = { mode, nw: sc.nw, p50: q(solve, 0.5), p95: q(solve, 0.95), draw50: q(drawMs, 0.5), simRate: rate, frames, rejected, note };
+    requestAnimationFrame(loop);
+  };
+  loop();
+}
+</script></body></html>

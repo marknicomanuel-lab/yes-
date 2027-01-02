@@ -1,0 +1,15 @@
+== 1.7.0 mpmsph KOPPEL=0 SUB=10
+  0.3 s sim in 24.2 s wandtijd = 80.8 s per sim-s (161.6 ms/stap, 1347 ms per frame van 1/60 s)
+  impuls na 0.3 s: [0.    0.    0.512]; verschil [ 0.  0. -0.] = 0.0% van de ingebrachte impuls; gem. kubussnelheid [0. 0. 1.]
+== 1.7.0 mpmsph KOPPEL=0 SUB=40
+  0.3 s sim in 89.1 s wandtijd = 297.1 s per sim-s (594.2 ms/stap, 4952 ms per frame van 1/60 s)
+  impuls na 0.3 s: [-2.0000e-05 -2.0000e-05  5.1197e-01]; verschil [-2.e-05 -2.e-05 -3.e-05] = 0.0% van de ingebrachte impuls; gem. kubussnelheid [-0. -0.  1.]
+== 1.7.0 mpmsph KOPPEL=1 SUB=10
+  0.3 s sim in 21.4 s wandtijd = 71.3 s per sim-s (142.7 ms/stap, 1189 ms per frame van 1/60 s)
+  impuls na 0.3 s: [-2.0000e-05 -1.8000e-04  5.5223e-01]; verschil [-2.000e-05 -1.800e-04  4.023e-02] = 7.9% van de ingebrachte impuls; gem. kubussnelheid [0.    0.001 0.14 ]
+== 1.7.0 mpmsph KOPPEL=1 SUB=40
+  0.3 s sim in 84.2 s wandtijd = 280.8 s per sim-s (561.6 ms/stap, 4680 ms per frame van 1/60 s)
+  impuls na 0.3 s: [-8.0000e-05 -3.0000e-04  5.6078e-01]; verschil [-8.000e-05 -3.000e-04  4.878e-02] = 9.5% van de ingebrachte impuls; gem. kubussnelheid [-0.     0.001  0.135]
+== 1.4.5 mpmsph SUB=10
+  0.3 s sim in 10.6 s wandtijd = 35.4 s per sim-s (70.8 ms/stap, 590 ms per frame van 1/60 s)
+  impuls na 0.3 s: [-2.5000e-04 -8.8000e-04  6.3926e-01]; verschil [-0.00025 -0.00088  0.12726] = 24.9% van de ingebrachte impuls; gem. kubussnelheid [ 0.    -0.     0.142]

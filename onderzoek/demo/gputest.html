@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><title>GPU-toets PBF</title></head><body>
+<pre id="out">Bezig…</pre>
+<pre id="out2"></pre>
+<script type="module">
+// Toets (Claude r55): WebGPU-PBF tegen pbfStep (CPU, f64) op een waterblok op de vloer
+// (alleen een vloer: dan is de wandterm zonder hoekcorrectie exact gelijk).
+import { createState, FRAME_DT } from '../code/state.js';
+import { pbfStep } from '../code/pbf.js';
+import { makeGpuPbf, makeSafeGpuPbf } from './gpu.js';
+const out = document.getElementById('out'), log = t => { out.textContent += '\n' + t; };
+try {
+  const d = 0.025, H = 2 * d, rhoRel = 315 * (64 + 162 + 96 + 8) / (32768 * Math.PI), box = [4, 0.6, 4], N = 10; // r57: rooster groot genoeg (eerder [1, 0.6, 1]: water liep eruit → overloop)
+  const s = createState(N ** 3, 0); let i = 0;
+  for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) for (let c = 0; c < N; c++, i++) {
+    s.x[i] = 2 - N * d / 2 + (a + 0.5) * d; s.y[i] = (b + 0.5) * d; s.z[i] = 2 - N * d / 2 + (c + 0.5) * d; s.volume[i] = d ** 3; s.mass[i] = 1000 * d ** 3;
+  }
+  const walls = [{ n: [0, 1, 0], o: 0 }], P = { H, rhoRel, iters: 2, omega: 1, gravity: -9.81, walls };
+  const gpu = await makeGpuPbf({ n: s.n, x: s.x, y: s.y, z: s.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls, box, iters: 2 });
+  out.textContent = `adapter: ${JSON.stringify(gpu.adapterInfo)} | ${s.n} deeltjes, koud 2×2, alleen vloer`;
+  const res = [];
+  const compare = async f => {
+    const g = await gpu.read(); let se = 0, mx = 0;
+    for (let k = 0; k < s.n; k++) { const e = Math.hypot(g[4 * k] - s.x[k], g[4 * k + 1] - s.y[k], g[4 * k + 2] - s.z[k]); se += e * e; mx = Math.max(mx, e); }
+    // Macro (chaos maakt deeltje-voor-deeltje vergelijken zinloos na ~10 frames): halve breedte (p95 |x − 0,5|) en gemiddelde hoogte.
+    const macro = (X, Y, st) => { const a = []; let my = 0; for (let k = 0; k < s.n; k++) { a.push(Math.abs(X(k) - 2)); my += Y(k); } a.sort((u, v) => u - v); return [a[Math.floor(0.95 * s.n)], my / s.n]; };
+    const [wc, yc] = macro(k => s.x[k], k => s.y[k]), [wg, yg] = macro(k => g[4 * k], k => g[4 * k + 1]);
+    const r = { frame: f, rms_d: Math.sqrt(se / s.n) / d, max_d: mx / d, width: [wc, wg], meanY: [yc, yg] }; res.push(r);
+    log(`frame ${f}: RMS-verschil ${r.rms_d.toExponential(2)} d, max ${r.max_d.toExponential(2)} d | halve breedte CPU ${wc.toFixed(3)} GPU ${wg.toFixed(3)} m (${(100 * (wg - wc) / wc).toFixed(1)}%) | gem. hoogte CPU ${(1000 * yc).toFixed(1)} GPU ${(1000 * yg).toFixed(1)} mm`);
+  };
+  let cpuMs = 0, gpuMs = 0;
+  for (let f = 1; f <= 60; f++) {
+    let t = performance.now(); for (let k = 0; k < 2; k++) pbfStep(s, FRAME_DT / 2, P); cpuMs += performance.now() - t;
+    t = performance.now(); gpu.step(FRAME_DT / 2, 2); await gpu.done(); gpuMs += performance.now() - t;
+    if ([1, 5, 10, 30, 60].includes(f)) await compare(f);
+  }
+  const ov = await gpu.overflow();
+  log(`overloop sinds start: cel max ${ov.cellMax}/${ov.MAXC}, buren max ${ov.nbrMax}/${ov.MAXN} ${ov.ok ? 'OK' : 'OVERLOOP'} | CPU ${(cpuMs / 60).toFixed(1)} ms/frame, GPU (software-adapter, geen snelheidsclaim) ${(gpuMs / 60).toFixed(1)} ms/frame`);
+  window.gpuTest0 = { res, ov, cpuMs: cpuMs / 60, gpuMs: gpuMs / 60 };
+  // Toets 2 (r56): dambreak in een doos met alle wanden (hoeken!), kolom in de hoek.
+  const log2 = t => { document.getElementById('out2').textContent += t + '\n'; };
+  const box2 = [0.6, 0.4, 0.2], walls2 = [{ n: [0, 1, 0], o: 0 }, { n: [0, -1, 0], o: -box2[1] }, { n: [1, 0, 0], o: 0 }, { n: [-1, 0, 0], o: -box2[0] }, { n: [0, 0, 1], o: 0 }, { n: [0, 0, -1], o: -box2[2] }];
+  const s2 = createState(8 * 12 * 8, 0); i = 0;
+  for (let a = 0; a < 8; a++) for (let b = 0; b < 12; b++) for (let c = 0; c < 8; c++, i++) { s2.x[i] = (a + 0.5) * d; s2.y[i] = (b + 0.5) * d; s2.z[i] = (c + 0.5) * d; s2.volume[i] = d ** 3; s2.mass[i] = 1000 * d ** 3; }
+  const P2 = { H, rhoRel, iters: 2, omega: 1, gravity: -9.81, walls: walls2 };
+  const g2 = await makeGpuPbf({ n: s2.n, x: s2.x, y: s2.y, z: s2.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls: walls2, box: box2, iters: 2 });
+  const res2 = [];
+  log2(`Dambreak in een doos (alle 6 wanden), ${s2.n} deeltjes:`);
+  for (let f = 1; f <= 60; f++) {
+    for (let k = 0; k < 2; k++) pbfStep(s2, FRAME_DT / 2, P2);
+    g2.step(FRAME_DT / 2, 2); await g2.done();
+    if ([1, 10, 30, 60].includes(f)) {
+      const g = await g2.read(); let se = 0; const fr = [[], []], hy = [0, 0];
+      for (let k = 0; k < s2.n; k++) { se += (g[4 * k] - s2.x[k]) ** 2 + (g[4 * k + 1] - s2.y[k]) ** 2 + (g[4 * k + 2] - s2.z[k]) ** 2; fr[0].push(s2.x[k]); fr[1].push(g[4 * k]); hy[0] += s2.y[k]; hy[1] += g[4 * k + 1]; }
+      fr.forEach(a => a.sort((u, v) => u - v)); const q = Math.floor(0.98 * s2.n), front = [fr[0][q], fr[1][q]];
+      const r = { frame: f, rms_d: Math.sqrt(se / s2.n) / d, front, meanY: hy.map(v => v / s2.n) }; res2.push(r);
+      log2(`frame ${f}: RMS ${r.rms_d.toExponential(2)} d | front (p98 x) CPU ${front[0].toFixed(3)} GPU ${front[1].toFixed(3)} m | gem. hoogte CPU ${(1000 * r.meanY[0]).toFixed(1)} GPU ${(1000 * r.meanY[1]).toFixed(1)} mm`);
+    }
+  }
+  const ov2 = await g2.overflow(); log2(`overloop dambreak: cel max ${ov2.cellMax}/${ov2.MAXC}, buren max ${ov2.nbrMax}/${ov2.MAXN}, buiten rooster ${ov2.outside} ${ov2.ok ? 'OK' : 'OVERLOOP'}`);
+  // Toets 3: de vlag moet werken. Samengeperst blok (afstand d/3): ~27× te dicht, dus overloop verwacht.
+  const s3 = createState(729, 0); i = 0; for (let a = 0; a < 9; a++) for (let b = 0; b < 9; b++) for (let c = 0; c < 9; c++, i++) { s3.x[i] = 0.3 + a * d / 3; s3.y[i] = 0.05 + b * d / 3; s3.z[i] = 0.1 + c * d / 3; }
+  const g3 = await makeGpuPbf({ n: 729, x: s3.x, y: s3.y, z: s3.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls: walls2, box: box2, iters: 2 });
+  g3.step(FRAME_DT / 2, 1); await g3.done(); const ov3 = await g3.overflow();
+  log2(`samengeperst blok (vlagtoets): cel max ${ov3.cellMax}/${ov3.MAXC}, buren max ${ov3.nbrMax}/${ov3.MAXN} → ${ov3.ok ? 'GEEN vlag (fout!)' : 'vlag gaat af (goed)'}`);
+  // Toets 4 (r58): veilige fallback. Hetzelfde samengeperste blok met kleine grenzen (8/16):
+  // moet terugvallen, de grenzen verhogen en een geldig frame afleveren.
+  // Milder samengeperst (afstand 0,7d, ~3× te dicht), zodat het niet ontploft.
+  const s4 = createState(729, 0); i = 0; for (let a = 0; a < 9; a++) for (let b = 0; b < 9; b++) for (let c = 0; c < 9; c++, i++) { s4.x[i] = 0.2 + a * 0.7 * d; s4.y[i] = 0.02 + b * 0.7 * d; s4.z[i] = 0.02 + c * 0.7 * d; }
+  const sg = await makeSafeGpuPbf({ n: 729, x: s4.x, y: s4.y, z: s4.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls: walls2, box: box2, iters: 2, maxc: 8, maxn: 16 });
+  const fr = await sg.frame(FRAME_DT / 2, 2);
+  log2(`fallback: ${fr.ok ? 'geldig frame' : 'GEEN geldig frame'} na ${sg.log.length} terugval(len): ${sg.log.map(l => l.action).join(' | ')}; eindgrenzen ${JSON.stringify(sg.limits())}`);
+  // Kosten van de veilige modus (software-adapter: alleen relatief): 30 frames dambreak, gewoon tegen veilig.
+  { const mk = () => ({ n: s2.n, x: Float64Array.from(s2.x), y: s2.y, z: s2.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls: walls2, box: box2, iters: 2 });
+    const a = await makeGpuPbf(mk()); let t = performance.now(); for (let f = 0; f < 30; f++) { a.step(FRAME_DT / 2, 2); await a.done(); } const tp = (performance.now() - t) / 30;
+    const b = await makeSafeGpuPbf(mk()); t = performance.now(); for (let f = 0; f < 30; f++) await b.frame(FRAME_DT / 2, 2); const ts = (performance.now() - t) / 30;
+    log2(`kosten veilige modus (software-adapter, relatief): gewoon ${tp.toFixed(1)} ms/frame, veilig ${ts.toFixed(1)} ms/frame (${(100 * (ts / tp - 1)).toFixed(0)}%)`); }
+  // Buiten het rooster in de veilige modus: herstellen en vergrendelen; read geeft de geldige toestand.
+  { const bx = Float64Array.from(s2.x); bx[0] = 5; const sb = await makeSafeGpuPbf({ n: s2.n, x: bx, y: s2.y, z: s2.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls: [{ n: [0, 1, 0], o: 0 }], box: box2, iters: 2 });
+    const r = await sb.frame(FRAME_DT / 2, 1), P = await sb.read('pos');
+    log2(`veilig + buiten rooster: ${r.ok ? 'GEEN melding (fout!)' : 'vergrendeld (' + r.locked + ')'}; toestand na herstel x₀ = ${P[0].toFixed(2)} (begin 5,00) → ${Math.abs(P[0] - 5) < 1e-6 ? 'hersteld (goed)' : 'NIET hersteld'}`); }
+  // Toets 5: deeltje buiten het rooster → melding.
+  const s5x = Float64Array.from(s2.x); s5x[0] = 5; // ver buiten de doos van 0,6 m (de wanden klemmen, maar de voorspelling niet vooraf)
+  const g5 = await makeGpuPbf({ n: s2.n, x: s5x, y: s2.y, z: s2.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls: [{ n: [0, 1, 0], o: 0 }], box: box2, iters: 2 });
+  g5.step(FRAME_DT / 2, 1); const ov5 = await g5.overflow();
+  log2(`buiten-roosterdiagnose: ${ov5.outside} deeltje(s) buiten → ${ov5.ok ? 'GEEN melding (fout!)' : 'melding (goed)'}`);
+  window.gpuTest = { ...window.gpuTest0, res2, ov2, ov3, fallback: sg.log, ov5 };
+} catch (e) { log('FOUT: ' + e.message); window.gpuTest = { error: e.message }; }
+</script></body></html>

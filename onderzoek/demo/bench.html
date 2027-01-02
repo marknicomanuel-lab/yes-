@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snelheidsmeting CPU tegen GPU</title>
+<style>body{font:15px/1.45 system-ui,sans-serif;max-width:760px;margin:1.5em auto;padding:0 1em;background:#0c1633;color:#e8ecf6}
+button{font:inherit;padding:.5em 1em;border:0;border-radius:6px;background:#4cc3c9;color:#0c1633;cursor:pointer}button:disabled{opacity:.5}
+textarea{width:100%;height:17em;font:13px/1.35 ui-monospace,monospace;background:#101c44;color:#e8ecf6;border:1px solid #2a3a70;border-radius:6px;padding:.6em}
+table{border-collapse:collapse;margin:1em 0}td,th{padding:.25em .7em;border-bottom:1px solid #2a3a70;text-align:right}th:first-child,td:first-child{text-align:left}</style></head>
+<body>
+<h1>Snelheidsmeting: CPU tegen GPU</h1>
+<p>Dezelfde scène (dambreak + drijvende bol, koud PBF, 2 iteraties per substap) bij ongeveer 2k, 8k en 32k waterdeeltjes, met 2/4/6 substappen per frame (meer deeltjes = kleinere afstand = kleinere tijdstap nodig).
+Gemeten wordt alleen de <b>solver</b> (zonder tekenen): beide vanaf dezelfde begintoestand, 30 frames opwarmen en dan dezelfde 40 frames. Bij de GPU telt de veilige modus mee (controle per frame), plus één keer teruglezen per frame, zoals in de demo.
+Laat het tabblad open en op de voorgrond; de meting duurt 1 à 3 minuten.</p>
+<p><button id="go">Start meting</button> <label><input type="checkbox" id="cpu32"> ook CPU bij 32k (traag)</label></p>
+<table id="tab"><tr><th>deeltjes</th><th>CPU p50 / p95 (ms)</th><th>GPU p50 / p95 (ms)</th><th>sim-s per s effectief: CPU / GPU</th><th>afgewezen</th></tr></table>
+<p>Resultaat (kopieer en plak dit in het gesprek):</p>
+<textarea id="out" readonly></textarea>
+<script type="module">
+// Meetpagina voor echte hardware (Claude r62/r63, ChatGPT r48: p50/p95 na opwarmen, alleen geaccepteerde frames, start apart).
+import { FRAME_DT } from '../code/state.js';
+import { makeScene, stepFrame } from './sim.js';
+import { makeSafeGpuPbf } from './gpu.js';
+const out = document.getElementById('out'), tab = document.getElementById('tab'), go = document.getElementById('go');
+const q = (a, f) => { if (!a.length) return NaN; const b = [...a].sort((u, v) => u - v); return b[Math.min(b.length - 1, Math.floor(f * b.length))]; };
+const f1 = v => Number.isFinite(v) ? v.toFixed(1) : '–';
+// Substappen groeien mee met de resolutie (r63): vaste CFL v·dt/H als bij 2k. Met 2 substappen bij 32k
+// (CFL ≈ 0,9) klonteren de hoeken tot 10× de rustdichtheid en 13 m/s; met 4 niet meer.
+const sizes = [{ label: '2k', d: 0.025 }, { label: '8k', d: 0.015 }, { label: '32k', d: 0.0094 }].map(S => ({ ...S, sub: Math.max(2, Math.ceil(2 * 0.025 / S.d)) }));
+const gpuOpts = sc => { const { s, b, rel, nw, d, H, P } = sc; return { n: nw, x: s.x, y: s.y, z: s.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel: P.rhoRel, gravity: -9.81, walls: P.walls, box: [sc.Lx, sc.Ly, sc.Lz], iters: 2, ball: { x: b.x, y: b.y, z: b.z, R: b.R, M: b.M, rel, Vb: s.volume[nw] } }; };
+async function info() {
+  const lines = [`browser: ${navigator.userAgent}`, `cpu-kernen (hardwareConcurrency): ${navigator.hardwareConcurrency ?? '?'}`];
+  if (!navigator.gpu) { lines.push('WebGPU: niet beschikbaar'); return lines; }
+  const ad = await navigator.gpu.requestAdapter(); if (!ad) { lines.push('WebGPU: geen adapter'); return lines; }
+  const ai = ad.info ?? {}; lines.push(`GPU-adapter: ${[ai.vendor, ai.architecture, ai.device, ai.description].filter(Boolean).join(' / ') || '(onbekend)'}${ai.isFallbackAdapter ? ' (SOFTWARE-adapter: geen echte GPU)' : ''}`);
+  return lines;
+}
+go.onclick = async () => {
+  go.disabled = true; const res = [], head = await info(); out.value = head.join('\n') + '\n\nbezig…';
+  for (const S of sizes) {
+    const row = tab.insertRow(); row.insertCell().textContent = S.label; const cC = row.insertCell(), cG = row.insertCell(), cR = row.insertCell(), cX = row.insertCell();
+    cC.textContent = cG.textContent = '…';
+    const r = { label: S.label };
+    // r64 (ChatGPT r51): ZELFDE venster voor CPU en GPU: zelfde begintoestand, 30 frames opwarmen, frames 31–70 meten
+    // (zelfde stroming en burenbezetting); volgorde wisselt per grootte (opwarmen van de telefoon).
+    const WARM = 30, MEAS = 40;
+    const runCpu = async () => { const sc = makeScene({ d: S.d }); sc.sub = S.sub; r.n = sc.nw; r.sub = S.sub; const t = [];
+      for (let f = 0; f < WARM; f++) { stepFrame(sc); if (f % 5 === 0) await new Promise(z => setTimeout(z, 0)); }
+      // r67 (ChatGPT r53): CPU-effectieve doorvoer inclusief yields (zelfde definitie als de GPU).
+      const w0 = performance.now(); for (let f = 0; f < MEAS; f++) { const a = performance.now(); stepFrame(sc); t.push(performance.now() - a); await new Promise(z => setTimeout(z, 0)); }
+      r.cpuEff = (MEAS / 60) / ((performance.now() - w0) / 1000); /* r69 (ChatGPT r55): vóór de eindscan, zoals bij de GPU */
+      let vmax = 0; for (let i = 0; i < sc.nw; i++) vmax = Math.max(vmax, Math.hypot(sc.s.vx[i], sc.s.vy[i], sc.s.vz[i]));
+      r.cpu = [q(t, 0.5), q(t, 0.95), t.length]; r.cpuRate = (MEAS / 60) / (t.reduce((a, b) => a + b, 0) / 1000); r.cpuVmax = vmax; };
+    const runGpu = async () => { if (!navigator.gpu) return; try {      const sc = makeScene({ d: S.d }); r.n = sc.nw; r.sub = S.sub;
+      const a0 = performance.now(), g = await makeSafeGpuPbf(gpuOpts(sc)); r.startup = performance.now() - a0;
+      let rej = 0; const t = [];
+      // r67 (ChatGPT r53): een ongeldig opwarmframe betekent dat het venster niet meer gelijk is aan de CPU: diskwalificeren.
+      let warmRej = 0; for (let f = 0; f < WARM; f++) { const o = await g.frame(FRAME_DT / S.sub, S.sub); await g.read('pos'); if (!o.ok) warmRej++; } r.warmRej = warmRej;
+      const e0 = performance.now(); // r65 (ChatGPT r52): effectieve doorvoer = geaccepteerde sim-tijd / ALLE verstreken tijd (incl. afgewezen frames en herstel)
+      for (let f = 0; f < MEAS; f++) { const a = performance.now(); const o = await g.frame(FRAME_DT / S.sub, S.sub); await g.read('pos'); if (o.ok) t.push(performance.now() - a); else rej++; }
+      r.effRate = (t.length / 60) / ((performance.now() - e0) / 1000);
+      const v = await g.read('vel'); let vmax = 0; for (let i = 0; i < sc.nw; i++) vmax = Math.max(vmax, Math.hypot(v[4 * i], v[4 * i + 1], v[4 * i + 2]));
+      r.gpu = [q(t, 0.5), q(t, 0.95), t.length]; r.rate = (t.length / 60) / (t.reduce((a, b) => a + b, 0) / 1000 || 1); r.rej = rej; r.grow = g.log.length; r.locked = g.isLocked(); r.log = g.log; r.gpuVmax = vmax;
+      await g.destroy();
+    } catch (e) { r.gpuErr = e.message; } };
+    const doCpu = S.label !== '32k' || document.getElementById('cpu32').checked;
+    if (sizes.indexOf(S) % 2 === 0) { if (doCpu) await runCpu(); await runGpu(); } else { await runGpu(); if (doCpu) await runCpu(); }
+    cC.textContent = r.cpu ? `${f1(r.cpu[0])} / ${f1(r.cpu[1])}` : 'overgeslagen';
+    cG.textContent = r.gpu ? `${f1(r.gpu[0])} / ${f1(r.gpu[1])}` : (r.gpuErr ? 'fout' : '–'); cR.textContent = `${r.cpuEff ? r.cpuEff.toFixed(2) : '–'} / ${r.effRate ? r.effRate.toFixed(2) : '–'}${r.warmRej ? ' (ongeldig venster)' : ''}`; /* r69: effectief in de tabel (ChatGPT r55) */ cX.textContent = r.rej ?? '–';
+    res.push(r);
+    out.value = head.join('\n') + '\n\n' + res.map(r => `${r.label} (${r.n} water, ${r.sub} substappen): CPU p50/p95 ${r.cpu ? `${f1(r.cpu[0])}/${f1(r.cpu[1])} ms (${r.cpu[2]} frames), ${r.cpuRate.toFixed(2)} sim-s/s (effectief ${r.cpuEff.toFixed(2)}), v_max ${r.cpuVmax.toFixed(1)} m/s` : 'overgeslagen'} | GPU p50/p95 ${r.gpu ? `${f1(r.gpu[0])}/${f1(r.gpu[1])} ms (${r.gpu[2]} frames), ${r.rate.toFixed(2)} sim-s/s (effectief ${r.effRate.toFixed(2)}), v_max ${r.gpuVmax.toFixed(1)} m/s aan het eind, opstart ${r.startup.toFixed(0)} ms, afgewezen ${r.rej}${r.warmRej ? `, ONGELDIG VENSTER: ${r.warmRej} afgewezen opwarmframes (niet vergelijkbaar)` : ''}, groei ${r.grow}${r.locked ? ', VERGRENDELD: ' + r.locked : ''}` : (r.gpuErr ? 'fout: ' + r.gpuErr : 'geen WebGPU')}`).join('\n') + (res.length < sizes.length ? '\nbezig…' : '\n(klaar)');
+  }
+  window.benchResult = res; go.disabled = false;
+};
+if (new URLSearchParams(location.search).has('auto')) go.click();
+</script></body></html>

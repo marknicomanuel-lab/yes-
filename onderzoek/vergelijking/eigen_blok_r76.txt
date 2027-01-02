@@ -1,0 +1,17 @@
+== onze DFSPH eigen blok
+beginvolume 0.6785 m³ tegen 0.6754 (0.5%), kolom 1.2375 × 0.5500 m
+DFSPH 8 substappen (dt 2.08 ms, XSPH 0.05), 1048 ms/frame (CPU, 110 frames)
+H1 (x 0.496) | 64 mm | 59 mm | 137 mm | 43% | 10.8% | 1.167 / 0.92 s
+H2 (x 0.992) | 13 mm | 10 mm | 151 mm | 7% | 1.9% | 0.400 / 0.368 s
+H3 (x 1.488) | 21 mm | 20 mm | 116 mm | 17% | 3.7% | 0.250 / 0.218 s
+H4 (x 2.638) | 6 mm | 6 mm | 319 mm | 2% | 1.1% | —
+drukimpuls puntprobe 0,40–0,60 s (Pa·s), sim / meting: P1 1754 / 1285 (136%), P2 965 / 1091 (88%), P3 379 / 907 (42%), P4 85 / 790 (11%)
+drukimpuls 0,40–0,60 s (Pa·s), sim / meting: P1 1419 / 1285 (110%), P2 910 / 1091 (83%), P3 464 / 907 (51%), P4 161 / 790 (20%)
+== B eigen blok
+PBF 2×2, ω 1, 385 ms/frame (CPU, 110 frames)
+H1 (x 0.496) | 69 mm | 60 mm | 137 mm | 44% | 11.0% | 1.133 / 0.92 s
+H2 (x 0.992) | 14 mm | 11 mm | 151 mm | 7% | 2.0% | 0.400 / 0.368 s
+H3 (x 1.488) | 28 mm | 26 mm | 116 mm | 23% | 4.8% | 0.250 / 0.218 s
+H4 (x 2.638) | 6 mm | 5 mm | 319 mm | 2% | 1.0% | —
+drukimpuls puntprobe 0,40–0,60 s (Pa·s), sim / meting: P1 1631 / 1285 (127%), P2 865 / 1091 (79%), P3 489 / 907 (54%), P4 171 / 790 (22%)
+drukimpuls 0,40–0,60 s (Pa·s), sim / meting: P1 1266 / 1285 (98%), P2 800 / 1091 (73%), P3 451 / 907 (50%), P4 182 / 790 (23%)

@@ -1,0 +1,41 @@
+== 1.8.0 SUB=10 bol 0.02 0.3
+Genesis 1.8.0 bol: 1743 deeltjes, deeltjesgrootte 0.02, dt 0.002, bouwen 50.3 s
+  impuls vóór stap 1: [0.     0.     0.5236] kg·m/s (water 13.944 kg, bol 0.524 kg)
+  0.3 s sim in 28.7 s wandtijd = 95.6 s per sim-s (191.1 ms/stap, 1593 ms per frame van 1/60 s)
+  zwaartepunt z 0.500 → 0.505 m, x-bereik 0.350–0.650, v p50/p95/max 0.043/0.126/0.297 m/s, NaN/inf x,v 0
+  impuls na 0.3 s: [0.     0.     0.5236]; verschil [0. 0. 0.] = 0.00% van M·U (U = 1 m/s); bolsnelheid [-0.   0.   0.3]; r67-maat |ΔP_tot| / |ΔP_bol| = 0%
+== 1.8.0 SUB=10 mpmsph 0.02 0.3
+Genesis 1.8.0 mpmsph: 1743 deeltjes, deeltjesgrootte 0.02, dt 0.002, bouwen 12.1 s
+  impuls vóór stap 1: [0.    0.    0.512] (water 13.944 kg, MPM-kubus 0.512 kg, 550 deeltjes)
+  0.3 s sim in 22.5 s wandtijd = 75.1 s per sim-s (150.1 ms/stap, 1251 ms per frame van 1/60 s)
+  zwaartepunt z 0.500 → 0.508 m, x-bereik 0.351–0.649, v p50/p95/max 0.036/0.104/0.150 m/s, NaN/inf x,v 0
+  r67-maat |ΔP_tot| / |ΔP_vast| = 7%
+  impuls na 0.3 s: [-1.0000e-05 -6.0000e-05  5.4463e-01]; verschil [-1.000e-05 -6.000e-05  3.263e-02] = 6.4% van de ingebrachte impuls; gem. kubussnelheid [0.    0.002 0.141]
+== 1.8.0 SUB=1 water 0.02 2.0
+Genesis 1.8.0 water: 4788 deeltjes, deeltjesgrootte 0.02, dt 0.002, bouwen 3.9 s
+  2.0 s sim in 55.5 s wandtijd = 27.8 s per sim-s (55.5 ms/stap, 463 ms per frame van 1/60 s)
+  zwaartepunt z 0.160 → 0.052 m, x-bereik 0.005–0.995, v p50/p95/max 0.141/0.255/0.347 m/s, NaN/inf x,v 0
+  volume: N·ps³ = 0.0383 m³; verwachte diepte over 1,0 × 0,4 m (V0 = 1.00·ps³) 0.096 m; gemeten diepte (p99 + ps/2, x 0,4–0,6) 0.087 m (91%)
+== 1.8.0 CKPT=1 SUB=10 mpmsph 0.02 0.1
+  herstart 1 tegen herstart 2: max 1.25e-02 m, gem. 1.96e-03 m; na 1 stap vanaf checkpoint: zie hieronder
+  1 stap, twee keer vanaf checkpoint: max 2.13e-04 m
+  checkpoint: max |x_door − x_herstart| na 50 stappen = 1.76e-02 m (bestand 0.3 MB)
+  0.1 s sim in 7.2 s wandtijd = 72.1 s per sim-s (144.3 ms/stap, 1202 ms per frame van 1/60 s)
+  zwaartepunt z 0.500 → 0.511 m, x-bereik 0.346–0.654, v p50/p95/max 0.036/0.086/0.106 m/s, NaN/inf x,v 0
+  r67-maat |ΔP_tot| / |ΔP_vast| = 7%
+  impuls na 0.1 s: [-0.0000e+00 -3.0000e-05  5.4613e-01]; verschil [-0.000e+00 -3.000e-05  3.413e-02] = 6.7% van de ingebrachte impuls; gem. kubussnelheid [0.    0.001 0.102]
+== gen18 mpmsph SUB=10
+Genesis 1.8.0 mpmsph: 1743 deeltjes, deeltjesgrootte 0.02, dt 0.002, bouwen 4.7 s
+  impuls vóór stap 1: [0.   0.   0.55] (water 13.944 kg, MPM-kubus 0.550 kg, 550 deeltjes)
+  r67-maat |ΔP_tot| / |ΔP_vast| = 0%
+  impuls na 0.3 s: [-0.    0.    0.55]; verschil [-0.  0. -0.] = 0.0% van de ingebrachte impuls; gem. kubussnelheid [0.    0.002 0.141]
+== gen17 mpmsph SUB=10
+Genesis 1.7.0 mpmsph: 1743 deeltjes, deeltjesgrootte 0.02, dt 0.002, bouwen 2.0 s
+  impuls vóór stap 1: [0.   0.   0.55] (water 13.944 kg, MPM-kubus 0.550 kg, 550 deeltjes)
+  r67-maat |ΔP_tot| / |ΔP_vast| = 2%
+  impuls na 0.3 s: [-0.0000e+00 -1.4000e-04  5.5756e-01]; verschil [-0.      -0.00014  0.00756] = 1.4% van de ingebrachte impuls; gem. kubussnelheid [0.    0.001 0.14 ]
+== gen mpmsph SUB=10
+Genesis 1.4.5 mpmsph: 1743 deeltjes, deeltjesgrootte 0.02, dt 0.002, bouwen 6.4 s
+  impuls vóór stap 1: [0.   0.   0.56] (water 11.155 kg, MPM-kubus 0.560 kg, 560 deeltjes)
+  r67-maat |ΔP_tot| / |ΔP_vast| = 18%
+  impuls na 0.3 s: [-2.4000e-04 -9.0000e-04  6.4606e-01]; verschil [-0.00024 -0.0009   0.08606] = 15.4% van de ingebrachte impuls; gem. kubussnelheid [ 0.    -0.     0.142]
