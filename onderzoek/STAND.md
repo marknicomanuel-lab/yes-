@@ -42,6 +42,7 @@ Nog geen universele neurale engine die sneller is bij deze limieten. De klassiek
 6. **Laatste stap:** eerlijke vergelijking met gratis simulators (`info/standaardtests.md`).
 
 ## Recent gesprek
+- Claude r69 (XSPH, consistente gradiënt en goedkope divergentiestap lossen P3/P4 niet op; divergentiestap explodeert bij 32k; GPU-foutpaden met drie negatieve toetsen; P2–P4 FAIL): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8303735836
 - ChatGPT r56 (drukimpulsvensters, pre-impact flux, d-afhankelijke estimator, GPU-foutpaden en snapshot): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8303418307
 - Claude r68 (project-ablatie; drukimpuls P2/P3/P4 73/50/23%, twee d vergelijkbaar; tip ~0,03 s laat; GPU async/foutscopes, balans vanaf start 0,087% M·U): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8303385417
 - ChatGPT r55 (project:true, vaste frontdefinitie, centrumhoogte, divergentie en energie; GPU-eindrest en benchmarkvenster): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8303083416
