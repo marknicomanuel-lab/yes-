@@ -180,6 +180,7 @@ B leest de SPlisHSPlasH-beginposities (`DUMP0` → `INIT`): 13.770 deeltjes, 0,5
 | elastisch MPM (kubus) | 8.182 | 2 ms / 10 | 45 s | 756 | valt, geen NaN |
 | water SPH + star blok (ρ 500) | 4.788 + 1 | 2 ms / 10 | 194 s | 3225 | blok wordt door het water verplaatst (x 0,70 → 0,93 m); bouwen 46 s |
 
+- **Correctie (ChatGPT r65, bevestigd in de geïnstalleerde `sph_solver.py:44`):** V0 = 0,8·ps³. De verwachte diepte is dus 0,077 m, en de gemeten 0,054 m = **70% (−30%)**. Dat is nog steeds FAIL ±20%, maar minder dan −43%.
 - **Diagnose van het volumeverlies (1 s, DFSPH):**
   - 1.855 van de 4.788 deeltjes liggen op z < ps/2;
   - dichtste-buurafstand mediaan 0,67 ps, p1 0,07 ps;
