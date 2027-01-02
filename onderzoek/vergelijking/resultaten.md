@@ -27,3 +27,17 @@ Machine: deze container, 4 cores Xeon 2,3 GHz (AVX-512), geen GPU. SPlisHSPlasH 
   - Dat is ~375× langzamer dan SPlisHSPlasH-DFSPH en ~60× langzamer dan B (JS, 1 thread).
   - DualSPHysics is op de GPU gericht; zonder GPU is dit geen eerlijke tegenhanger. Een volledige run van 6 s zou ~2,4 uur duren, daarom loopt hij tot 1,5 s (impactvenster).
 - **Druk in SPlisHSPlasH:** de eerste uitlezing (`p / rho^2` × ρ², Shepard op 1 d vóór het vlak) geeft ~0 Pa. Het veld is waarschijnlijk een geschaalde solverincrement (warme start), niet de totale druk. Niet gebruikt; nog open.
+
+## Drie solvers, zelfde venster 0–1,8 s, d 0,034375 (Claude r71)
+De DualSPHysics-run is gestopt op 1,82 s. Hoogten: B en SPlisHSPlasH met dezelfde maat (`vergelijk.py` / `spheric02.js`); DualSPHysics met zijn eigen MeasureTool (`-elevation:0.5`, massadrempel), dus een andere operator. De gemeenschappelijke operator voor DualSPHysics volgt nog.
+
+| solver | hoogtefout H1/H2/H3/H4 | aankomst H3/H2 | drukimpuls 0,40–0,60 s P1–P4 | ms/frame |
+|---|---|---|---|---|
+| **B** (PBF 2×2, analytische doos, JS, 1 thread) | 44/7/23/2% | 0,250/0,400 | 98/73/50/23% (eigen vlakimpulsen) | 376 |
+| SPlisHSPlasH DFSPH (4 threads) | 38/24/32/3% | 0,268/0,401 | nog niet (uitlezing open) | 64 |
+| DualSPHysics mDBC (4 threads) | 61/26/15/3% (eigen maat) | 0,283/0,433 | 115/92/−1/−163% (MeasureTool) | ~24.000 |
+
+- **Kwaliteit:** bij deze grove resolutie haalt **geen** solver de grens van 20% overal, en alle drie komen te laat aan.
+- **Druk:** DualSPHysics heeft gefilterde pieken van 2× de meting (P1 16,5 tegen 8,2 kPa) en negatieve impulsen bij P3/P4. Dat is een bekend WCSPH-/interpolatieprobleem bij weinig deeltjes; de druk is dus bij geen solver betrouwbaar op deze resolutie.
+- **Snelheid op deze CPU:** DFSPH is het snelst; DualSPHysics zonder GPU is ~60× langzamer dan B.
+- Let op: de DualSPHysics-case moest ik aanpassen (binnenlagen van het obstakel, free-draw uit) en er zijn grensdeeltjes zonder normaal. Dit is niet de kwaliteit die DualSPHysics bij zijn eigen Dp = 0,008 haalt.
