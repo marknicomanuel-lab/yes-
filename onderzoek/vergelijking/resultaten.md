@@ -12,7 +12,9 @@ Machine: deze container, 4 cores Xeon 2,3 GHz (AVX-512), geen GPU. SPlisHSPlasH 
 
 - **Gelijke kwaliteit:** de hoogtefouten zijn bij beide gelijk. Ook de late aankomst is gedeeld, dus die is geen PBF-fout van ons maar een gemeenschappelijke eigenschap van SPH op deze resolutie (of van de meetdefinitie).
 - **Snelheid op de CPU:** de DFSPH-code in C++ is met 1 thread ~2,6× sneller dan onze JS-PBF, en met 4 threads ~6×.
-  - De SPlisHSPlasH-tijd bevat ook het uitlezen van de posities per frame in Python (14,7k × getPosition); gemeten overhead nog niet apart.
-  - Onze tijd meet alleen het stappen; dat de twee verschillend zijn afgebakend is nog niet gecorrigeerd.
+  - Het uitlezen van de posities in Python kost niets meetbaars: 200 tegen 202 ms per frame over 2 s met 1 thread, met en zonder uitlezen.
+  - Onze `tms` meet alleen het stappen, dus beide tijden zijn gelijk afgebakend.
+  - SPlisHSPlasH kiest zijn tijdstap adaptief (CFL 0,5, gemiddeld 3,6 ms, ~4,6 stappen per frame); wij gebruiken een vaste 2×8,3 ms.
+  - De snelste geldige tijdstap voor SPlisHSPlasH (grotere CFL) is nog niet gezocht, dus de 2,6× is een ondergrens van zijn voorsprong.
 - **Gevolg voor de onderzoeksvraag:** op de CPU is B niet sneller dan een klassieke solver. Een eventuele winst moet van de GPU komen (gpu.js). Daarvoor is een SPHERIC-scène op de GPU en echte hardware nodig.
 - Nog niet gedaan: druk in SPlisHSPlasH, meer resoluties, DualSPHysics, en het gelijktrekken van het deeltjesaantal.

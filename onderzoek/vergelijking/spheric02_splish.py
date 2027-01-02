@@ -27,6 +27,7 @@ def cb():  # na elke tijdstap (binnen run(), zodat de randsimulator is opgezet)
   sim = sph.Simulation.getCurrent(); fm = sim.getFluidModel(0); tm = sph.TimeManager.getCurrent()
   if state['n'] is None: state['n'] = fm.numActiveParticles(); state['t0'] = time.time(); print(f'SPlisHSPlasH {meth}: d {d}, {state["n"]} water, threads {os.environ.get("OMP_NUM_THREADS", "alle")}', flush=True)
   state['steps'] += 1
+  if tm.getTime() >= state['nxt'] - 1e-9 and os.environ.get('NOREAD'): state['rows'].append((tm.getTime(), {'H1': 0, 'H2': 0, 'H3': 0, 'H4': 0})); state['nxt'] += 1 / 60; return  # r70: overheadmeting zonder uitlezen
   if tm.getTime() >= state['nxt'] - 1e-9:
     X = np.array([fm.getPosition(i) for i in range(state['n'])]); state['rows'].append((tm.getTime(), heights(X))); state['nxt'] += 1 / 60
 FP = 0.05
