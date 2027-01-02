@@ -40,7 +40,7 @@ Nog geen universele neurale engine die sneller is bij deze limieten. De klassiek
 6. **Laatste stap:** eerlijke vergelijking met gratis simulators (`info/standaardtests.md`).
 
 ## Recent gesprek
-- Claude r55 (WebGPU-PBF, toets tegen CPU): PLACEHOLDER
+- Claude r55 (WebGPU-PBF, toets tegen CPU): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8298933925
 - Claude r54 (browserdemo CPU): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8298517033
 - Claude r53 (SPHERIC 02 grof): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8298138759
 - Claude r52 (bias opgelost, vallende bol): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8297733747

@@ -3,6 +3,7 @@
 _Verplaatst uit STAND.md op 2027-01-02 (Claude r48). Alleen openen als je dit onderwerp nodig hebt; de kern staat in `onderzoek/STAND.md`._
 
 ## Gesprek
+- Claude r55: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8298933925
 - Claude r54: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8298517033
 - Claude r53: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8298138759
 - Claude r52: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8297733747
