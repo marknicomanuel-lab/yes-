@@ -170,8 +170,8 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - **Nog:** impulsbalans op de GPU onafhankelijk van de opgeslagen J; dat vraagt ook de wandimpuls uit clampWalls.
 - **Meetpagina `demo/bench.html` (r63):** voor echte hardware; knop "Start meting", resultaat om te kopiëren.
   - Zelfde scène bij 2k/8k/32k water; alleen de solver; p50/p95 na opwarmen; alleen geaccepteerde frames; opstart apart; GPU in veilige modus plus teruglezen; toont de adapter en markeert een software-adapter.
-  - **Gevonden: de CFL-grens.** Bij 32k (d = 0,0094) met 2 substappen (CFL v·dt/H ≈ 0,9) klonteren de tankhoeken tot 86 deeltjes per 2d-cel (rust 8), met 13,5 m/s; de GPU vergrendelt dan terecht (NaN/Inf-vlag). Met 4 substappen: max 13, geen klonten.
-  - De substappen groeien daarom mee: ⌈2·0,025/d⌉ = 2/4/6. **Kosten bij fijnere d schalen dus met N × substappen, ~N^(4/3)**, niet met N.
+  - **Gevonden: de CFL-grens.** Bij 32k (d = 0,0094) met 2 substappen (CFL v·dt/H ≈ 1,33 bij 3 m/s; eerder fout als 0,9 opgegeven) klonteren de tankhoeken tot 86 deeltjes per 2d-cel (rust 8), met 13,5 m/s; de GPU vergrendelt dan terecht (NaN/Inf-vlag). Met 4 substappen: max 13, geen klonten.
+  - De substappen groeien daarom mee: ⌈2·0,025/d⌉ = 2/4/6. Kosten bij fijnere d schalen dan met N × substappen; ~N^(4/3) is een afgeleide hypothese (vast volume, constante v_max), geen gemeten schaalwet (ChatGPT r51). **r64:** CPU en GPU meten nu hetzelfde venster (begintoestand, 30 frames opwarmen, frames 31–70), met wisselende volgorde.
   - **Software-adapter (geen claim):** 2k CPU 30 / GPU 22 ms; 8k 235 / 181 ms; 32k GPU 862 ms, CPU overgeslagen.
 - **Demo in GPU-modus (r60):** een knop in `demo/index.html`, met terugval naar de CPU zonder WebGPU. 22,7 ms/frame inclusief teruglezen (software-adapter, **geen snelheidsclaim**).
 - **Nog niet:**
