@@ -66,7 +66,7 @@ const sensW = (yc, zc, dz) => { const R2 = H * H - dz * dz; if (R2 <= 0) return 
   return tot > 0 ? w.map(x => x / tot) : null; };
 if (ANA) SOL[0].probe = (f, i, Jn) => { if (f !== 1) return; const w = sensW(s.y[i], s.z[i], s.x[i] - box.x1); /* r66 (ChatGPT r53): werkelijke getekende afstand tot het vlak (kwadraat), niet max(0, …) */ if (w) for (let m = 0; m < 4; m++) Jsens[m] -= w[m] * Jn; };
 const nearestFront = (y, z) => front.reduce((b, [p, i]) => { const dd = Math.hypot(p[1] - y, p[2] - z); return dd < b[0] ? [dd, i] : b; }, [Infinity, -1])[1];
-const FTR = [], runup = [], rows = [], all = [], arrive = {}; let tms = 0, inBox = 0, frames = 0; // frames: expliciete teller (r58: tms/rows/6 was fout)
+const FACEV = [], FTR = [], runup = [], rows = [], all = [], arrive = {}; let tms = 0, inBox = 0, frames = 0; // frames: expliciete teller (r58: tms/rows/6 was fout)
 // r68 (ChatGPT r54): SETTLE=<s> laat de kolom eerst rusten achter een tijdelijke poort (hydrostatische begintoestand, zoals in het experiment), daarna snelheden op nul en poort weg.
 if (+process.env.SETTLE > 0) { let xmin = Infinity; for (let i = 0; i < nw; i++) xmin = Math.min(xmin, s.x[i]); const gate = { n: [1, 0, 0], o: xmin - d / 2 }; /* x ≥ poort */ walls.push(gate);
   for (let f = 0; f * FRAME_DT < +process.env.SETTLE; f++) { for (let k = 0; k < sub; k++) pbfStep(s, dt, P, stats); for (let i = 0; i < nw; i++) { s.vx[i] *= 0.5; s.vy[i] *= 0.5; s.vz[i] *= 0.5; } }
@@ -105,7 +105,10 @@ for (let f = 0; f * FRAME_DT < T; f++) {
   all.push([t, hs]); if ((f + 1) % 3 === 0) rows.push([t, hs]);
   // r66: oploop vlak vóór het voorvlak (x ∈ [x1, x1 + 2d], z = sensorkolom ± 0,05): hoogste verbonden water.
   { const ys = []; for (let i = 0; i < nw; i++) if (s.x[i] >= box.x1 && s.x[i] < box.x1 + 0.05 /* r68: vaste fysieke strook 5 cm, niet 2d */ && Math.abs(s.z[i] - sensZ) < 0.05) ys.push(s.y[i]); ys.sort((a, b) => a - b);
-    let top = 0; if (ys.length && ys[0] < 1.5 * d) { top = ys[0]; for (const y of ys) { if (y - top > 1.5 * d) break; top = y; } top += d / 2; } runup.push([t, top]); }
+    let top = 0; if (ys.length && ys[0] < 1.5 * d) { top = ys[0]; for (const y of ys) { if (y - top > 1.5 * d) break; top = y; } top += d / 2; } runup.push([t, top]);
+    /* r68: stroming vlak vóór het vlak bij P3/P4 (y 0,08–0,16): gemiddelde vx (naar het vlak < 0) en vy, aantal deeltjes */
+    let c = 0, vx = 0, vy = 0; for (let i = 0; i < nw; i++) if (s.x[i] >= box.x1 && s.x[i] < box.x1 + 0.05 && Math.abs(s.z[i] - sensZ) < 0.05 && s.y[i] > 0.08 && s.y[i] < 0.16) { c++; vx += s.vx[i]; vy += s.vy[i]; }
+    FACEV.push([t, c, c ? vx / c : 0, c ? vy / c : 0]); }
 }
 console.log(`beginvolume ${Vwater.toFixed(4)} m³ tegen ${Vtarget.toFixed(4)} (${(100 * (Vwater / Vtarget - 1)).toFixed(1)}%), kolom ${(Math.round(1.228 / d) * d).toFixed(4)} × ${(Math.round(0.55 / d) * d).toFixed(4)} m`);
 console.log(`SPHERIC 02 grof: d = ${d} m, ${nw} water + ${bnd.length} obstakeldeeltjes, koud PBF ${sub}×${ITS}, ω ${OMEGA}, ${(tms / frames).toFixed(0)} ms/frame (CPU, ${frames} frames)`);
@@ -155,4 +158,5 @@ for (let m = 0; m < 4; m++) {
     const is = Psens.filter(([u]) => u > 0.4 + 1e-9 && u <= 0.6 + 1e-9).reduce((a, [, P]) => a + P[m] * FRAME_DT, 0); IMP.push([is, ie]); }
   console.log(`P${m + 1} (y ${sensY[m]}): gefilterde piek sim ${(best[1] / 1000).toFixed(1)} kPa bij ${best[0].toFixed(2)} s, meting ${(bestE[1] / 1000).toFixed(1)} kPa bij ${bestE[0].toFixed(2)} s | na 1 s: RMS ${(Math.sqrt(se / cnt) / 1000).toFixed(2)} kPa bij gem. ${(me / cnt / 1000).toFixed(2)} kPa`);
 }
+console.log('stroming vóór het vlak bij P3/P4 (t, n, vx, vy m/s): ' + FACEV.filter(([t]) => t >= 0.42 && t <= 0.62).map(([t, c, a, b]) => `${t.toFixed(3)} ${c} ${a.toFixed(2)} ${b.toFixed(2)}`).join(' | '));
 if (T >= 0.6) console.log(`drukimpuls 0,40–0,60 s (Pa·s), sim / meting: ${IMP.map(([a, b], m) => `P${m + 1} ${a.toFixed(0)} / ${b.toFixed(0)} (${(100 * a / b).toFixed(0)}%)`).join(', ')}`);
