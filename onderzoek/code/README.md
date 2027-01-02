@@ -18,7 +18,7 @@ De code bestaat nu uit het **gedeelde toestandscontract**, een **CPU-referentie*
   - Grote lichamen krijgen hun eigen zoekstraal.
   - Botsingen van hashwaarden leveren geen dubbele paren op.
   - De paren staan in dezelfde volgorde als bij brute kracht, dus ook de simulatie is bitgelijk.
-- `test.js` — de juistheidstoetsen (36 stuks):
+- `test.js` — de juistheidstoetsen (38 stuks):
   - massa, impuls, en energie (kinetisch plus veer, na elke substep);
   - NaN in alle 16 arrays, en determinisme (elke array bitgelijk);
   - een geïsoleerde botsing: restitutie tegen theorie bij dt, dt/2 en dt/4;
@@ -40,7 +40,7 @@ De code bestaat nu uit het **gedeelde toestandscontract**, een **CPU-referentie*
     - normaal van het botsmoment → geen van beide.
 - `pava.js` — exacte referentie voor een geleide 1D-stapel: PAVA (isotone regressie) in O(N), met ongelijke stralen en massa's. XPBD met veel iteraties convergeert ernaartoe (toets 12).
 - `pbf.js` — eerste stap naar water: de Poly6- en Spiky-kernels, een eigen burenlijst binnen de kernelsteun H (los van de contactlijst), en de relatieve dichtheid Σ V·W. Toets 13: een rustend rooster geeft exact 1,009775.
-  - `pbfStep`: de drukcorrectie (Jacobi, impulsbehoudend, formule van ChatGPT r37), met een periodieke doos (minimum image), een vloer, een deterministische scheiding van samenvallende deeltjes, en een weigering van water zonder expliciet volume. Toets 14: de rust blijft rust, compressie verdwijnt met ≥ 2 iteraties, en de impuls blijft exact.
+  - `pbfStep`: de drukcorrectie (Jacobi, impulsbehoudend, formule van ChatGPT r37), met een periodieke doos (minimum image), een vloer, een deterministische scheiding van samenvallende deeltjes, en een weigering van water zonder expliciet volume. De dichtheidsmeting en de paarafstand gebruiken minimum-image, de snelheid de werkelijke verplaatsing. Met `omega` is er een globale relaxatiefactor. Toets 14: de rust blijft rust, compressie verdwijnt met ≥ 2 iteraties, en de impuls blijft exact.
 - `stack.js` — een stapel bollen op een vaste vloer onder zwaartekracht (stap 4a). Meet overlap (max en p95), inzakking, trillen en contactkrachten tegen N·m·g. Draai met `node stack.js 10` (of 20, 40).
 - `bench.js` — tijd van het zoeken naar buren bij 1k–20k deeltjes, inclusief het bouwen van het rooster, na opwarmen, met p95. Dit is alleen een vergelijking tussen varianten op de CPU.
 

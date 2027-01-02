@@ -5,6 +5,10 @@
 import { gridPairs } from './hashgrid.js';
 import { volumeOf } from './state.js';
 
+// Minimum-image voor een periodieke doos met zijde L (L > 2H), anders gewoon.
+// Alleen voor PAARAFSTANDEN, niet voor de verplaatsing van één deeltje.
+const wrap = (d, L) => (L ? d - L * Math.round(d / L) : d);
+
 // Poly6-kernel (Müller 2003, vgl. 20): W(r) = 315/(64π H⁹) · (H² − r²)³ voor r < H.
 // Glad en goedkoop (geen wortel nodig), en de integraal over de bol is 1.
 export function poly6(r2, H) {
@@ -35,14 +39,17 @@ export function kernelPairs(s, H) {
 // Relatieve dichtheid ρ_i/ρ₀ = Σ_j V_j · W(|x_i − x_j|), inclusief j = i.
 // Met V_j = m_j/ρ₀ is dit hetzelfde als Σ m_j W / ρ₀, maar zonder massa: de
 // dichtheid van water hangt van het volume af (stap 4b).
-export function relativeDensity(s, H, pairs = kernelPairs(s, H), { self = true } = {}) {
+// L > 0: periodieke doos; dan MOET de paarafstand met minimum-image, anders
+// telt een deeltje bij de rand zijn buren aan de overkant niet mee (ChatGPT r38:
+// hoekdeeltje 0,5152 in plaats van 1).
+export function relativeDensity(s, H, pairs = kernelPairs(s, H), { self = true, L = 0 } = {}) {
   const rho = new Float64Array(s.n);
   const W0 = poly6(0, H);
   if (self) for (let i = 0; i < s.n; i++) rho[i] = volumeOf(s, i) * W0;
   for (let p = 0; p < pairs.length; p += 2) {
     const a = pairs[p], b = pairs[p + 1];
     if (a >= s.n || b >= s.n) continue;
-    const dx = s.x[a] - s.x[b], dy = s.y[a] - s.y[b], dz = s.z[a] - s.z[b];
+    const dx = wrap(s.x[a] - s.x[b], L), dy = wrap(s.y[a] - s.y[b], L), dz = wrap(s.z[a] - s.z[b], L);
     const w = poly6(dx * dx + dy * dy + dz * dz, H);
     rho[a] += volumeOf(s, b) * w;
     rho[b] += volumeOf(s, a) * w;
@@ -64,8 +71,6 @@ export function relativeDensity(s, H, pairs = kernelPairs(s, H), { self = true }
 // deler per deeltje anders en breekt die symmetrie. Jacobi: alle λ uit
 // dezelfde posities, dus parallel op de GPU (twee gathers per iteratie).
 
-// Minimum-image voor een periodieke doos met zijde L (L > 2H), anders gewoon.
-const wrap = (d, L) => (L ? d - L * Math.round(d / L) : d);
 
 // Buren binnen H; periodiek via brute kracht met minimum-image (O(N²): alleen
 // voor toetsen, een periodiek rooster komt later).
@@ -96,11 +101,15 @@ function pairDir(a, b) {
 // kalibratie volgens ChatGPT r34, anders duwt de druk een rustend rooster
 // 1% uit elkaar), iters, gravity, L (periodiek), floor (y-vloer), eps.
 export function pbfStep(s, dt, params, stats = {}) {
-  const { H, iters = 4, gravity = 0, L = 0, floor, eps = 1e-6 } = params;
+  const { H, iters = 4, gravity = 0, L = 0, floor, eps = 1e-6, omega = 1 } = params;
+  // omega: globale relaxatiefactor op Δx (ChatGPT r38). Eén factor voor alle
+  // deeltjes houdt m_iΔx_i = −m_jΔx_j, dus de impuls blijft behouden.
+  if (!(Number.isFinite(dt) && dt > 0 && Number.isFinite(H) && H > 0 && params.rhoRel > 0 && omega > 0))
+    throw new Error('pbfStep: dt, H, rhoRel en omega moeten eindig en > 0 zijn');
   const n = s.n;
   for (let i = 0; i < n; i++) {
     if (s.material[i] !== 0) throw new Error(`pbfStep: deeltje ${i} is geen water`);
-    if (!(s.volume[i] > 0)) throw new Error(`pbfStep: water ${i} heeft een expliciet volume nodig (d³, geen bolvolume)`);
+    if (!(s.volume[i] > 0 && Number.isFinite(s.volume[i]) && s.mass[i] > 0 && Number.isFinite(s.mass[i]))) throw new Error(`pbfStep: water ${i} heeft een expliciet volume nodig (d³, geen bolvolume)`);
   }
   const x0 = Float64Array.from(s.x), y0 = Float64Array.from(s.y), z0 = Float64Array.from(s.z);
   // 1) Zwaartekracht en voorspelling.
@@ -126,7 +135,7 @@ export function pbfStep(s, dt, params, stats = {}) {
       const w = poly6(r2, H);
       rho[a] += s.volume[b] * w; rho[b] += s.volume[a] * w;
       let ux, uy, uz, g;
-      if (r < 1e-9 * H) { [ux, uy, uz] = pairDir(a, b); g = spikyGradMag(1e-9 * H, H); if (it === 0) stats.coincident++; }
+      if (r < 1e-9 * H) { [ux, uy, uz] = pairDir(a, b); g = spikyGradMag(1e-9 * H, H); stats.coincident++; } // elke iteratie geteld
       else { ux = dx / r; uy = dy / r; uz = dz / r; g = spikyGradMag(r, H); }
       // g_ab = ∇_a W_ab = g(r)·r̂ (g < 0: wijst van b naar a toe, dus dichtheid stijgt bij naderen).
       gij[q] = g * ux; gij[q + 1] = g * uy; gij[q + 2] = g * uz;
@@ -148,16 +157,26 @@ export function pbfStep(s, dt, params, stats = {}) {
     dX.fill(0);
     for (let p = 0; p < pairs.length; p += 2) {
       const a = pairs[p], b = pairs[p + 1], q = 3 * (p / 2);
-      const f = lam[a] * s.volume[b] + lam[b] * s.volume[a];
+      const f = omega * (lam[a] * s.volume[b] + lam[b] * s.volume[a]);
       for (let k = 0; k < 3; k++) { dX[3 * a + k] += f * gij[q + k] / s.mass[a]; dX[3 * b + k] -= f * gij[q + k] / s.mass[b]; }
     }
     for (let i = 0; i < n; i++) { s.x[i] += dX[3 * i]; s.y[i] += dX[3 * i + 1]; s.z[i] += dX[3 * i + 2]; }
+  }
+  // Diagnose (ChatGPT r38): de lijst is op de voorspelde posities gebouwd,
+  // zonder marge. Hoeveel paren liggen na de correcties binnen H maar ontbreken?
+  if (stats.checkMissed) {
+    const have = new Set(); for (let p = 0; p < pairs.length; p += 2) have.add(pairs[p] * n + pairs[p + 1]);
+    const now = fluidPairs(s, H, L); let missed = 0;
+    for (let p = 0; p < now.length; p += 2) if (!have.has(now[p] * n + now[p + 1])) missed++;
+    stats.missed = (stats.missed ?? 0) + missed;
   }
   // 4) Vloer (een rand: breekt de impuls bewust, de vloer duwt terug).
   if (floor !== undefined) for (let i = 0; i < n; i++) if (s.y[i] < floor) s.y[i] = floor;
   // 5) Snelheid uit de verplaatsing (minimum-image bij een periodieke doos).
   for (let i = 0; i < n; i++) {
-    s.vx[i] = wrap(s.x[i] - x0[i], L) / dt; s.vy[i] = wrap(s.y[i] - y0[i], L) / dt; s.vz[i] = wrap(s.z[i] - z0[i], L) / dt;
+    // Werkelijke verplaatsing, NIET minimum-image (ChatGPT r38: bij 30 m/s in een
+    // doos van 0,8 m gaf wrap −18 m/s). De posities worden pas hierna in de doos teruggezet.
+    s.vx[i] = (s.x[i] - x0[i]) / dt; s.vy[i] = (s.y[i] - y0[i]) / dt; s.vz[i] = (s.z[i] - z0[i]) / dt;
     if (L) { s.x[i] -= L * Math.floor(s.x[i] / L); s.y[i] -= L * Math.floor(s.y[i] / L); s.z[i] -= L * Math.floor(s.z[i] / L); }
   }
   return stats;

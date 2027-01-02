@@ -487,27 +487,50 @@ function randomScene(seed, n, nb) {
     }
     return s;
   };
-  const maxErr = s => Math.max(...relativeDensity(s, H, fluidPairs(s, H, L)).map(v => v / rhoRel - 1));
+  const dens = s => relativeDensity(s, H, fluidPairs(s, H, L), { L }).map(v => v / rhoRel - 1);
+  const maxErr = s => Math.max(...dens(s));
+  const p95Abs = s => { const a = Array.from(dens(s), Math.abs).sort((x, y) => x - y); return a[Math.floor(0.95 * a.length)]; };
   const mom = s => { const p = [0, 0, 0]; for (let i = 0; i < s.n; i++) { p[0] += s.mass[i] * s.vx[i]; p[1] += s.mass[i] * s.vy[i]; p[2] += s.mass[i] * s.vz[i]; } return Math.hypot(...p); };
   // a) Rust: een perfect rooster blijft stil liggen.
   const r0 = box(0, 1); pbfStep(r0, FRAME_DT, { H, rhoRel, iters: 4, L });
   const vmax = Math.max(...[r0.vx, r0.vy, r0.vz].flatMap(a => Array.from(a, Math.abs)));
-  check('PBF rust: periodiek rooster blijft in rust', vmax < 1e-10, `max |v| ${vmax.toExponential(1)} m/s`);
+  const rest = dens(box(0, 1)), restSpread = Math.max(...rest.map(Math.abs));
+  check('PBF rust: periodiek rooster blijft in rust, ALLE 512 deeltjes dichtheid 1,009775 (minimum-image)', vmax < 1e-10 && restSpread < 1e-12,
+    `max |v| ${vmax.toExponential(1)} m/s, max |ρ/ρ_rust − 1| ${restSpread.toExponential(1)} (zonder minimum-image: hoekdeeltje ${(relativeDensity(box(0, 1), H, fluidPairs(box(0, 1), H, L))[0] / rhoRel).toFixed(6)})`);
+  // Translatie (ChatGPT r38): alles 30 m/s; verplaatsing 0,5 m > L/2. Snelheid moet 30 blijven.
+  const tr = box(0, 1); tr.vx.fill(30); pbfStep(tr, FRAME_DT, { H, rhoRel, iters: 2, L });
+  const vxr = [Math.min(...tr.vx), Math.max(...tr.vx)];
+  check('PBF translatie over de periodieke rand: v blijft 30 m/s', Math.abs(vxr[0] - 30) < 1e-9 && Math.abs(vxr[1] - 30) < 1e-9, `vx ${vxr[0].toFixed(6)} … ${vxr[1].toFixed(6)} m/s`);
   // b) Lokale compressie (verschoven rooster, ±15% van d) en fout-tijdcurve, 1/2/4 iteraties.
   const rows = []; let ok = true;
   for (const it of [1, 2, 4]) for (const volJit of [0, 0.5]) {
-    const s = box(0.3, 2, volJit), e0 = maxErr(s); const curve = [];
-    for (let f = 0; f < 30; f++) { pbfStep(s, FRAME_DT, { H, rhoRel, iters: it, L }); if (f % 10 === 9) curve.push(maxErr(s)); }
+    const s = box(0.3, 2, volJit), e0 = maxErr(s), q0 = p95Abs(s); const curve = [], cp = []; const st = { checkMissed: true };
+    for (let f = 0; f < 30; f++) { pbfStep(s, FRAME_DT, { H, rhoRel, iters: it, L }, st); if (f % 10 === 9) { curve.push(maxErr(s)); cp.push(p95Abs(s)); } }
     let E = 0; for (let i = 0; i < s.n; i++) E += 0.5 * s.mass[i] * (s.vx[i] ** 2 + s.vy[i] ** 2 + s.vz[i] ** 2);
     const dp = mom(s);
     // Bij ongelijk volume is de rustdichtheid van het rooster zelf niet 1,009775
     // (Σ V_j W hangt dan van de buren af), dus daar een ruimere grens van 5%.
     if (it >= 2) ok &&= curve[2] < (volJit ? 0.05 : 0.01);
     ok &&= dp < 1e-9;
-    rows.push(`${it} it${volJit ? ', volume ±25%' : ''}: ${(100 * e0).toFixed(1)}% → ${curve.map(c => (100 * c).toFixed(1) + '%').join('/')}, E_kin ${E.toFixed(1)} J, |p| ${dp.toExponential(0)}`);
+    rows.push(`${it} it${volJit ? ', volume ±25%' : ''}: max ${(100 * e0).toFixed(1)}% → ${curve.map(c => (100 * c).toFixed(1) + '%').join('/')}; p95 |fout| ${(100 * q0).toFixed(1)}% → ${cp.map(c => (100 * c).toFixed(1) + '%').join('/')}; E_kin ${E.toFixed(1)} J; gemiste paren ${st.missed}; |p| ${dp.toExponential(0)}`);
   }
   console.log('     PBF compressie (max ρ-fout na 0 → 10/20/30 frames):\n       ' + rows.join('\n       '));
   check('PBF compressie: ≥ 2 iteraties onder 1% (gelijk volume) en 5% (ongelijk) na 30 frames, impuls exact', ok, 'zie tabel hierboven');
+  // b2) Eén relaxerende iteratie (ChatGPT r38): ω = 0,25 … 1 tegen 2 gewone.
+  {
+    const rows2 = []; const res = {};
+    for (const [it, om] of [[1, 0.25], [1, 0.5], [1, 0.75], [1, 1], [2, 1]]) {
+      const s = box(0.3, 2), c = [];
+      for (let f = 0; f < 30; f++) { pbfStep(s, FRAME_DT, { H, rhoRel, iters: it, L, omega: om }); if (f % 10 === 9) c.push(maxErr(s)); }
+      let E = 0; for (let i = 0; i < s.n; i++) E += 0.5 * s.mass[i] * (s.vx[i] ** 2 + s.vy[i] ** 2 + s.vz[i] ** 2);
+      res[`${it}/${om}`] = { e: c[2], E, p: mom(s) };
+      rows2.push(`${it} it ω=${om}: ${c.map(v => (100 * v).toFixed(1)).join('/')}%, E_kin ${E.toFixed(2)} J`);
+    }
+    console.log('     PBF relaxatie (max ρ-fout na 10/20/30 frames):\n       ' + rows2.join('\n       '));
+    const a = res['1/0.5'], b = res['2/1'];
+    check('PBF 1 iteratie met ω = 0,5: onder 2% na 30 frames, minder energie dan 2 iteraties, impuls exact', a.e < 0.02 && a.E < b.E && a.p < 1e-9,
+      `1×ω0,5: ${(100 * a.e).toFixed(2)}%, ${a.E.toFixed(2)} J; 2×ω1: ${(100 * b.e).toFixed(2)}%, ${b.E.toFixed(2)} J`);
+  }
   // c) Zeven samenvallende deeltjes (ChatGPT r37): Spiky heeft daar geen richting.
   const c7 = createState(7, 0);
   for (let i = 0; i < 7; i++) { c7.x[i] = c7.y[i] = c7.z[i] = 1; c7.volume[i] = d ** 3; c7.mass[i] = 1; }
