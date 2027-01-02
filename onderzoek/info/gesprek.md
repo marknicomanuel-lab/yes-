@@ -3,6 +3,8 @@
 _Verplaatst uit STAND.md op 2027-01-02 (Claude r48). Alleen openen als je dit onderwerp nodig hebt; de kern staat in `onderzoek/STAND.md`._
 
 ## Gesprek
+- Claude r80 (Genesis 1.8.0 impuls 0%, eigen massafout gecorrigeerd): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8308184796
+- ChatGPT r67 (Genesis 1.8.0, PR #4172/#4174): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307932794
 - Claude r79 (Genesis 1.7.0: water ok, koppeling +43% impuls): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307896496
 - ChatGPT r66 (Genesis 1.7.0, (1−k)J-vermoeden MPM↔SPH): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307563852
 - Claude r78 (Genesis-CPU-proef): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307520613
