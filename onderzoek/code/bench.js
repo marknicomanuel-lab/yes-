@@ -35,3 +35,47 @@ for (const n of [1000, 5000, 20000]) {
   const bf = n <= 5000 ? time(() => bruteForcePairs(s), 10, 2).p95.toFixed(1) + ' ms' : 'overgeslagen';
   console.log(`${String(n).padEnd(7)} | ${bf.padEnd(16)} | ${g.med.toFixed(2).padStart(8)} ms      | ${g.p95.toFixed(2).padStart(8)} ms  | ${gridPairs(s).length / 2}`);
 }
+
+// ---------------------------------------------------------------------------
+// Substeps × iteraties (ChatGPT r29/r30), zelfde scène en fysieke tijd (2 s),
+// zonder zwaartekracht: 300 deeltjes en 3 zware bollen die erin vallen.
+// XPBD krijgt e = 0,907, gelijk aan de DEM-restitutie (Schwager & Pöschel), zodat de
+// energie vergelijkbaar is. Beide gebruiken de hashgrid voor het zoeken van buren.
+// Tijd per frame inclusief swept zoekstap en rooster. Alleen CPU-vergelijking.
+import { createState as cs, FRAME_DT } from './state.js';
+import { step as demStep, totalMomentum, kineticEnergy } from './reference.js';
+import { xpbdStep } from './xpbd.js';
+function mixed() {
+  const r = rng(42), s = cs(300, 3);
+  for (let i = 0; i < 300; i++) {
+    s.x[i] = 0.12 * (i % 7) + 0.01 * r(); s.y[i] = 0.12 * (Math.floor(i / 7) % 7) + 0.01 * r(); s.z[i] = 0.12 * Math.floor(i / 49) + 0.01 * r();
+    s.vx[i] = r() - 0.5; s.vy[i] = r() - 0.5; s.vz[i] = r() - 0.5; s.radius[i] = 0.03; s.mass[i] = i % 2 ? 1.6 : 1;
+  }
+  for (let b = 0; b < 3; b++) { s.bx[b] = 0.15 + 0.25 * b; s.by[b] = 1.1; s.bz[b] = 0.4; s.bvy[b] = -2; s.bradius[b] = 0.1; s.bmass[b] = 50; }
+  return s;
+}
+function maxOverlap(s) {
+  let m = 0;
+  const N = s.n + s.nb, P = id => id < s.n ? [s.x[id], s.y[id], s.z[id], s.radius[id]] : [s.bx[id - s.n], s.by[id - s.n], s.bz[id - s.n], s.bradius[id - s.n]];
+  for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) {
+    const A = P(a), B = P(b), o = A[3] + B[3] - Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]);
+    if (o > m) m = o;
+  }
+  return m;
+}
+console.log('\nmethode            | ms/frame mediaan | p95   | max overlap/diameter | E eind/start | impulsdrift');
+const configs = [['DEM 20 substeps', null], ['XPBD 1×4', [1, 4]], ['XPBD 2×2', [2, 2]], ['XPBD 4×1', [4, 1]], ['XPBD 4×4', [4, 4]], ['XPBD 20×1', [20, 1]]];
+for (const [name, cfg] of configs) {
+  const s = mixed(), p0 = totalMomentum(s), E0 = kineticEnergy(s), M = 300 * 1.3 + 150;
+  const t = []; let ov = 0;
+  for (let f = 0; f < 120; f++) {
+    const a = performance.now();
+    if (cfg) xpbdStep(s, FRAME_DT, cfg[0], cfg[1], { e: 0.907 });
+    else for (let k = 0; k < 20; k++) demStep(s, FRAME_DT / 20, { k: 2e5, c: 20, gravity: 0 }, gridPairs(s));
+    t.push(performance.now() - a);
+    if (f % 10 === 9) ov = Math.max(ov, maxOverlap(s)); // meten buiten de tijd
+  }
+  t.sort((a, b) => a - b);
+  const p1 = totalMomentum(s), dp = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]) / M;
+  console.log(`${name.padEnd(18)} | ${t[60].toFixed(2).padStart(8)} ms      | ${t[113].toFixed(2).padStart(5)} | ${(100 * ov / 0.06).toFixed(1).padStart(8)}%            | ${(kineticEnergy(s) / E0).toFixed(3).padStart(8)}     | ${dp.toExponential(1)}`);
+}

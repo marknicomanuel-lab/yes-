@@ -8,6 +8,7 @@ import {
 } from './reference.js';
 import { gridPairs } from './hashgrid.js';
 import { ccdStep } from './ccd.js';
+import { xpbdStep } from './xpbd.js';
 
 import { rng } from './test-rng.js';
 
@@ -247,6 +248,87 @@ function randomScene(seed, n, nb) {
   const q1 = totalMomentum(t);
   check('CCD: scherende botsing, impuls in x en y exact', Math.abs(q1[0] - q0[0]) < 1e-12 && Math.abs(q1[1] - q0[1]) < 1e-12,
     `p = (${q1[0].toFixed(6)}, ${q1[1].toFixed(6)})`);
+}
+
+// ---------------------------------------------------------------------------
+// 9) CCD-randgevallen (ChatGPT r31).
+{
+  // Exact raken telt niet als startoverlap; een scheidende overlap wel.
+  const a = createState(2, 0);
+  for (let i = 0; i < 2; i++) { a.radius[i] = 0.03; a.mass[i] = 1; }
+  a.x[1] = 0.06;                       // precies rakend
+  const r0 = ccdStep(a, FRAME_DT, 1);
+  const b = createState(2, 0);
+  for (let i = 0; i < 2; i++) { b.radius[i] = 0.03; b.mass[i] = 1; }
+  b.x[1] = 0.05; b.vx[1] = 1;          // overlap, maar al uit elkaar bewegend
+  const r1 = ccdStep(b, FRAME_DT, 1);
+  check('CCD: exact raken ≠ startoverlap; scheidende overlap wordt wel geteld', r0.startOverlaps === 0 && r1.startOverlaps === 1,
+    `rakend ${r0.startOverlaps}, scheidend ${r1.startOverlaps}`);
+  let threw = 0;
+  for (const [dt, e] of [[NaN, 1], [FRAME_DT, 1.5], [FRAME_DT, -0.1]]) { try { ccdStep(createState(1, 0), dt, e); } catch { threw++; } }
+  check('CCD: ongeldige dt of e geweigerd', threw === 3, `${threw}/3 geweigerd`);
+  // Permutatie: twee bollen raken een middelste TEGELIJK van twee kanten.
+  // Een sequentiële referentie is dan niet uniek; we meten hoe groot het verschil is.
+  const sim = order => {
+    const s = createState(3, 0);
+    const xs = [-0.2, 0, 0.2], vs = [10, 0, -10];
+    const ms = [1, 2, 3]; // ongelijke massa's: bij gelijke massa's verbergt symmetrie het effect
+    order.forEach((o, i) => { s.x[i] = xs[o]; s.vx[i] = vs[o]; s.radius[i] = 0.03; s.mass[i] = ms[o]; });
+    const p0 = totalMomentum(s)[0], E0 = kineticEnergy(s);
+    ccdStep(s, FRAME_DT, 1);
+    const out = []; order.forEach((o, i) => { out[o] = s.vx[i]; });
+    return { v: out, dp: Math.abs(totalMomentum(s)[0] - p0), dE: Math.abs(kineticEnergy(s) - E0) };
+  };
+  const A1 = sim([0, 1, 2]), A2 = sim([2, 1, 0]);
+  const diff = Math.max(...A1.v.map((v, i) => Math.abs(v - A2.v[i])));
+  check('CCD: gelijktijdige botsing behoudt impuls en energie bij elke volgorde', Math.max(A1.dp, A2.dp) < 1e-12 && Math.max(A1.dE, A2.dE) < 1e-9,
+    `snelheden ${A1.v.map(v => v.toFixed(2))} tegen ${A2.v.map(v => v.toFixed(2))}; max verschil ${diff.toFixed(2)} m/s (volgorde-afhankelijk: ${diff > 1e-9 ? 'ja' : 'nee'})`);
+}
+
+// ---------------------------------------------------------------------------
+// 10) XPBD (xpbd.js) tegen de CCD-referentie, bij 40 m/s in ÉÉN substep.
+{
+  const mk = () => {
+    const s = createState(1, 1);
+    s.x[0] = -0.2; s.vx[0] = 40; s.mass[0] = 1; s.radius[0] = 0.03;
+    s.bx[0] = 0; s.bmass[0] = 50; s.bradius[0] = 0.1;
+    return s;
+  };
+  const miss = () => { // rakelings voorbij: 0,07 m naast elkaar, nodig 0,06
+    const s = createState(2, 0);
+    s.x[0] = -0.3; s.y[0] = 0.07; s.vx[0] = 40;
+    for (let i = 0; i < 2; i++) { s.radius[i] = 0.03; s.mass[i] = 1; }
+    return s;
+  };
+  const rows = [];
+  for (const normal of ['recompute', 'fixed', 'toi']) {
+    const h = mk(); xpbdStep(h, FRAME_DT, 1, 1, { e: 1, normal });
+    const m = miss(); xpbdStep(m, FRAME_DT, 1, 1, { e: 1, normal });
+    rows.push(`${normal}: ${h.x[0] > h.bx[0] ? 'TUNNELT' : 'e=' + ((h.bvx[0] - h.vx[0]) / 40).toFixed(3)}, spookbotsing ${Math.abs(m.vx[1]) > 1e-9 ? m.vx[1].toFixed(1) + ' m/s' : 'nee'}`);
+  }
+  console.log(`     normaalkeuze bij 1 substep × 1 iteratie: ${rows.join(' | ')}`);
+  let ok = true, det = [];
+  for (const e of [1, 0.5, 0]) {
+    const s = mk(); const p0 = totalMomentum(s)[0]; const st = {};
+    for (let f = 0; f < 3; f++) xpbdStep(s, FRAME_DT, 1, 1, { e }, st);
+    const eM = (s.bvx[0] - s.vx[0]) / 40;
+    ok &&= s.x[0] < s.bx[0] && Math.abs(eM - e) < 1e-9 && Math.abs(totalMomentum(s)[0] - p0) < 1e-12 && st.maxPen < 1e-12;
+    det.push(`e=${e}→${eM.toFixed(4)}`);
+  }
+  const m = miss(); xpbdStep(m, FRAME_DT, 1, 1, { e: 1 });
+  check("XPBD ('toi'): 40 m/s in 1 substep × 1 iteratie: geen tunneling/penetratie, restitutie en impuls exact, geen spookbotsing",
+    ok && m.vx[1] === 0 && m.vy[0] === 0, det.join(', '));
+  // Ketting: XPBD lost gelijktijdig op, CCD sequentieel; vergelijk de uitkomst.
+  const chain = (f) => {
+    const s = createState(3, 0);
+    for (let i = 0; i < 3; i++) { s.x[i] = [-0.5, 0, 0.0601][i]; s.radius[i] = 0.03; s.mass[i] = 1; }
+    s.vx[0] = 40; const p0 = totalMomentum(s)[0], E0 = kineticEnergy(s);
+    f(s); return { v: Array.from(s.vx), dp: Math.abs(totalMomentum(s)[0] - p0), Er: kineticEnergy(s) / E0 };
+  };
+  const cc = chain(s => ccdStep(s, FRAME_DT, 1));
+  const xc = chain(s => { for (let k = 0; k < 2; k++) xpbdStep(s, FRAME_DT, 4, 4, { e: 1 }); });
+  check('XPBD: kettingbotsing behoudt impuls', xc.dp < 1e-12,
+    `CCD ${cc.v.map(v => v.toFixed(2))} (E ${cc.Er.toFixed(3)}), XPBD 4×4 ${xc.v.map(v => v.toFixed(2))} (E ${xc.Er.toFixed(3)})`);
 }
 
 process.exit(fail ? 1 : 0);

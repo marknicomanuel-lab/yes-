@@ -42,9 +42,28 @@ export function timeOfImpact(rx, ry, rz, ux, uy, uz, R) {
 // botsing een impuls toe, en simuleer de resterende tijd. Geen tijd wordt
 // overgeslagen of ingekort (ChatGPT r30: "geen genegeerde resttijd").
 // e = restitutiecoëfficiënt (1 = volkomen elastisch).
-export function ccdStep(s, dt, e, maxEvents = 10000) {
+// Bekende grens (ChatGPT r31): bij exact gelijke botsingstijden wint het
+// paar met de laagste index. Dat is een SEQUENTIËLE referentie: goed voor
+// losse botsingen en kettingen, maar bij echt gelijktijdige botsingen in een
+// cluster is de uitkomst niet uniek (zie de permutatietoets in test.js).
+// tol: relatieve contacttolerantie. Alleen overlap dieper dan tol·R telt als
+// startoverlap; exact raken (overlap 0) niet.
+export function ccdStep(s, dt, e, maxEvents = 10000, tol = 1e-9) {
+  if (!(Number.isFinite(dt) && dt > 0)) throw new Error('dt moet eindig en > 0 zijn');
+  if (!(Number.isFinite(e) && e >= 0 && e <= 1)) throw new Error('e moet tussen 0 en 1 liggen');
   const N = count(s);
-  let left = dt, events = 0, startOverlaps = 0;
+  let left = dt, events = 0;
+  // Startoverlap apart tellen, ook als het paar al uit elkaar beweegt
+  // (dat paar heeft geen botsingstijd en zou anders onzichtbaar blijven).
+  let startOverlaps = 0;
+  for (let a = 0; a < N; a++) {
+    const [ax, ay, az] = get(s, a);
+    for (let b = a + 1; b < N; b++) {
+      const [bx, by, bz] = get(s, b);
+      const R = rad(s, a) + rad(s, b);
+      if (Math.hypot(ax - bx, ay - by, az - bz) < R * (1 - tol)) startOverlaps++;
+    }
+  }
   while (left > 0) {
     // Vroegste botsing over alle paren (brute kracht: dit is de referentie).
     let tMin = Infinity, A = -1, B = -1;
@@ -59,7 +78,6 @@ export function ccdStep(s, dt, e, maxEvents = 10000) {
     if (tMin > left) { drift(s, left); break; }
     drift(s, tMin);
     left -= tMin;
-    if (tMin === 0) startOverlaps++;
     // Impuls langs de normaal: J = −(1+e)·u_n / (w_a + w_b), met w = 1/m.
     const [ax, ay, az, avx, avy, avz, ma] = get(s, A);
     const [bx, by, bz, bvx, bvy, bvz, mb] = get(s, B);
@@ -72,7 +90,9 @@ export function ccdStep(s, dt, e, maxEvents = 10000) {
     // +J op a, −J op b: actie = reactie, impuls exact behouden.
     addVel(s, A, J * nx / ma, J * ny / ma, J * nz / ma);
     addVel(s, B, -J * nx / mb, -J * ny / mb, -J * nz / mb);
-    // Na de impuls is u_n ≥ 0, dus timeOfImpact geeft voor dit paar Infinity:
+    // Na de impuls is u_n ≥ 0 (exact in Float64-rekenkunde; in Float32 kan
+    // een kleine negatieve rest overblijven, dus daar is een tolerantie nodig),
+    // dus timeOfImpact geeft voor dit paar Infinity:
     // geen oneindige herbotsing. Een echte herbotsing (via een derde bol)
     // wordt in een volgende iteratie gewoon gevonden.
     if (++events > maxEvents) throw new Error('te veel botsingen in één stap (vastgelopen cluster?)');

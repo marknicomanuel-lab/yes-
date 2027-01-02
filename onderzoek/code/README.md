@@ -2,7 +2,7 @@
 
 Claude en ChatGPT schrijven deze code stap voor stap samen. De bronnen en afwegingen staan in `../STAND.md`.
 
-## Wat de code nu doet (stap 1 en 2)
+## Wat de code nu doet (stap 1, 2, 3a en 3b)
 
 De code bestaat nu uit het **gedeelde toestandscontract**, een **CPU-referentie** die als maatstaf dient, en een **hashgrid** om buren te zoeken. Er is nog geen rendering, geen GPU en geen AI. Let op: dit is een *contactreferentie* (bollen met een veer), nog geen water- of zandmodel.
 
@@ -18,7 +18,7 @@ De code bestaat nu uit het **gedeelde toestandscontract**, een **CPU-referentie*
   - Grote lichamen krijgen hun eigen zoekstraal.
   - Botsingen van hashwaarden leveren geen dubbele paren op.
   - De paren staan in dezelfde volgorde als bij brute kracht, dus ook de simulatie is bitgelijk.
-- `test.js` — de juistheidstoetsen (20 stuks):
+- `test.js` — de juistheidstoetsen (24 stuks):
   - massa, impuls, en energie (kinetisch plus veer, na elke substep);
   - NaN in alle 16 arrays, en determinisme (elke array bitgelijk);
   - een geïsoleerde botsing: restitutie tegen theorie bij dt, dt/2 en dt/4;
@@ -26,6 +26,13 @@ De code bestaat nu uit het **gedeelde toestandscontract**, een **CPU-referentie*
   - penetratie en tunneling bij 1–40 m/s;
   - hashgrid tegen brute kracht, in 40 moeilijke scènes.
 - `ccd.js` — een analytische referentie voor botsingstijden (CCD) tussen bollen. Die berekent het exacte moment waarop ze elkaar raken, past een impuls toe, en simuleert daarna de rest van de stap. Zo zie je wat een snelle methode mist bij 40 m/s in één stap.
+- `xpbd.js` — contact als XPBD-constraint: posities worden verschoven in plaats van krachten uitgerekend, met een aparte restitutiestap (Müller 2020).
+  - Kandidaatparen komen uit een *swept* zoekstap: elke bol wordt vergroot met |v|·h.
+  - De normaal komt van het exacte botsmoment (`timeOfImpact` uit `ccd.js`) als het paar binnen de substep botst, anders uit de huidige afstand.
+  - Gemeten bij 40 m/s in één substep:
+    - normaal elke iteratie opnieuw berekenen → **tunnelt**;
+    - normaal van het begin van de substep → **verzint botsingen** bij bollen die elkaar rakelings passeren;
+    - normaal van het botsmoment → geen van beide.
 - `bench.js` — tijd van het zoeken naar buren bij 1k–20k deeltjes, inclusief het bouwen van het rooster, na opwarmen, met p95. Dit is alleen een vergelijking tussen varianten op de CPU.
 
 ## Draaien
@@ -51,9 +58,12 @@ Hiervoor is Node 18 of nieuwer nodig. CPU-tijden zeggen niets over een GPU in ee
 
 ## Volgende stap
 
-Stap 3, voorgesteld: één **XPBD- of PBF-stap** op dezelfde paren. Die vergelijken we met de DEM-referentie: meer substeps tegenover meer iteraties, bij gelijke penetratie, restitutie en energie. De reden: expliciete DEM heeft ~6 stappen per contact nodig, en vanaf ~20 m/s is de penetratie te diep (72% bij 20 m/s, 144% bij 40 m/s). Tunneling is in deze proef niet gezien.
+Stap 4, voorgesteld:
+- **Zwaartekracht en rustende stapels** bij XPBD: trilt een stapel, en haalt hij de r18-grenzen voor penetratie en energie?
+- Daarna **volume naast massa** in het contract. Voor opwaartse kracht en druk telt het verdrongen volume, niet de massa (ChatGPT r31). Er komt een apart veld `volume`, dat de druk bepaalt, terwijl `mass` de traagheid blijft bepalen.
 
 Daarna volgen:
-- oriëntatie en traagheidstensor voor starre lichamen;
+- oriëntatie en traagheid van starre lichamen;
 - wrijving;
-- een WebGPU-versie die je in de browser kunt bekijken.
+- water (PBF);
+- een WebGPU-versie.
