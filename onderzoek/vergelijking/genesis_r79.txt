@@ -1,0 +1,10 @@
+== SUB=10
+  1.0 s sim in 184.0 s wandtijd = 184.0 s per sim-s (368.1 ms/stap, 3067 ms per frame van 1/60 s)
+  zwaartepunt z 0.160 → 0.024 m, x-bereik 0.000–1.000, v p50/p95/max 0.115/0.304/0.355 m/s, NaN 0
+  volume: N·ps³ = 0.0383 m³; verwachte diepte over 1,0 × 0,4 m (V0 = 0,8·ps³) 0.077 m; gemeten diepte (p99 + ps/2, x 0,4–0,6) 0.068 m (89%)
+  z p1/p50/p99 0.0000/0.0231/0.0723 m; z < ps/2: 1800; y-bereik 0.000–0.400; dichtste buur p1/p50 0.00/0.73 ps
+== TANK=star SUB=4
+  1.0 s sim in 73.5 s wandtijd = 73.5 s per sim-s (147.1 ms/stap, 1225 ms per frame van 1/60 s)
+  zwaartepunt z 0.160 → 0.014 m, x-bereik -0.072–1.097, v p50/p95/max 0.020/0.085/0.193 m/s, NaN 0
+  volume: N·ps³ = 0.0383 m³; verwachte diepte over 1,0 × 0,4 m (V0 = 0,8·ps³) 0.077 m; gemeten diepte (p99 + ps/2, x 0,4–0,6) 0.047 m (61%)
+  z p1/p50/p99 -0.0021/0.0004/0.0461 m; z < ps/2: 2455; y-bereik -0.081–0.481; dichtste buur p1/p50 0.05/0.70 ps

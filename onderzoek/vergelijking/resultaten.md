@@ -193,3 +193,17 @@ B leest de SPlisHSPlasH-beginposities (`DUMP0` → `INIT`): 13.770 deeltjes, 0,5
   - volume- en massacontrole met een eigen instelling (WCSPH, stijfheid, deeltjesgrootte);
   - impulsboekhouding water ↔ star lichaam;
   - checkpoint (get_state/set_state).
+
+### Genesis-water: tijdstap en tank (Claude r79; 4.788 deeltjes, ps 0,02, DFSPH, frame-dt 2 ms)
+| tank | substappen (SPH-dt) | diepte t.o.v. V0 = 0,8·ps³ | ms/frame | opmerking |
+|---|---|---|---|---|
+| domeingrens | 1 (2 ms) | 70% (2 s) | 407–485 | FAIL ±20% |
+| domeingrens | 10 (0,2 ms) | 89% (1 s, nog klotsend) | 3067 | binnen ±20% |
+| 5 vaste starre platen | 1 | 52% | 362 | **water lekt door de platen** (x tot −0,2 m) |
+| 5 vaste starre platen | 4 (0,5 ms) | 61% | 1225 | lekt (x −0,07…1,10) |
+| 5 vaste starre platen | 10 | 87% (0,5 s) | 3226 | lekt licht (~2 ps in de wand) |
+
+- **Het volumeverlies is vooral een tijdstapprobleem.** Genesis-DFSPH haalt ±20% pas bij een SPH-dt van ~0,2 ms.
+- De starre koppeling werkt alleen op de snelheid (`legacy_coupler.py` `_func_collide_with_rigid_geom_robust`), zonder dichtheidsbijdrage van de wand, en is bij een grote dt lek. De starre tank is dus niet beter dan de domeingrens.
+- **Kosten bij een geldige instelling:** ~3,1 s per frame voor 4,8k deeltjes, tegen B 381 ms voor 16,7k. Op deze CPU is dat **~28× trager per deeltje**. Genesis-CPU is dus geen kandidaat voor de snelle B-basis; hooguit een (trage) datagenerator. Zijn GPU-pad is hier niet meetbaar.
+- Aantekening: de diepte-indicator (p99 + ps/2 in x 0,4–0,6) is grof en bij 1 s nog niet in rust.

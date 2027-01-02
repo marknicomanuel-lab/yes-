@@ -10,11 +10,14 @@ gs.init(backend=gs.cpu, logging_level='warning', seed=0)
 dt = 2e-3
 def to_np(x): return x.detach().cpu().numpy() if hasattr(x, 'detach') else np.asarray(x)
 if case in ('water', 'star'):
-  scene = gs.Scene(sim_options=gs.options.SimOptions(dt=dt, substeps=1 if case == 'water' else 10),
-                   sph_options=gs.options.SPHOptions(lower_bound=(0.0, 0.0, 0.0), upper_bound=(1.0, 0.4, 0.8), particle_size=ps, pressure_solver=__import__('os').environ.get('PSOLVER', 'DFSPH')),
+  scene = gs.Scene(sim_options=gs.options.SimOptions(dt=dt, substeps=int(__import__('os').environ.get('SUB', 1 if case == 'water' else 10))),
+                   sph_options=gs.options.SPHOptions(lower_bound=(-0.2, -0.2, -0.2) if __import__('os').environ.get('TANK') == 'star' else (0.0, 0.0, 0.0), upper_bound=(1.2, 0.6, 1.0) if __import__('os').environ.get('TANK') == 'star' else (1.0, 0.4, 0.8), particle_size=ps, pressure_solver=__import__('os').environ.get('PSOLVER', 'DFSPH')),
                    show_viewer=False)
   fluid = scene.add_entity(morph=gs.morphs.Box(lower=(0.0 + ps, 0.0 + ps, 0.0 + ps), upper=(0.4, 0.4 - ps, 0.3)), material=gs.materials.SPH.Liquid())
   body = None
+  if case == 'water' and __import__('os').environ.get('TANK') == 'star':  # r79: tank als vaste starre platen (bodem + 4 wanden) met SPH-koppeling; domein ruimer
+    for pos, size in [((0.5, 0.2, -0.05), (1.2, 0.6, 0.1)), ((-0.05, 0.2, 0.4), (0.1, 0.6, 0.8)), ((1.05, 0.2, 0.4), (0.1, 0.6, 0.8)), ((0.5, -0.05, 0.4), (1.2, 0.1, 0.8)), ((0.5, 0.45, 0.4), (1.2, 0.1, 0.8))]:
+      scene.add_entity(morph=gs.morphs.Box(pos=pos, size=size, fixed=True), material=gs.materials.Rigid())
   if case == 'star':
     scene.add_entity(morph=gs.morphs.Plane())
     body = scene.add_entity(morph=gs.morphs.Box(pos=(0.7, 0.2, 0.08), size=(0.1, 0.1, 0.1)), material=gs.materials.Rigid(rho=500))
@@ -45,7 +48,7 @@ print(f'  {T} s sim in {wall:.1f} s wandtijd = {wall / T:.1f} s per sim-s ({1000
 print(f'  zwaartepunt z {z0:.3f} → {x[:, 2].mean():.3f} m, x-bereik {x[:, 0].min():.3f}–{x[:, 0].max():.3f}, v p50/p95/max {np.median(sp):.3f}/{np.percentile(sp, 95):.3f}/{sp.max():.3f} m/s, NaN {int(np.isnan(x).sum())}')
 if case == 'water':  # r78: volumecontrole na bezinken: waterdiepte in het midden (x 0,4–0,6) tegen de verwachte diepte N·ps³ / bodemoppervlak
   m = (x[:, 0] > 0.4) & (x[:, 0] < 0.6); top = np.percentile(x[m, 2], 99) + ps / 2 if m.any() else float('nan')
-  print(f'  volume: N·ps³ = {n * ps ** 3:.4f} m³; verwachte diepte over 1,0 × 0,4 m {n * ps ** 3 / 0.4:.3f} m; gemeten diepte (p99 + ps/2, x 0,4–0,6) {top:.3f} m ({100 * top / (n * ps ** 3 / 0.4):.0f}%)')
+  print(f'  volume: N·ps³ = {n * ps ** 3:.4f} m³; verwachte diepte over 1,0 × 0,4 m (V0 = 0,8·ps³) {0.8 * n * ps ** 3 / 0.4:.3f} m; gemeten diepte (p99 + ps/2, x 0,4–0,6) {top:.3f} m ({100 * top / (0.8 * n * ps ** 3 / 0.4):.0f}%)')
 if case == 'water':  # r78: diagnose van het volumeverlies: z-kwantielen, deeltjes op de bodem, kleinste onderlinge afstand
   from scipy.spatial import cKDTree
   dd, _ = cKDTree(x).query(x, k=2)
