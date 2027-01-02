@@ -10,7 +10,7 @@ import { gridPairs } from './hashgrid.js';
 import { ccdStep } from './ccd.js';
 import { xpbdStep } from './xpbd.js';
 import { pavaStack } from './pava.js';
-import { relativeDensity, kernelPairs, poly6, pbfStep, fluidPairs } from './pbf.js';
+import { relativeDensity, kernelPairs, poly6, pbfStep, fluidPairs, wallPhi, wallDensity } from './pbf.js';
 import { volumeOf, buoyancy, submergedSphereVolume } from './state.js';
 
 import { rng } from './test-rng.js';
@@ -559,6 +559,24 @@ function randomScene(seed, n, nb) {
     }
     console.log('     PBF duplicaten (ongelijke massa):\n       ' + rows.join('\n       '));
     check('PBF 2–7 samenvallende deeltjes: altijd gescheiden (ook bij C < 0), impuls 0', ok, 'zie tabel hierboven');
+  }
+  // d) Hoeken (ChatGPT r40): som van halfruimtes telt dubbel; inclusie-exclusie
+  //    tegen een onafhankelijk fijn ghost-orakel (kubusjes van H/24 achter de wanden).
+  {
+    const w3 = [{ n: [1, 0, 0], o: 0 }, { n: [0, 1, 0], o: 0 }, { n: [0, 0, 1], o: 0 }];
+    const oracle = (px, py, pz) => { const h = H / 24; let v = 0;
+      for (let x = -H + h / 2; x < H + px; x += h) for (let y = -H + h / 2; y < H + py; y += h) for (let z = -H + h / 2; z < H + pz; z += h) {
+        if (x >= 0 && y >= 0 && z >= 0) continue; // alleen achter minstens één wand
+        v += poly6((x - px) ** 2 + (y - py) ** 2 + (z - pz) ** 2, H) * h ** 3; }
+      return v; };
+    let worst = 0, sumErr = 0; const rows = [];
+    for (const [px, py, pz] of [[H / 4, H / 4, H / 4], [0, 0, 0], [0.3 * H, 0.7 * H, 0.1 * H], [0.5 * H, 0.5 * H, 2 * H], [0.9 * H, 0.05 * H, 0.4 * H]]) {
+      const ie = wallDensity(px, py, pz, w3, H).v, naive = w3.reduce((t, { n, o }) => t + wallPhi(n[0] * px + n[1] * py + n[2] * pz - o, H), 0), or = oracle(px, py, pz);
+      worst = Math.max(worst, Math.abs(ie - or)); sumErr = Math.max(sumErr, Math.abs(naive - or));
+      rows.push(`(${(px / H).toFixed(2)},${(py / H).toFixed(2)},${(pz / H).toFixed(2)})H: orakel ${or.toFixed(4)}, incl-excl ${ie.toFixed(4)}, som ${naive.toFixed(4)}`);
+    }
+    console.log('     Hoekdichtheid:\n       ' + rows.join('\n       '));
+    check('Wanden: inclusie-exclusie klopt met ghost-orakel bij hoeken (som van halfruimtes niet)', worst < 5e-3 && sumErr > 0.1, `max fout incl-excl ${worst.toExponential(1)}, som ${sumErr.toFixed(3)}`);
   }
   let refused = 0; const bad = createState(1, 0); bad.mass[0] = 1; try { pbfStep(bad, FRAME_DT, { H, rhoRel }); } catch { refused++; }
   bad.volume[0] = 1; bad.material[0] = 1; try { pbfStep(bad, FRAME_DT, { H, rhoRel }); } catch { refused++; }

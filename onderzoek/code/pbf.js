@@ -120,6 +120,72 @@ export function wallPhiDeriv(z, H) { // dΦ/dz, even in z
   return -(Math.PI * K / 4) * (H * H - z * z) ** 4;
 }
 
+// ---------------------------------------------------------------------------
+// Hoeken (ChatGPT r40): de som van halfruimtes telt het volume achter TWEE of
+// DRIE wanden dubbel (bij een hoek 3/4 i.p.v. 1/2+1/2 = 1 … 7/8 i.p.v. 1,5).
+// Inclusie-exclusie voor loodrechte wanden: Σ Φ_i − Σ Φ_ij + Φ_ijk.
+// Φ_ij(a, b) = kernelvolume met u > a én v > b (u, v langs de twee wandnormalen,
+// naar de wand toe), Φ_ijk(a, b, c) ook nog w > c. De binnenste integraal over
+// w is gesloten (veelterm); de rest numeriek (Gauss-Legendre), één keer per H
+// in een tabel, daarna (tri)lineair interpoleren.
+const GL = (() => { // 16-punts Gauss-Legendre op [−1, 1]
+  const x = [-0.9894009349916499, -0.9445750230732326, -0.8656312023878318, -0.7554044083550030, -0.6178762444026438, -0.4580167776572274, -0.2816035507792589, -0.0950125098376374];
+  const w = [0.0271524594117541, 0.0622535239386479, 0.0951585116824928, 0.1246289712555339, 0.1495959888165767, 0.1691565193950025, 0.1826034150449236, 0.1894506104550685];
+  return { x: x.concat(x.map(v => -v).reverse()), w: w.concat(w.slice().reverse()) };
+})();
+const quad = (f, lo, hi) => { if (hi <= lo) return 0; let s = 0; const m = (lo + hi) / 2, r = (hi - lo) / 2; for (let k = 0; k < 16; k++) s += GL.w[k] * f(m + r * GL.x[k]); return s * r; };
+// ∫_c^R (R² − w²)³ dw met R² = q (gesloten vorm).
+const Iw = (c, q) => { const R = Math.sqrt(q); if (c >= R) return 0; const cc = Math.max(c, -R); const P = t => q ** 3 * t - q * q * t ** 3 + 3 * q * t ** 5 / 5 - t ** 7 / 7; return P(R) - P(cc); };
+function phi3Exact(a, b, c, H) {
+  const K = 315 / (64 * Math.PI * H ** 9);
+  return K * quad(u => { const qu = H * H - u * u; if (qu <= 0) return 0; const V = Math.sqrt(qu);
+    return quad(v => { const q = qu - v * v; return q > 0 ? Iw(c, q) : 0; }, Math.max(b, -V), V); }, Math.max(a, -H), H);
+}
+// Φ_ij(a, b): de w-integraal over alles is gesloten, ∫(R² − w²)³ dw = (32/35) R⁷,
+// dus blijft een 2D-integraal over (u, v). Afgeleiden: één integraal minder
+// (de rand u = a of v = b), dus ook glad en exact (geen tabel, geen differentie).
+const K9 = H => 315 / (64 * Math.PI * H ** 9);
+export function wallPhi2(a, b, H) {
+  if (a >= H || b >= H || (a > 0 && b > 0 && a * a + b * b >= H * H)) return 0;
+  return K9(H) * 32 / 35 * quad(u => { const q = H * H - u * u; if (q <= 0) return 0; const V = Math.sqrt(q);
+    return quad(v => Math.max(q - v * v, 0) ** 3.5, Math.max(b, -V), V); }, Math.max(a, -H), H);
+}
+// ∂Φ_ij/∂a = −K·(32/35) ∫_{v>b} (H² − a² − v²)^{7/2} dv
+export function wallPhi2da(a, b, H) {
+  const q = H * H - a * a; if (q <= 0 || a >= H) return 0; const V = Math.sqrt(q);
+  return -K9(H) * 32 / 35 * quad(v => Math.max(q - v * v, 0) ** 3.5, Math.max(b, -V), V);
+}
+export function wallPhi3(a, b, c, H) { return (a >= H || b >= H || c >= H) ? 0 : phi3Exact(a, b, c, H); }
+// ∂Φ_ijk/∂a = −K ∫∫_{v>b, w>c} (H² − a² − v² − w²)³
+export function wallPhi3da(a, b, c, H) {
+  const q = H * H - a * a; if (q <= 0 || a >= H) return 0; const V = Math.sqrt(q);
+  return -K9(H) * quad(v => { const r = q - v * v; return r > 0 ? Iw(c, r) : 0; }, Math.max(b, -V), V);
+}
+export { phi3Exact };
+
+// Totale wandbijdrage (inclusie-exclusie) en gradiënt voor één deeltje.
+// Alleen loodrechte wanden overlappen; evenwijdige wanden (tegenover elkaar)
+// hebben gescheiden achterruimtes. Gradiënt: centrale differentie (h = 1e-4·H).
+export function wallDensity(x, y, z, walls, H) {
+  const zs = walls.map(({ n: [nx, ny, nz], o }) => nx * x + ny * y + nz * z - o);
+  const near = []; zs.forEach((d, i) => { if (d < H) near.push(i); });
+  const perp = (i, j) => Math.abs(walls[i].n[0] * walls[j].n[0] + walls[i].n[1] * walls[j].n[1] + walls[i].n[2] * walls[j].n[2]) < 1e-12;
+  let v = 0; const g = [0, 0, 0];
+  const addG = (i, d) => { for (let c = 0; c < 3; c++) g[c] += d * walls[i].n[c]; }; // ∂/∂x = Σ ∂/∂z_i · n_i
+  for (const i of near) { v += wallPhi(zs[i], H); addG(i, wallPhiDeriv(zs[i], H)); }
+  for (let p = 0; p < near.length; p++) for (let q = p + 1; q < near.length; q++) {
+    const i = near[p], j = near[q]; if (!perp(i, j)) continue;
+    const A = zs[i], B = zs[j];
+    v -= wallPhi2(A, B, H); addG(i, -wallPhi2da(A, B, H)); addG(j, -wallPhi2da(B, A, H)); // symmetrie
+    for (let r = q + 1; r < near.length; r++) {
+      const k = near[r]; if (!perp(i, k) || !perp(j, k)) continue; const C = zs[k];
+      v += wallPhi3(A, B, C, H);
+      addG(i, wallPhi3da(A, B, C, H)); addG(j, wallPhi3da(B, A, C, H)); addG(k, wallPhi3da(C, A, B, H));
+    }
+  }
+  return { v, g };
+}
+
 // Eén frame water. params: H (kernelsteun), rhoRel (de relatieve dichtheid die
 // als "rust" geldt: de kernelsom van het rustrooster, 1,009775 bij H = 2d;
 // kalibratie volgens ChatGPT r34, anders duwt de druk een rustend rooster
@@ -148,8 +214,17 @@ export function pbfStep(s, dt, params, stats = {}) {
     s.vy[i] += dt * gravity;
     s.x[i] += dt * s.vx[i]; s.y[i] += dt * s.vy[i]; s.z[i] += dt * s.vz[i];
   }
+  // 1b) Voorspelling meteen tegen de wanden klemmen (Claude r44). Zonder dit
+  //     kan een snel deeltje (4 m/s · 1/60 s = 0,67H) diep achter de wand
+  //     belanden, waar Φ' ≈ 0 maar C groot is: Δx ≈ C/|G| ontploft (285 m/s gemeten).
+  for (const { n: [nx, ny, nz], o } of walls) for (let i = 0; i < n; i++) {
+    if (!invM[i]) continue;
+    const z = nx * s.x[i] + ny * s.y[i] + nz * s.z[i] - o;
+    if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; }
+  }
+  if (floor !== undefined) for (let i = 0; i < n; i++) if (invM[i] && s.y[i] < floor) s.y[i] = floor;
   // 2) Buren één keer per frame, op de voorspelde posities.
-  const pairs = fluidPairs(s, H, L);
+  let pairs = fluidPairs(s, H, L);
   const lam = new Float64Array(n), G = new Float64Array(3 * n), den = new Float64Array(n);
   const dX = new Float64Array(3 * n);
   stats.coincident = 0; stats.maxC = [];
@@ -169,6 +244,7 @@ export function pbfStep(s, dt, params, stats = {}) {
     s.x[b] -= fb * ux; s.y[b] -= fb * uy; s.z[b] -= fb * uz; x0[b] -= fb * ux; y0[b] -= fb * uy; z0[b] -= fb * uz;
     stats.separated++;
   }
+  if (stats.separated) pairs = fluidPairs(s, H, L); // posities veranderd: lijst opnieuw (ChatGPT r40)
   const have = stats.checkMissed ? new Set(Array.from({ length: pairs.length / 2 }, (_, q) => pairs[2 * q] * n + pairs[2 * q + 1])) : null;
   const countMissed = () => { let m = 0; const now = fluidPairs(s, H, L); for (let p = 0; p < now.length; p += 2) if (!have.has(now[p] * n + now[p + 1])) m++; return m; };
   stats.missedPerEval = stats.missedPerEval ?? [];
@@ -195,16 +271,15 @@ export function pbfStep(s, dt, params, stats = {}) {
       den[a] += s.volume[b] * s.volume[b] * g2 * invM[b];
       den[b] += s.volume[a] * s.volume[a] * g2 * invM[a];
     }
-    // Wanden als halfruimte: dichtheid rhoRel·Φ(z) en gradiënt rhoRel·Φ'(z)·n.
+    // Wanden als halfruimte met inclusie-exclusie bij hoeken (ChatGPT r40).
     const wallG = walls.length ? new Float64Array(3 * n) : null;
-    for (const { n: [nx, ny, nz], o, clampOnly } of walls) for (let i = 0; i < n; i++) {
-      if (clampOnly || !invM[i]) continue; // clampOnly: alleen klemmen (bij ghost-wanden)
-      const z = nx * s.x[i] + ny * s.y[i] + nz * s.z[i] - o;
-      if (z >= H) continue;
-      rho[i] += params.rhoRel * wallPhi(z, H);
-      const d = params.rhoRel * wallPhiDeriv(z, H);
-      G[3 * i] += d * nx; G[3 * i + 1] += d * ny; G[3 * i + 2] += d * nz;
-      wallG[3 * i] += d * nx; wallG[3 * i + 1] += d * ny; wallG[3 * i + 2] += d * nz;
+    const dens = walls.filter(w => !w.clampOnly);
+    if (dens.length) for (let i = 0; i < n; i++) {
+      if (!invM[i]) continue;
+      const { v, g } = wallDensity(s.x[i], s.y[i], s.z[i], dens, H);
+      if (v === 0) continue;
+      rho[i] += params.rhoRel * v;
+      for (let k = 0; k < 3; k++) { const d = params.rhoRel * g[k]; G[3 * i + k] += d; wallG[3 * i + k] += d; }
     }
     // 3b) λ_i, alleen bij compressie.
     let maxC = 0;
