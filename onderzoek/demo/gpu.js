@@ -126,19 +126,24 @@ fn cid(c: vec3i) -> u32 { return (u32(c.z) * p.gy + u32(c.y)) * p.gx + u32(c.x);
 }
 @compute @workgroup_size(${WG}) fn velocity(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= p.n) { return; }
-  vel[i] = vec4f((pos[i].xyz - x0[i].xyz) / p.dt, 0.0);
+  let v = (pos[i].xyz - x0[i].xyz) / p.dt; vel[i] = vec4f(v, 0.0);
+  // Eindcontrole na de laatste apply (ChatGPT r46): buiten het rooster, en NaN/Inf.
+  let xp = pos[i].xyz; let tol = 1e-3 * p.H; let hi = vec3f(f32(p.gx), f32(p.gy), f32(p.gz)) * p.H;
+  if (any(xp < vec3f(-tol)) || any(xp >= hi)) { atomicAdd(&cells[FLAGS + 2u], 1u); }
+  let q = dot(v, v) + dot(xp, xp); if (q != q || q > 1e30) { atomicAdd(&cells[FLAGS + 3u], 1u); }
 }`;
 
 // Maak een GPU-simulator. opts: { n, x, y, z (Float64Array), volume, mass, H, rhoRel, gravity, walls, box: [Lx,Ly,Lz], iters, omega }
-export async function makeGpuPbf(opts) {
-  const adapter = await navigator.gpu?.requestAdapter();
+export async function makeGpuPbf(opts, shared = null) {
+  const adapter = shared?.adapter ?? await navigator.gpu?.requestAdapter();
   if (!adapter) throw new Error('geen WebGPU-adapter');
-  const device = await adapter.requestDevice({ requiredLimits: { maxStorageBuffersPerShaderStage: Math.min(8, adapter.limits.maxStorageBuffersPerShaderStage) } });
+  const device = shared?.device ?? await adapter.requestDevice({ requiredLimits: { maxStorageBuffersPerShaderStage: Math.min(8, adapter.limits.maxStorageBuffersPerShaderStage) } });
   const { n, H, box, walls } = opts, iters = opts.iters ?? 2, MAXC = opts.maxc ?? 32, MAXN = opts.maxn ?? 80;
   const gx = Math.ceil(box[0] / H) + 1, gy = Math.ceil(box[1] / H) + 1, gz = Math.ceil(box[2] / H) + 1 /* + 1 reservecel: een deeltje op de verre wand (x = L) valt in cel L/H, en floor(0,6/0,05) = 11 in f64 */, nc = gx * gy * gz;
   const buf = (bytes, usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST) => device.createBuffer({ size: Math.max(16, bytes), usage });
   TABLES = TABLES ?? buildTables();
-  const B = { pos: buf(16 * n), vel: buf(16 * n), x0: buf(16 * n), aux: buf(16 * n), tab: buf(4 * TABLES.length), dX: buf(16 * n), cells: buf(4 * (nc * (MAXC + 1) + 3)) /* + 3 vlaggen: cel, buren, buiten rooster */, nbr: buf(4 * n * (MAXN + 1)) };
+  const B = { pos: buf(16 * n), vel: buf(16 * n), x0: buf(16 * n), aux: buf(16 * n), tab: buf(4 * TABLES.length), dX: buf(16 * n), cells: buf(4 * (nc * (MAXC + 1) + 4)) /* + 4 vlaggen: cel, buren, buiten rooster, NaN */, nbr: buf(4 * n * (MAXN + 1)),
+    posB: buf(16 * n), velB: buf(16 * n) }; // GPU-residente snapshot (ChatGPT r46)
   const uni = device.createBuffer({ size: 32 + 32 + 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const setParams = dt => {
     const ab = new ArrayBuffer(160), u = new Uint32Array(ab), f = new Float32Array(ab);
@@ -187,14 +192,19 @@ export async function makeGpuPbf(opts) {
   // Bij celbezetting > MAXC of buren > MAXN vallen buren stil weg en is de paarterm
   // niet meer symmetrisch (impuls!). Dan: MAXC/MAXN omhoog of volledig sorteren (Green 2010).
   const overflow = async () => {
-    const off = 4 * nc * (MAXC + 1), rb = device.createBuffer({ size: 12, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
-    const enc = device.createCommandEncoder(); enc.copyBufferToBuffer(B.cells, off, rb, 0, 12); device.queue.submit([enc.finish()]);
-    await rb.mapAsync(GPUMapMode.READ); const [cellMax, nbrMax, outside] = new Uint32Array(rb.getMappedRange().slice(0)); rb.unmap(); rb.destroy();
-    device.queue.writeBuffer(B.cells, off, new Uint32Array(3));
-    return { cellMax, nbrMax, outside, MAXC, MAXN, ok: cellMax <= MAXC && nbrMax <= MAXN && outside === 0 };
+    const off = 4 * nc * (MAXC + 1), rb = device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = device.createCommandEncoder(); enc.copyBufferToBuffer(B.cells, off, rb, 0, 16); device.queue.submit([enc.finish()]);
+    await rb.mapAsync(GPUMapMode.READ); const [cellMax, nbrMax, outside, nan] = new Uint32Array(rb.getMappedRange().slice(0)); rb.unmap(); rb.destroy();
+    device.queue.writeBuffer(B.cells, off, new Uint32Array(4));
+    return { cellMax, nbrMax, outside, nan, MAXC, MAXN, ok: cellMax <= MAXC && nbrMax <= MAXN && outside === 0 && nan === 0 };
   };
   const done = () => device.queue.onSubmittedWorkDone();
-  return { step, read, overflow, done, upload, adapterInfo: adapter.info ?? {}, grid: [gx, gy, gz] };
+    // Snapshot en herstel op de GPU zelf (copyBufferToBuffer, geen readback).
+  const copy = (a, b) => { const enc = device.createCommandEncoder(); enc.copyBufferToBuffer(B[a], 0, B[b], 0, 16 * n); device.queue.submit([enc.finish()]); };
+  const snapshot = () => { copy('pos', 'posB'); copy('vel', 'velB'); };
+  const restore = () => { copy('posB', 'pos'); copy('velB', 'vel'); };
+  const destroy = () => { Object.values(B).forEach(b => b.destroy()); uni.destroy(); };
+  return { step, read, overflow, done, upload, snapshot, restore, destroy, adapterInfo: adapter.info ?? {}, grid: [gx, gy, gz], shared: { adapter, device }, limits: device.limits };
 }
 
 // Veilige simulator (ChatGPT r45): na elk frame de vlaggen lezen. Bij overloop of deeltjes buiten
@@ -202,21 +212,28 @@ export async function makeGpuPbf(opts) {
 // MAXC en MAXN verdubbelen (nieuwe instantie) en het frame opnieuw doen. Buiten het rooster helpt
 // verdubbelen niet; dan stoppen met een melding (rooster/doos vergroten).
 export async function makeSafeGpuPbf(opts) {
-  let o = { ...opts }, g = await makeGpuPbf(o);
+  // r59 (ChatGPT r46): snapshot op de GPU; per frame alleen 16 bytes vlaggen teruglezen.
+  // Ongeldig frame → altijd eerst herstellen (read geeft nooit een ongeldige toestand).
+  // Overloop → grenzen verdubbelen: één keer de herstelde toestand lezen, oude buffers vernietigen,
+  // nieuwe instantie op hetzelfde device. Buiten rooster of NaN → herstellen en vergrendelen.
+  let o = { ...opts }, g = await makeGpuPbf(o), locked = null;
   const log = [];
   const frame = async (dt, sub) => {
-    const x = await g.read('pos'), v = await g.read('vel'); // laatste geldige toestand
+    if (locked) return { ok: false, locked };
     for (let attempt = 0; attempt < 4; attempt++) {
-      g.step(dt, sub); const ov = await g.overflow();
+      g.snapshot(); g.step(dt, sub); const ov = await g.overflow();
       if (ov.ok) return { ok: true, ...ov };
-      if (ov.outside > 0) { log.push({ ...ov, action: 'stop: buiten rooster' }); return { ok: false, ...ov }; }
-      log.push({ ...ov, action: `terug naar vorige toestand, MAXC ${o.maxc ?? 32}→${2 * (o.maxc ?? 32)}, MAXN ${o.maxn ?? 80}→${2 * (o.maxn ?? 80)}` });
-      const X = new Float64Array(o.n), Y = new Float64Array(o.n), Z = new Float64Array(o.n), VX = new Float64Array(o.n), VY = new Float64Array(o.n), VZ = new Float64Array(o.n);
+      g.restore();
+      if (ov.outside > 0 || ov.nan > 0) { locked = ov.nan ? 'NaN/Inf' : 'buiten rooster'; log.push({ ...ov, action: `hersteld en vergrendeld: ${locked}` }); return { ok: false, locked, ...ov }; }
+      const maxc = 2 * (o.maxc ?? 32), maxn = 2 * (o.maxn ?? 80);
+      if (16 * (maxn + 1) * o.n / 4 > g.limits.maxStorageBufferBindingSize) { locked = 'apparaatlimiet'; return { ok: false, locked }; }
+      log.push({ ...ov, action: `hersteld, MAXC ${o.maxc ?? 32}→${maxc}, MAXN ${o.maxn ?? 80}→${maxn}` });
+      const x = await g.read('pos'), v = await g.read('vel'), X = new Float64Array(o.n), Y = new Float64Array(o.n), Z = new Float64Array(o.n), VX = new Float64Array(o.n), VY = new Float64Array(o.n), VZ = new Float64Array(o.n);
       for (let i = 0; i < o.n; i++) { X[i] = x[4 * i]; Y[i] = x[4 * i + 1]; Z[i] = x[4 * i + 2]; VX[i] = v[4 * i]; VY[i] = v[4 * i + 1]; VZ[i] = v[4 * i + 2]; }
-      o = { ...o, x: X, y: Y, z: Z, vx: VX, vy: VY, vz: VZ, maxc: 2 * (o.maxc ?? 32), maxn: 2 * (o.maxn ?? 80) };
-      g = await makeGpuPbf(o);
+      const shared = g.shared; g.destroy();
+      o = { ...o, x: X, y: Y, z: Z, vx: VX, vy: VY, vz: VZ, maxc, maxn }; g = await makeGpuPbf(o, shared);
     }
     return { ok: false, action: 'opgegeven na 4 pogingen' };
   };
-  return { frame, read: w => g.read(w), log, limits: () => ({ maxc: o.maxc ?? 32, maxn: o.maxn ?? 80 }) };
+  return { frame, read: w => g.read(w), log, limits: () => ({ maxc: o.maxc ?? 32, maxn: o.maxn ?? 80 }), isLocked: () => locked };
 }

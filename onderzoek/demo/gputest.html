@@ -70,6 +70,15 @@ try {
   const sg = await makeSafeGpuPbf({ n: 729, x: s4.x, y: s4.y, z: s4.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls: walls2, box: box2, iters: 2, maxc: 8, maxn: 16 });
   const fr = await sg.frame(FRAME_DT / 2, 2);
   log2(`fallback: ${fr.ok ? 'geldig frame' : 'GEEN geldig frame'} na ${sg.log.length} terugval(len): ${sg.log.map(l => l.action).join(' | ')}; eindgrenzen ${JSON.stringify(sg.limits())}`);
+  // Kosten van de veilige modus (software-adapter: alleen relatief): 30 frames dambreak, gewoon tegen veilig.
+  { const mk = () => ({ n: s2.n, x: Float64Array.from(s2.x), y: s2.y, z: s2.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls: walls2, box: box2, iters: 2 });
+    const a = await makeGpuPbf(mk()); let t = performance.now(); for (let f = 0; f < 30; f++) { a.step(FRAME_DT / 2, 2); await a.done(); } const tp = (performance.now() - t) / 30;
+    const b = await makeSafeGpuPbf(mk()); t = performance.now(); for (let f = 0; f < 30; f++) await b.frame(FRAME_DT / 2, 2); const ts = (performance.now() - t) / 30;
+    log2(`kosten veilige modus (software-adapter, relatief): gewoon ${tp.toFixed(1)} ms/frame, veilig ${ts.toFixed(1)} ms/frame (${(100 * (ts / tp - 1)).toFixed(0)}%)`); }
+  // Buiten het rooster in de veilige modus: herstellen en vergrendelen; read geeft de geldige toestand.
+  { const bx = Float64Array.from(s2.x); bx[0] = 5; const sb = await makeSafeGpuPbf({ n: s2.n, x: bx, y: s2.y, z: s2.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls: [{ n: [0, 1, 0], o: 0 }], box: box2, iters: 2 });
+    const r = await sb.frame(FRAME_DT / 2, 1), P = await sb.read('pos');
+    log2(`veilig + buiten rooster: ${r.ok ? 'GEEN melding (fout!)' : 'vergrendeld (' + r.locked + ')'}; toestand na herstel x₀ = ${P[0].toFixed(2)} (begin 5,00) → ${Math.abs(P[0] - 5) < 1e-6 ? 'hersteld (goed)' : 'NIET hersteld'}`); }
   // Toets 5: deeltje buiten het rooster → melding.
   const s5x = Float64Array.from(s2.x); s5x[0] = 5; // ver buiten de doos van 0,6 m (de wanden klemmen, maar de voorspelling niet vooraf)
   const g5 = await makeGpuPbf({ n: s2.n, x: s5x, y: s2.y, z: s2.z, volume: d ** 3, mass: 1000 * d ** 3, H, rhoRel, gravity: -9.81, walls: [{ n: [0, 1, 0], o: 0 }], box: box2, iters: 2 });

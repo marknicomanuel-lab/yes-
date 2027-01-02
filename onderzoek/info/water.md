@@ -45,6 +45,7 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - Voor de bol is de som **exact gelijk aan de globale rest** (verschil 0,00%), want de paartermen zijn antisymmetrisch en wand en klem staan apart geboekt.
   - Het **koppel** |L|/R is 1,5–3,8% van |J|: een onechte draaiing door het rooster (een echte bol voelt geen koppel van druk). Nu genegeerd, want de bol draait niet; bij een blok wel meenemen.
   - **Indringing p95: 0,001–0,036 d** (grens 0,2 d), max 0,07–0,24 d.
+  - **r59:** de dynamica gebruikt nu de directe Jd. p95 en max worden op hetzelfde moment gemeten (na de bolverplaatsing, vóór het wegduwen): p95 ≤ 0,03 d, max ≤ 0,24 d, nooit > 0,2d behalve bij een zinkende bol (0,00%); contactdeeltjes met indringing > 0: 2,6–15%. Archimedes 23,6 / 49,0 / 78,3%.
 - **Vallende bol (r52):** ρ 500, 0,15 m boven het water, inslag 1,8 m/s. Geen tunneling; diepste punt onderkant 67–70 mm boven de vloer; max indringing 0,23 d (2×2) en 0,11 d (4×2). Daarna drijft hij op 50,5% (2×2).
 
 ## SPHERIC 02, grof (r53, `code/spheric02.js`)
@@ -83,19 +84,21 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - Piek 293 N bij 0,55 s; vlakgemiddelde druk 4,5 kPa in de piek, 2,5 kPa over 0,4–0,6 s en 0,8 kPa over 1–2 s.
   - Meting P1 (lokaal, laag): 6,5 en 2,9 kPa, ruwe piek 11,2 kPa bij 0,415 s.
   - Niet gelijkwaardig (vlakgemiddelde tegen een punt laag op het vlak), maar de simulatie lijkt **te laag en te laat** (piek 0,14 s later).
-- **Lokale druk P1–P4 (r59, d = 0,033, 0–3 s):** per sensor het dichtstbijzijnde grensdeeltje uit de voorste laag (60 deeltjes, 11 cm² elk). Druk = directe x-impuls / dt / oppervlak, gefilterd over ±0,025 s zoals de meting.
+- **r59 (na ChatGPT r46):**
+  - **Uitduwimpuls gecorrigeerd:** de tegenimpuls is +m·v_voor (de snelheid gaat naar 0), niet −m·Δx/dt. Alle 3 componenten; op het voorvlak ook naar het sensordeeltje.
+  - **Gelijk beginvolume:** d = 0,55/k. d = 0,05 geeft +1,8%, **d = 0,034375 geeft +0,5%**; de eerdere d = 0,0333 had **+3,2%** (kolom 0,566 m hoog).
+  - **Hoogten (d = 0,034375, 0–6 s):** RMS/gem. 22 / 17 / 24 / 18% (x 0,496 / 0,992 / 1,488 / 2,638), RMS/0,55 m 6–8%. **Nog 2 van 4 boven 20%, geen PASS.** CPU 352 ms/frame.
+  - **Lokale druk P1–P4:** per sensor het dichtstbijzijnde grensdeeltje uit de voorste laag. Druk = directe x-impuls (paren + uitduwen) / dt / oppervlak, gefilterd ±0,025 s zoals de meting.
 
-  | sensor (y) | piek sim / meting (gefilterd) | tijd sim / meting | na 1 s: RMS / gem. gemeten |
-  |---|---|---|---|
-  | P1 (0,021) | 5,9 / 8,2 kPa | 0,55 / 0,45 s | 0,45 / 2,68 kPa (17%) |
-  | P2 (0,061) | 4,1 / 7,4 kPa | 0,55 / 0,45 s | 0,32 / 2,18 kPa (15%) |
-  | P3 (0,101) | 2,8 / 5,6 kPa | 1,10 / 0,45 s | 0,42 / 2,05 kPa (20%) |
-  | P4 (0,141) | 1,4 / 5,0 kPa | 1,40 / 0,50 s | 1,11 / 1,72 kPa (65%) |
+    | sensor (y) | piek sim / meting (gefilterd), tijd | 1–6 s: RMS / gem. |
+    |---|---|---|
+    | P1 (0,021) | 6,8 / 8,2 kPa (83%), 0,50 / 0,45 s | 0,47 / 2,11 kPa (22%) |
+    | P2 (0,061) | 5,7 / 7,4 kPa (77%), 0,50 / 0,45 s | 0,37 / 1,70 kPa (22%) |
+    | P3 (0,101) | 3,8 / 5,6 kPa (68%), 0,55 / 0,45 s | 0,41 / 1,44 kPa (28%) |
+    | P4 (0,141) | 1,3 / 5,0 kPa (26%), 1,45 / 0,50 s | 0,91 / 1,02 kPa (89%) |
 
-  - **Quasi-statische druk na de impact: 15–20% bij P1–P3** (P4, boven in de stroom, 65%).
-  - **De impactpiek is te laag (28–72%) en ~0,1 s te laat.** De ruwe meetpieken zijn nog hoger: 11,2 / 8,1 / 6,6 / 7,2 kPa.
-  - Verwacht: PBF is positiegebaseerd (geen akoestiek) met een grove resolutie, en Kleefsman fig. 21 laat zien dat de drukpiek zelfs bij CFD niet convergeert.
-  - Voor de limieten: **impactdruk valt buiten "80% goed"; waterhoogten en quasi-statische druk vallen er net binnen.**
+    Ruwe meetpieken 11,2 / 8,1 / 6,6 / 7,2 kPa: 50-ms-bins vangen de smalle piek niet. **Laag op het vlak komt het redelijk in de buurt, hoog niet.** Sensoroppervlak onbekend; hier 11 cm² (d = 0,034).
+  - **Netto kracht / voorvlak** telt ook het achtervlak mee, dus het is geen voorvlakdruk (ChatGPT r46). Alleen indicatief: piek 337 N.
 - **Open:** d = 0,025 (~60k deeltjes, ~20 min CPU).
 
 ## Browserdemo (r54, `demo/`)
@@ -118,6 +121,10 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
 - **Veilige fallback (r58, ChatGPT r45):** `makeSafeGpuPbf` leest na elk frame de vlaggen.
   - **Bij overloop:** terug naar de laatste geldige toestand, MAXC en MAXN verdubbelen en het frame opnieuw doen. Toets: een blok op 0,7d met grenzen 8/16 geeft na 3 terugvallen (64/128) een geldig frame.
   - **Buiten het rooster:** stop met een melding; de toets vindt 1 van 1.
+  - **r59 (ChatGPT r46):** de snapshot staat nu **op de GPU** (copyBufferToBuffer). Per frame worden alleen 16 bytes vlaggen teruggelezen (cel, buren, buiten, NaN/Inf), en er is een eindcontrole na de laatste apply in de velocity-kernel.
+    - Ongeldig frame: altijd eerst herstellen. Buiten het rooster of NaN: herstellen en vergrendelen (toets: x₀ = 5,00 hersteld).
+    - Bij groei: oude buffers vernietigen, een nieuwe instantie op hetzelfde device, en een controle van de apparaatlimiet.
+    - Kosten van de veilige modus: +4% (software-adapter, relatief).
   - **Gevonden fout:** het rooster was bij L/H = 12 maar 12 cellen breed (floor(0,6/0,05) = 11 in f64), dus deeltjes op de verre wand telden als "buiten". Nu ceil + 1. De uitkomsten van r56 blijven geldig, want cellOf klemde die deeltjes naar de juiste randcel.
 - **Nog niet:**
   - volledige sortering bij overloop (Green 2010), in plaats van alleen verdubbelen;

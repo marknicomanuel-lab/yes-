@@ -25,6 +25,9 @@ const walls = [{ n: [0, 1, 0], o: 0 }, /* open bovenkant (ChatGPT r44) */ { n: [
 const water = [];
 for (let i = 0; i < Math.round(1.228 / d); i++) for (let j = 0; j < Math.round(0.55 / d); j++) for (let k = 0; k < Math.round(LZ / d); k++)
   water.push([LX - (i + 0.5) * d, (j + 0.5) * d, (k + 0.5) * d]);
+// Beginvolume (ChatGPT r46): aantallen worden afgerond, dus het volume verschilt per d. Kies d = 0,55/k
+// zodat de hoogte exact klopt; de lengte wijkt dan hoogstens ~2% af. Wordt gemeld.
+const Vwater = water.length * d ** 3, Vtarget = 1.228 * 0.55 * 1;
 const bnd = [];
 for (let x = box.x0 + d / 2; x < box.x1; x += d) for (let y = d / 2; y < box.y1; y += d) for (let z = box.z0 + d / 2; z < box.z1; z += d) bnd.push([x, y, z]);
 const nw = water.length, n = nw + bnd.length, s = createState(n, 0), fixed = new Uint8Array(n);
@@ -45,7 +48,8 @@ const stats = { Jfixed: new Float64Array(3 * n) }, Fx = []; let JxFrame = 0;
 const xFront = Math.max(...bnd.map(p => p[0])), front = bnd.map((p, k) => [p, nw + k]).filter(([p]) => p[0] > xFront - 1e-9);
 const aPer = (box.z1 - box.z0) * box.y1 / front.length, sensY = [0.021, 0.061, 0.101, 0.141], sensZ = box.z0 + 0.176;
 const sens = sensY.map(y => front.reduce((b, [p, i]) => { const dd = Math.hypot(p[1] - y, p[2] - sensZ); return dd < b[0] ? [dd, i] : b; }, [Infinity, -1])[1]);
-const Jsens = [0, 0, 0, 0], Psens = [];
+const Jsens = [0, 0, 0, 0], Psens = [], JobsFrame = [0, 0, 0];
+const nearestFront = (y, z) => front.reduce((b, [p, i]) => { const dd = Math.hypot(p[1] - y, p[2] - z); return dd < b[0] ? [dd, i] : b; }, [Infinity, -1])[1];
 const rows = [], all = [], arrive = {}; let tms = 0, inBox = 0, frames = 0; // frames: expliciete teller (r58: tms/rows/6 was fout)
 for (let f = 0; f * FRAME_DT < T; f++) {
   const t0 = performance.now();
@@ -58,7 +62,11 @@ for (let f = 0; f * FRAME_DT < T; f++) {
       inBox++;
       const c = [[x - box.x0, 'x', box.x0], [box.x1 - x, 'x', box.x1], [z - box.z0, 'z', box.z0], [box.z1 - z, 'z', box.z1], [box.y1 - y, 'y', box.y1]].sort((a, b) => a[0] - b[0])[0];
       const v = c[1] === 'x' ? 'vx' : c[1] === 'z' ? 'vz' : 'vy';
-      if (c[1] === 'x') JxFrame -= s.mass[i] * (c[2] - x) / dt; // wegduwen: tegenimpuls op de doos
+      // Tegenimpuls op de doos = −Δp_water = +m·v_voor (de snelheidscomponent gaat naar 0).
+      // r59 (ChatGPT r46): eerder −m·Δx/dt, fout (positieprojectie ≠ snelheidsimpuls). Alle drie componenten.
+      const vOld = s[v][i], Jo = s.mass[i] * vOld;
+      JobsFrame[c[1] === 'x' ? 0 : c[1] === 'y' ? 1 : 2] += Jo;
+      if (c[1] === 'x') { JxFrame += Jo; if (c[2] === box.x1) { const q = nearestFront(y, z), m = sens.indexOf(q); if (m >= 0) Jsens[m] += Jo; } }
       s[c[1]][i] = c[2]; s[v][i] = 0;
     }
     bnd.forEach(([x, y, z], k) => { const i = nw + k; s.x[i] = x; s.y[i] = y; s.z[i] = z; s.vx[i] = s.vy[i] = s.vz[i] = 0; });
@@ -69,6 +77,7 @@ for (let f = 0; f * FRAME_DT < T; f++) {
   for (const k of ['H1', 'H2', 'H3']) if (arrive[k] === undefined && hs[k] > 0.02) arrive[k] = t;
   all.push([t, hs]); if ((f + 1) % 3 === 0) rows.push([t, hs]);
 }
+console.log(`beginvolume ${Vwater.toFixed(4)} m³ tegen ${Vtarget.toFixed(4)} (${(100 * (Vwater / Vtarget - 1)).toFixed(1)}%), kolom ${(Math.round(1.228 / d) * d).toFixed(4)} × ${(Math.round(0.55 / d) * d).toFixed(4)} m`);
 console.log(`SPHERIC 02 grof: d = ${d} m, ${nw} water + ${bnd.length} obstakeldeeltjes, koud PBF ${sub}×2, ${(tms / frames).toFixed(0)} ms/frame (CPU, ${frames} frames)`);
 // Vergelijking met de meting: per probe de RMS-fout over de tijd en de aankomsttijd (> 2 cm).
 const expAt = (t, col) => { const r = EXP.find(r => Math.abs(r[0] - t) < 0.026); return r ? r[col] : null; };
