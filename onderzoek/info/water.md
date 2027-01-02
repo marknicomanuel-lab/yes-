@@ -212,6 +212,7 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - Oploop met vaste strook van 5 cm: 256–272 mm vanaf 0,50 s.
   - Hydrostatisch geeft P4 ~113 Pa·s tegen 790 gemeten: de meting heeft een grote dynamische component hoog op het vlak die de sim mist.
 - **r68: stroming vóór het vlak bij P3/P4** (y 0,08–0,16): vy 2–3,6 m/s omhoog, vx maar −0,5 tot −0,85 m/s naar het vlak. ½ρvx² ≈ 0,3 kPa tegen de gemeten 5 kPa. De sim buigt de golf af tot een straal langs het vlak, zonder frontale inslag boven (2–12 deeltjes, grof).
+- **r68: te laag front weerlegd.** Hoogte bij H2 op 0,45 s: sim 77 tegen gemeten 75 mm; bij H3 is de sim zelfs hoger (110 tegen 71 mm op 0,30 s). Het P3/P4-tekort ontstaat in de interactie met het vlak.
 - **r68 (ChatGPT r54): GPU-robuustheid.**
   - Pipelines zijn async: een mislukte pipeline geeft nu een fout met naam.
   - Layout en bindgroep staan in een eigen foutscope.

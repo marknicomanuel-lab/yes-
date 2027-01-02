@@ -158,5 +158,6 @@ for (let m = 0; m < 4; m++) {
     const is = Psens.filter(([u]) => u > 0.4 + 1e-9 && u <= 0.6 + 1e-9).reduce((a, [, P]) => a + P[m] * FRAME_DT, 0); IMP.push([is, ie]); }
   console.log(`P${m + 1} (y ${sensY[m]}): gefilterde piek sim ${(best[1] / 1000).toFixed(1)} kPa bij ${best[0].toFixed(2)} s, meting ${(bestE[1] / 1000).toFixed(1)} kPa bij ${bestE[0].toFixed(2)} s | na 1 s: RMS ${(Math.sqrt(se / cnt) / 1000).toFixed(2)} kPa bij gem. ${(me / cnt / 1000).toFixed(2)} kPa`);
 }
+if (process.env.FRONT) console.log('hoogte H3/H2 sim (±0,025 s) tegen meting (mm): ' + EXP.filter(r => r[0] >= 0.2 && r[0] <= Math.min(T, 0.6) + 1e-9).map(r => `${r[0].toFixed(2)} H3 ${(1000 * simAvg(r[0], 'H3')).toFixed(0)}/${(1000 * r[2]).toFixed(0)} H2 ${(1000 * simAvg(r[0], 'H2')).toFixed(0)}/${(1000 * r[3]).toFixed(0)}`).join(' | '));
 console.log('stroming vóór het vlak bij P3/P4 (t, n, vx, vy m/s): ' + FACEV.filter(([t]) => t >= 0.42 && t <= 0.62).map(([t, c, a, b]) => `${t.toFixed(3)} ${c} ${a.toFixed(2)} ${b.toFixed(2)}`).join(' | '));
 if (T >= 0.6) console.log(`drukimpuls 0,40–0,60 s (Pa·s), sim / meting: ${IMP.map(([a, b], m) => `P${m + 1} ${a.toFixed(0)} / ${b.toFixed(0)} (${(100 * a / b).toFixed(0)}%)`).join(', ')}`);
