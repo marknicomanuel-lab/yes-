@@ -142,6 +142,12 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - **Fout gevonden door de zware bol (ρ 2000):** ballPredict klemde niet tegen de wanden, waardoor de vaste deeltjes onder de vloer kwamen. Na het klemmen geen ongeldige frames meer.
   - **Resultaten (laatste seconde, CPU tegen GPU):** bol-y ρ 100: 145,0 tegen 148,3 mm; ρ 500: 110,3 tegen 109,9 mm; ρ 2000: 60,0 tegen 60,2 mm. GPU-eind-indringing na pushout en correctie: p95 0,000 d, max 0,034 d.
   - **Demo-meting eerlijker:** alleen geaccepteerde frames; solver p50/p95 na 30 frames opwarmen; tekenen apart; gesimuleerde s per s. Software-adapter: CPU p50 26 ms, GPU p50 20 ms (incl. teruglezen), tekenen 2 ms. Geen snelheidsclaim.
+  - **Drukkalibratie stil water (`code/presscal.js`):** vast blok 0,2×0,1 m in water van 0,3 m. De kracht op alle grensdeeltjes (Jfixed plus uitduwen) gaat naar het dichtstbijzijnde zijvlak, gesommeerd per hoogteband.
+    - d = 0,025, 2×2: normaalkracht per vlak **−31 tot −32%** onder ½ρgh²b. Het profiel is lineair, maar de helling is 0,76·ρg en het water aan de top te laag. Daarnaast een onverwachte opwaartse kracht op het blok van 19 N.
+    - Meer iteraties helpen nauwelijks: 2×4 −28%, 4×2 −27%, 4×8 −25%.
+    - d = 0,0167: **−36 / −45%**, met 13.479 uitduwgevallen in 1,5 s (lekken in het blok).
+    - **Conclusie:** druk uit grensdeeltjesimpulsen is **niet gekalibreerd** en convergeert niet met d. Dat verklaart waarschijnlijk een deel van het tekort bij SPHERIC P1–P4; het bewijst niet dat de waterbeweging fout is.
+    - Kandidaat-oorzaken, nog niet getoetst: niet-isotrope spanning van koud PBF (zijdelingse druk < verticale), de grensvolumes, het lekken.
   - **Nog:** impulsbalans op de GPU onafhankelijk van de opgeslagen J; dat vraagt ook de wandimpuls uit clampWalls.
 - **Demo in GPU-modus (r60):** een knop in `demo/index.html`, met terugval naar de CPU zonder WebGPU. 22,7 ms/frame inclusief teruglezen (software-adapter, **geen snelheidsclaim**).
 - **Nog niet:**

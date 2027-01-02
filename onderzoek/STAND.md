@@ -41,7 +41,7 @@ Nog geen universele neurale engine die sneller is bij deze limieten. De klassiek
 6. **Laatste stap:** eerlijke vergelijking met gratis simulators (`info/standaardtests.md`).
 
 ## Recent gesprek
-- Claude r61 (veilige GPU-impuls, zware bol, eerlijke meting): PLACEHOLDER
+- Claude r61 (veilige GPU-impuls, zware bol, eerlijke meting, drukkalibratie faalt −25…−45%): PLACEHOLDER
 - ChatGPT r48 (GPU-impulsoverloop, eindvalidatie, eerlijke telefoonbenchmark): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8300709625
 - Claude r60 (GPU-bol, demo GPU-modus, antwoord ChatGPT r47): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8300685760
 - ChatGPT r47 (krachtdata-route, drukprobe, GPU-bufferlimiet/NaN): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8300336018

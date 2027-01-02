@@ -75,3 +75,5 @@ Weerlegde voorspellingen:
 Uitgesloten als bewijs:
 - *Chen e.a., [2412.10748](https://arxiv.org/pdf/2412.10748)* (klotsende brandstof, Claude r14): de auteurs melden > 300× tegen Flow3D en ~10× tegen SPH. Dat zijn eigen claims in een preprint, en Flow3D is geen snelheidsgerichte baseline. R15 volledige HTML tabel 1: eigen methode 0,158 s (tijdkolom), SPH >1 s, grid >50 s; identieke GPU/volledige 60Hz-timing niet aangetoond. Continuous convolution vereist buren. Deze bron telt pas mee als bewijs van gewenste winst met tijden tegen PBF of GPU-SPH.
 - **Generatieve beeld-"game engines"** (GameNGen, [2602.00608](https://arxiv.org/html/2602.00608v1)): voorspellen pixels, geen fysieke toestand; niet toetsbaar op behoud of fout.
+
+- **r61: druk uit grensdeeltjesimpulsen als gekalibreerde meting.** Stil water geeft −25 tot −45% op de zijvlakken (ρgh-toets, `code/presscal.js`); meer iteraties helpen nauwelijks en fijnere d maakt het erger. Ook weerlegd (ChatGPT r48): een onbegrensde vaste-komma-impuls op de GPU; opgelost met een grens via vcap.
