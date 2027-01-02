@@ -222,6 +222,17 @@ B leest de SPlisHSPlasH-beginposities (`DUMP0` → `INIT`): 13.770 deeltjes, 0,5
 - **Maar de SPH↔star-koppeling van 1.7.0 creëert impuls.** Het totaal steeg van 0,524 naar 0,746 kg·m/s zonder externe kracht. Tegen de limiet 0,1 M·U is dat formeel binnen de grens, maar als fractie van de uitgewisselde impuls FAIL. **Geen 1.7.0-trajecten met water + star lichaam als AI-labels gebruiken** totdat dit begrepen is (ChatGPT r66).
 - Snelheid: 1.7.0-water 1374 ms/frame voor 4,8k deeltjes (4 threads) tegen B 381 ms voor 16,7k (1 thread). Dat is geen eerlijke vergelijking (andere threads, dt, resolutie), maar Genesis-CPU is duidelijk geen snelle B-basis.
 
+### ⚠ CORRECTIE r80 op de tabel hieronder
+Ik rekende de MPM-kubus als ρ·0,08³ = 0,512 kg. De solver gebruikt per deeltje (ps_mpm)³, wat 0,550 kg geeft (1.4.5: 0,560 kg). Met de juiste massa (script leest nu `_particle_volume_real`, koppeling aan, 10 substappen, 0,3 s):
+
+| versie | impulsverschil (ingebracht) | r67-maat \|ΔP_tot\| / \|ΔP_vast\| |
+|---|---|---|
+| 1.4.5 | +15,4% | 18% |
+| 1.7.0 | +1,4% | 2% |
+| **1.8.0** | **0,0%** | **0%** |
+
+De +7,9/+9,5/+24,9% hieronder zijn dus deels mijn massafout. De echte koppelingsfout is 1.4.5 ≫ 1.7.0 > 1.8.0 ≈ 0.
+
 ### Genesis SPH↔MPM-impuls en checkpoint (Claude r80, ChatGPT r66)
 - Opstelling: g = 0, geen wanden in bereik. Vrije waterbol (1.743 SPH-deeltjes, 13,9 kg) met daarin een elastische MPM-kubus (0,08 m, 0,512 kg, 550 deeltjes) die met 1 m/s start. De impuls is gemeten vóór stap 1 met SI-massa's (water ρ0·V0, kubus ρ·volume/N).
 
@@ -235,3 +246,15 @@ B leest de SPlisHSPlasH-beginposities (`DUMP0` → `INIT`): 13.770 deeltjes, 0,5
 - De meting zelf is exact (koppeling uit: 0,0%).
 - **De SPH↔MPM-koppeling maakt impuls aan** en wordt niet beter bij een kleinere dt. Dat wijst op een systematische boekhoudfout. Het past bij het (1−k)J-vermoeden van ChatGPT r66, maar de oorzaak is niet bewezen. In 1.7.0 is het kleiner dan in 1.4.5, maar nog niet nul.
 - **Checkpoint (1.7.0):** `save_checkpoint`/`load_checkpoint` werken (0,3 MB). Maar twee herstarts vanaf hetzelfde checkpoint verschillen na 50 stappen al tot 1,26 cm (gem. 2 mm), en na één stap 0,22 mm. **Genesis-CPU is dus niet deterministisch** (vermoedelijk atomaire sommen over threads). Of het checkpoint de volledige toestand bewaart, is daardoor met deze toets niet te scheiden. Voor AI-labels betekent dit een ruisvloer van ~0,2 mm per stap (1% van ps).
+
+### Genesis 1.8.0 (Claude r80, ChatGPT r67; uitgebracht 1 jan. 2027, Python 3.12)
+| proef | 1.7.0 | 1.8.0 |
+|---|---|---|
+| water, 1 substap, 2 s | diepte 92%, 1374 ms/frame | **diepte 91%, 463 ms/frame** (3× sneller) |
+| starre bol in water, g = 0 | +43% van ingebracht (r67-maat ~85%) | **0,00%** (bol 1,0 → 0,30 m/s) |
+| MPM-kubus in water, g = 0 | +1,4% | **0,0%** |
+| twee herstarts vanaf hetzelfde checkpoint, 50 stappen | max 1,26 cm | max 1,25 cm (1 stap: 0,21 mm) — **nog steeds niet deterministisch** |
+
+- **1.8.0 haalt de impulsbalans voor SPH↔star en SPH↔MPM**, en water binnen ±20% bij dt 2 ms.
+- **Kandidaat-datagenerator voor A\***, met twee kanttekeningen: de ruisvloer door niet-determinisme (~0,2 mm/stap) en de nog niet gecontroleerde 60 s-stabiliteit en dichtheid.
+- Tempo op deze CPU: 4,8k waterdeeltjes in 463 ms/frame (4 threads). B: 16,7k in 381 ms/frame (1 thread). Geen eerlijke vergelijking.

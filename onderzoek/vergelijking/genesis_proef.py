@@ -66,7 +66,7 @@ def impuls(v):
   return P
 if case == 'mpmsph':
   ns = solid.n_particles; vs = np.zeros((ns, 3)); vs[:, 2] = 1.0; solid.set_particles_vel(vs)
-  ms = 1000.0 * (0.08 ** 3) / ns  # SI-massa per MPM-deeltje uit ρ·volume (interne schaal van Genesis niet gebruikt)
+  ms = 1000.0 * float(getattr(scene.sim.mpm_solver, '_particle_volume_real', (ps / 2) ** 3))  # r80-correctie: SI-massa per MPM-deeltje = ρ·(ps_mpm)³ uit de solver (was ρ·0,08³/N, 7% te laag)
   def impuls2(vw): return 1000.0 * V0 * vw.sum(0) + ms * to_np(solid.get_particles_vel()).reshape(-1, 3).sum(0)
   Pin = impuls2(v0); print(f'  impuls vóór stap 1: {np.round(Pin, 5)} (water {1000 * V0 * n:.3f} kg, MPM-kubus {ms * ns:.3f} kg, {ns} deeltjes)')
 if case == 'bol':
@@ -97,10 +97,12 @@ print(f'  {T} s sim in {wall:.1f} s wandtijd = {wall / T:.1f} s per sim-s ({1000
 print(f'  zwaartepunt z {z0:.3f} → {x[:, 2].mean():.3f} m, x-bereik {x[:, 0].min():.3f}–{x[:, 0].max():.3f}, v p50/p95/max {np.median(sp):.3f}/{np.percentile(sp, 95):.3f}/{sp.max():.3f} m/s, NaN/inf x,v {int((~np.isfinite(x)).sum() + (~np.isfinite(v)).sum())}')
 if case == 'mpmsph':
   Pe = impuls2(v); vsol = to_np(solid.get_particles_vel()).reshape(-1, 3).mean(0)
+  dPs = ms * ns * (vsol - np.array([0, 0, 1.0])); print(f'  r67-maat |ΔP_tot| / |ΔP_vast| = {100 * np.linalg.norm(Pe - Pin) / max(np.linalg.norm(dPs), 1e-9):.0f}%')
   print(f'  impuls na {T} s: {np.round(Pe, 5)}; verschil {np.round(Pe - Pin, 5)} = {100 * np.linalg.norm(Pe - Pin) / np.linalg.norm(Pin):.1f}% van de ingebrachte impuls; gem. kubussnelheid {np.round(vsol, 3)}')
 if case == 'bol':
+  Vb = to_np(body.get_vel()).ravel()[:3]; dPb = float(to_np(body.get_mass())) * (Vb - np.array([0, 0, 1.0]))
   Pe = impuls(v); M = 1000 * V0 * n + float(to_np(body.get_mass()))
-  print(f'  impuls na {T} s: {np.round(Pe, 5)}; verschil {np.round(Pe - Pin, 5)} = {100 * np.linalg.norm(Pe - Pin) / (M * 1.0):.2f}% van M·U (U = 1 m/s); bolsnelheid {np.round(to_np(body.get_vel()).ravel(), 3)}')
+  print(f'  impuls na {T} s: {np.round(Pe, 5)}; verschil {np.round(Pe - Pin, 5)} = {100 * np.linalg.norm(Pe - Pin) / (M * 1.0):.2f}% van M·U (U = 1 m/s); bolsnelheid {np.round(to_np(body.get_vel()).ravel(), 3)}; r67-maat |ΔP_tot| / |ΔP_bol| = {100 * np.linalg.norm(Pe - Pin) / max(np.linalg.norm(dPb), 1e-9):.0f}%')
 if case == 'water':  # r78: volumecontrole na bezinken: waterdiepte in het midden (x 0,4–0,6) tegen de verwachte diepte N·ps³ / bodemoppervlak
   m = (x[:, 0] > 0.4) & (x[:, 0] < 0.6); top = np.percentile(x[m, 2], 99) + ps / 2 if m.any() else float('nan')
   print(f'  volume: N·ps³ = {n * ps ** 3:.4f} m³; verwachte diepte over 1,0 × 0,4 m (V0 = {VF:.2f}·ps³) {VF * n * ps ** 3 / 0.4:.3f} m; gemeten diepte (p99 + ps/2, x 0,4–0,6) {top:.3f} m ({100 * top / (VF * n * ps ** 3 / 0.4):.0f}%)')
