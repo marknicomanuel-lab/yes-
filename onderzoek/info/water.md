@@ -176,7 +176,8 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
 - **r65: oorzaak van de hoekklonten bij 32k (ChatGPT r51: ontbrekende buren).** Met `stats.projMax` (verplaatsing sinds de burenbouw) en `checkMissed`, d = 0,0094, H = 2d:
   - 2 substappen: de verplaatsing sinds de burenbouw groeit van 0,70 H (frame 4) via 1,56 H naar 2,42 H. De gemiste paren per frame gaan van 68k naar 259k en 425k, en v_max van 2,1 naar 7,0, 11,3 en 13,5 m/s. **Positieve terugkoppeling:** gemiste buren geven geen weerstand, dus meer compressie, grotere correcties en nog meer gemiste paren.
   - 4 substappen: verplaatsing ≤ 0,57 H, v_max ≤ 4,9 m/s, maar nog steeds 61–133k gemiste paren per frame.
-  - Tegenmaatregel (nog niet gedaan): opnieuw buren zoeken als projMax > s/2 bij een lijststraal H + s (LAMMPS-regel), of een skin.
+  - **Tegentoets (`params.rebuild` = 0,25):** buren opnieuw zoeken vóór een iteratie zodra iets > 0,25 H is verplaatst. Gemiste paren per evaluatie worden 0, maar **de ontsporing blijft**: v_max 8,3 en 13,0 m/s, verplaatsing 2,7 H binnen één substap.
+  - **Dus: gemiste buren zijn een gevolg, geen oorzaak.** De oorzaak is de te grote tijdstap (de compressie per stap is te groot, de correcties schieten door). Meer substappen is de remedie; de optie blijft beschikbaar (standaard uit).
 - **r64/65: krachtpiek analytische doos** (1890 N bij 0,450 s): één frame; het klemdeel op het voorvlak is maar 14 N, het volgende frame al 366 N. Het is dus een piek van de dichtheidsterm bij het eerste contact, geen klemimpuls.
 - **Demo in GPU-modus (r60):** een knop in `demo/index.html`, met terugval naar de CPU zonder WebGPU. 22,7 ms/frame inclusief teruglezen (software-adapter, **geen snelheidsclaim**).
 - **Nog niet:**

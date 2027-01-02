@@ -351,7 +351,7 @@ export function pbfStep(s, dt, params, stats = {}) {
     stats.separated++;
   }
   if (stats.separated) pairs = fluidPairs(s, H, L); // posities veranderd: lijst opnieuw (ChatGPT r40)
-  const have = stats.checkMissed ? new Set(Array.from({ length: pairs.length / 2 }, (_, q) => pairs[2 * q] * n + pairs[2 * q + 1])) : null;
+  let have = stats.checkMissed ? new Set(Array.from({ length: pairs.length / 2 }, (_, q) => pairs[2 * q] * n + pairs[2 * q + 1])) : null;
   const countMissed = () => { let m = 0; const now = fluidPairs(s, H, L); for (let p = 0; p < now.length; p += 2) if (!have.has(now[p] * n + now[p + 1])) m++; return m; };
   stats.missedPerEval = stats.missedPerEval ?? [];
   // Eén gather: dichtheid, G_i, noemer, paargradiënten g_ij en wandgradiënt.
@@ -450,7 +450,16 @@ export function pbfStep(s, dt, params, stats = {}) {
     apply(Lam, gij, wallG, r2s, SG, SF);
   }
   const dl = new Float64Array(n);
+  // r65 (ChatGPT r51): params.rebuild = f → buren opnieuw zoeken vóór een iteratie als een deeltje sinds de
+  // laatste burenbouw meer dan f·H is verplaatst (projecties + klemmen). Tegen de terugkoppeling van gemiste paren.
+  let Xb = null;
+  const snapB = () => { Xb = new Float64Array(3 * n); for (let i = 0; i < n; i++) { Xb[3 * i] = s.x[i]; Xb[3 * i + 1] = s.y[i]; Xb[3 * i + 2] = s.z[i]; } };
+  if (params.rebuild) snapB();
+  stats.rebuilds = stats.rebuilds ?? 0;
   for (let it = 0; it < iters; it++) {
+    if (params.rebuild && it > 0) { const lim2 = (params.rebuild * H) ** 2; let far = false;
+      for (let i = 0; i < n && !far; i++) if (invM[i] && (s.x[i] - Xb[3 * i]) ** 2 + (s.y[i] - Xb[3 * i + 1]) ** 2 + (s.z[i] - Xb[3 * i + 2]) ** 2 > lim2) far = true;
+      if (far) { pairs = fluidPairs(s, H, L); snapB(); stats.rebuilds++; if (have) have = new Set(Array.from({ length: pairs.length / 2 }, (_, q) => pairs[2 * q] * n + pairs[2 * q + 1])); } }
     if (have && it > 0) stats.missedPerEval.push(countMissed());
     const { rho, gij, wallG, r2s, SG, SF } = gather();
     let maxC = 0;
