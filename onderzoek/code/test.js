@@ -338,6 +338,23 @@ function randomScene(seed, n, nb) {
     check('XPBD 1×1 driebol (A–B en daarna A–C in één frame) = CCD, A niet door C', d < 1e-9 && x3.x[0] > x3.x[1],
       `A ${x3.x[0].toFixed(4)} m (CCD ${c3.x[0].toFixed(4)}), C ${x3.vx[1].toFixed(3)} m/s; ${st3.splits} substep-splitsingen, max |Δ| ${d.toExponential(1)}`);
   }
+  // Kniktest (ChatGPT r34): C ligt op de UITGAANDE baan van A na de botsing met
+  // B. De rechte koorde begin → eind mist C (0,083 m > 0,06), de geknikte baan niet.
+  {
+    const mkK = () => { const s = createState(2, 1); s.x[0] = -0.2; s.y[0] = 0.091924; s.vx[0] = 40;
+      s.x[1] = -0.089571; s.y[1] = 0.209571; for (const i of [0, 1]) { s.radius[i] = 0.03; s.mass[i] = 1; }
+      s.bmass[0] = 50; s.bradius[0] = 0.1; return s; };
+    const c = mkK(); ccdStep(c, FRAME_DT, 1);
+    const rows = []; let worst = 0, unres = 0;
+    for (const [sub, it] of [[1, 1], [1, 4], [4, 4]]) {
+      const x = mkK(), st = xpbdStep(x, FRAME_DT, sub, it, { e: 1 });
+      const d = Math.max(...['x', 'y', 'vx', 'vy'].flatMap(k => [0, 1].map(i => Math.abs(c[k][i] - x[k][i]))));
+      worst = Math.max(worst, d); unres += st.unresolved;
+      rows.push(`${sub}×${it}: ${st.splits} splitsingen, diepte ${st.maxDepth}`);
+    }
+    check('XPBD kniktest: derde bol op de uitgaande baan wordt geraakt, = CCD, niets onopgelost', worst < 1e-9 && unres === 0,
+      `C na één frame (${c.vx[1].toFixed(3)}, ${c.vy[1].toFixed(3)}) m/s; max |Δ| ${worst.toExponential(1)}; ${rows.join('; ')}`);
+  }
   // Ketting: één CCD-frame tegen één XPBD-frame (4×4).
   const chain = (f) => {
     const s = createState(3, 0);

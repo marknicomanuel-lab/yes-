@@ -18,7 +18,7 @@ De code bestaat nu uit het **gedeelde toestandscontract**, een **CPU-referentie*
   - Grote lichamen krijgen hun eigen zoekstraal.
   - Botsingen van hashwaarden leveren geen dubbele paren op.
   - De paren staan in dezelfde volgorde als bij brute kracht, dus ook de simulatie is bitgelijk.
-- `test.js` — de juistheidstoetsen (26 stuks):
+- `test.js` — de juistheidstoetsen (27 stuks):
   - massa, impuls, en energie (kinetisch plus veer, na elke substep);
   - NaN in alle 16 arrays, en determinisme (elke array bitgelijk);
   - een geïsoleerde botsing: restitutie tegen theorie bij dt, dt/2 en dt/4;
@@ -32,6 +32,7 @@ De code bestaat nu uit het **gedeelde toestandscontract**, een **CPU-referentie*
   - Na de botsing beweegt het paar de resttijd (h − t) met de nieuwe snelheid uit elkaar. Daardoor is één substep voor een losse botsing gelijk aan de exacte CCD, in posities én snelheden.
   - Vaste lichamen (`s.bfixed[b] = 1`, inverse massa 0) kunnen als vloer dienen.
   - Als de resttijd een bol in of door een ander contact schuift, wordt de substep teruggedraaid en in twee helften opnieuw gedaan, tot 6 keer diep. Zo gaat de driebol-tegenproef van ChatGPT r33 nu goed.
+  - De controle toetst ook de *geknikte* baan na de botsing (kniktest, ChatGPT r34). Een bol die na de botsing sneller gaat dan zijn swept straal, wordt tegen alle objecten getoetst. Gevallen die op de maximale diepte nog fout zijn, telt `stats.unresolved`.
   - Gemeten bij 40 m/s in één substep:
     - normaal elke iteratie opnieuw berekenen → **tunnelt**;
     - normaal van het begin van de substep → **verzint botsingen** bij bollen die elkaar rakelings passeren;

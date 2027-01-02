@@ -63,19 +63,19 @@ function maxOverlap(s) {
   }
   return m;
 }
-console.log('\nmethode            | ms/frame mediaan | p95   | max overlap/diameter | E eind/start | impulsdrift');
+console.log('\nmethode            | ms/frame mediaan | p95   | p99   | max overlap/diameter | E eind/start | impulsdrift | splits / max diepte / onopgelost');
 const configs = [['DEM 20 substeps', null], ['XPBD 1×4', [1, 4]], ['XPBD 2×2', [2, 2]], ['XPBD 4×1', [4, 1]], ['XPBD 4×4', [4, 4]], ['XPBD 20×1', [20, 1]]];
 for (const [name, cfg] of configs) {
   const s = mixed(), p0 = totalMomentum(s), E0 = kineticEnergy(s), M = 300 * 1.3 + 150;
-  const t = []; let ov = 0;
+  const t = []; let ov = 0, splits = 0, depth = 0, unres = 0;
   for (let f = 0; f < 120; f++) {
     const a = performance.now();
-    if (cfg) xpbdStep(s, FRAME_DT, cfg[0], cfg[1], { e: 0.907 });
+    if (cfg) { const st = xpbdStep(s, FRAME_DT, cfg[0], cfg[1], { e: 0.907 }); splits += st.splits; depth = Math.max(depth, st.maxDepth); unres += st.unresolved; }
     else for (let k = 0; k < 20; k++) demStep(s, FRAME_DT / 20, { k: 2e5, c: 20, gravity: 0 }, gridPairs(s));
     t.push(performance.now() - a);
     if (f % 10 === 9) ov = Math.max(ov, maxOverlap(s)); // meten buiten de tijd
   }
   t.sort((a, b) => a - b);
   const p1 = totalMomentum(s), dp = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]) / M;
-  console.log(`${name.padEnd(18)} | ${t[60].toFixed(2).padStart(8)} ms      | ${t[113].toFixed(2).padStart(5)} | ${(100 * ov / 0.06).toFixed(1).padStart(8)}%            | ${(kineticEnergy(s) / E0).toFixed(3).padStart(8)}     | ${dp.toExponential(1)}`);
+  console.log(`${name.padEnd(18)} | ${t[60].toFixed(2).padStart(8)} ms      | ${t[113].toFixed(2).padStart(5)} | ${t[118].toFixed(2).padStart(5)} | ${(100 * ov / 0.06).toFixed(1).padStart(8)}%            | ${(kineticEnergy(s) / E0).toFixed(3).padStart(8)}     | ${dp.toExponential(1)}     | ${cfg ? `${splits} / ${depth} / ${unres}` : '—'}`);
 }

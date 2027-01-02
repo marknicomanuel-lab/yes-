@@ -57,7 +57,7 @@ export function xpbdStep(s, dt, sub, iters, params, stats = {}) {
   stats.maxPenRel = stats.maxPenRel ?? 0; // diepste overlap / (r_a + r_b), per paar
   stats.pairs = 0;
 
-  stats.splits = 0;
+  stats.splits = 0; stats.unresolved = 0; stats.maxDepth = 0;
   for (let k = 0; k < sub; k++) substep(s, V, N, dt / sub, iters, params, normal, stats, 0);
   return stats;
 }
@@ -75,6 +75,8 @@ function substep(s, V, N, h, iters, params, normal, stats, depth) {
   const aTilde = compliance / (h * h); // α̃ = α/h²
   const x0 = new Float64Array(3 * N), v0 = new Float64Array(3 * N);
   const moved = new Uint8Array(N); // 1 = verschoven door de resttijdstap
+  const tEv = new Float64Array(N).fill(Infinity); // botsmoment binnen de substep (de knik in de baan)
+  if (depth > (stats.maxDepth ?? 0)) stats.maxDepth = depth;
   // 1) Zwaartekracht en voorspelling; bewaar x en v van vóór de solve.
   for (let id = 0; id < N; id++) {
     if (V.w(id) > 0) wr(V.VY(id), rd(V.VY(id)) + h * gravity);
@@ -172,8 +174,8 @@ function substep(s, V, N, h, iters, params, normal, stats, depth) {
       const vnPost = vn + dvn, gap = vnPost * (h - toi[q]);
       if (gap > 0) {
         const fa = wa / (wa + wb) * gap, fb = wb / (wa + wb) * gap;
-        if (fa > 0) moved[a] = 1;
-        if (fb > 0) moved[b] = 1;
+        if (fa > 0) { moved[a] = 1; tEv[a] = Math.min(tEv[a], toi[q]); }
+        if (fb > 0) { moved[b] = 1; tEv[b] = Math.min(tEv[b], toi[q]); }
         wr(V.X(a), rd(V.X(a)) + fa * nx); wr(V.Y(a), rd(V.Y(a)) + fa * ny); wr(V.Z(a), rd(V.Z(a)) + fa * nz);
         wr(V.X(b), rd(V.X(b)) - fb * nx); wr(V.Y(b), rd(V.Y(b)) - fb * ny); wr(V.Z(b), rd(V.Z(b)) - fb * nz);
       }
@@ -189,32 +191,63 @@ function substep(s, V, N, h, iters, params, normal, stats, depth) {
   }
   // Voor de stapeltoets: contactkracht ≈ λ/h² per paar in de laatste substep.
   stats.lastPairs = pairs; stats.lastLambda = lambda; stats.h = h;
-  // 7) Controle: kruist een door de resttijd verschoven bol een kandidaatpaar
-  //    dat in deze substep niet als botsing behandeld is? Toets het werkelijke
-  //    rechte pad van begin- naar eindpositie met timeOfImpact.
-  if (depth < MAX_SPLIT) {
-    for (let p = 0; p < pairs.length; p += 2) {
-      const a = pairs[p], b = pairs[p + 1], q = p / 2;
-      if (!(moved[a] || moved[b]) || mode[q]) continue;
-      const R = rad(s, a) + rad(s, b);
-      const rx = x0[3 * a] - x0[3 * b], ry = x0[3 * a + 1] - x0[3 * b + 1], rz = x0[3 * a + 2] - x0[3 * b + 2];
-      const ex = rd(V.X(a)) - rd(V.X(b)), ey = rd(V.Y(a)) - rd(V.Y(b)), ez = rd(V.Z(a)) - rd(V.Z(b));
-      const ux = (ex - rx) / h, uy = (ey - ry) / h, uz = (ez - rz) / h;
-      // Twee fouten: (a) de resttijd duwt een bol in een ander contact
-      // (eindoverlap), of (b) er doorheen (pad kruist, eindpunt weer vrij).
-      const endPen = R - Math.hypot(ex, ey, ez) > 1e-9 * R;
-      const crossed = lambda[q] === 0 && timeOfImpact(rx, ry, rz, ux, uy, uz, R) <= h;
-      if (endPen || crossed) {
-        // Terugdraaien naar het begin van de substep (vóór de zwaartekracht).
-        for (let id = 0; id < N; id++) {
-          wr(V.X(id), x0[3 * id]); wr(V.Y(id), x0[3 * id + 1]); wr(V.Z(id), x0[3 * id + 2]);
-          wr(V.VX(id), v0[3 * id]); wr(V.VY(id), v0[3 * id + 1] - (V.w(id) > 0 ? h * gravity : 0)); wr(V.VZ(id), v0[3 * id + 2]);
-        }
-        stats.splits++;
-        substep(s, V, N, h / 2, iters, params, normal, stats, depth + 1);
-        substep(s, V, N, h / 2, iters, params, normal, stats, depth + 1);
-        return;
-      }
+  // 7) Controle: kruist een door de resttijd verschoven bol een ander paar
+  //    dat in deze substep niet als botsing behandeld is? Drie toetsen:
+  //    (a) eindoverlap: de resttijd duwt een bol IN een ander contact;
+  //    (b) koorde: het rechte pad begin → eind raakt, eindpunt weer vrij
+  //        (driebol, ChatGPT r33);
+  //    (c) geknikte baan (ChatGPT r34): na de botsing op tEv beweegt de bol in
+  //        een andere richting. Toets het stuk [tk, h] na de knik apart, met de
+  //        snelheden van ná de botsing; de koorde mist dat stuk.
+  //    (d) een bol die na de botsing sneller gaat dan zijn swept straal
+  //        toeliet, kan paren buiten de kandidatenlijst raken.
+  //    Faalt er één: terugdraaien en in twee helften opnieuw. Op de maximale
+  //    diepte wordt het geval geteld als onopgelost (stats.unresolved), niet
+  //    stilzwijgend geaccepteerd.
+  let bad = false;
+  // Pair-test voor (a)–(c). q = index in de kandidatenlijst, of −1 als het
+  // paar er niet in staat (dan alleen (a) en (c): het had niet hoeven botsen).
+  const test = (a, b, q) => {
+    if (q >= 0 && mode[q]) return false;             // de botsing zelf is al behandeld
+    const R = rad(s, a) + rad(s, b);
+    const ex = rd(V.X(a)) - rd(V.X(b)), ey = rd(V.Y(a)) - rd(V.Y(b)), ez = rd(V.Z(a)) - rd(V.Z(b));
+    if (R - Math.hypot(ex, ey, ez) > 1e-9 * R) return true;                                 // (a)
+    const rx = x0[3 * a] - x0[3 * b], ry = x0[3 * a + 1] - x0[3 * b + 1], rz = x0[3 * a + 2] - x0[3 * b + 2];
+    if ((q < 0 || lambda[q] === 0) && timeOfImpact(rx, ry, rz, (ex - rx) / h, (ey - ry) / h, (ez - rz) / h, R) <= h) return true; // (b)
+    // (c) Na de knik: beide bollen bewegen vanaf tk recht met hun eindsnelheid.
+    const tk = Math.max(moved[a] ? tEv[a] : 0, moved[b] ? tEv[b] : 0), rest = h - tk;
+    const wx = rd(V.VX(a)) - rd(V.VX(b)), wy = rd(V.VY(a)) - rd(V.VY(b)), wz = rd(V.VZ(a)) - rd(V.VZ(b));
+    return timeOfImpact(ex - wx * rest, ey - wy * rest, ez - wz * rest, wx, wy, wz, R) < rest;
+  };
+  const inList = new Map();
+  for (let p = 0; p < pairs.length && !bad; p += 2) {
+    const a = pairs[p], b = pairs[p + 1];
+    if (!(moved[a] || moved[b])) continue;
+    inList.set(a * N + b, p / 2);
+    if (test(a, b, p / 2)) bad = true;
+  }
+  // (d) Een bol die na de botsing sneller gaat dan zijn swept straal toeliet,
+  //     kan objecten buiten de kandidatenlijst raken. Alleen voor die (zeldzame)
+  //     bollen: toets alle andere objecten, O(N) per bol.
+  for (let id = 0; id < N && !bad; id++) {
+    if (!moved[id]) continue;
+    if (Math.hypot(rd(V.VX(id)), rd(V.VY(id)), rd(V.VZ(id))) <= Math.hypot(v0[3 * id], v0[3 * id + 1], v0[3 * id + 2]) * (1 + 1e-9)) continue;
+    stats.wideChecks = (stats.wideChecks ?? 0) + 1;
+    for (let j = 0; j < N && !bad; j++) {
+      if (j === id) continue;
+      const a = Math.min(id, j), b = Math.max(id, j);
+      if (inList.has(a * N + b)) continue;
+      if (test(a, b, -1)) bad = true;
     }
   }
+  if (!bad) return;
+  if (depth >= MAX_SPLIT) { stats.unresolved = (stats.unresolved ?? 0) + 1; return; }
+  // Terugdraaien naar het begin van de substep (vóór de zwaartekracht).
+  for (let id = 0; id < N; id++) {
+    wr(V.X(id), x0[3 * id]); wr(V.Y(id), x0[3 * id + 1]); wr(V.Z(id), x0[3 * id + 2]);
+    wr(V.VX(id), v0[3 * id]); wr(V.VY(id), v0[3 * id + 1] - (V.w(id) > 0 ? h * gravity : 0)); wr(V.VZ(id), v0[3 * id + 2]);
+  }
+  stats.splits++;
+  substep(s, V, N, h / 2, iters, params, normal, stats, depth + 1);
+  substep(s, V, N, h / 2, iters, params, normal, stats, depth + 1);
 }
