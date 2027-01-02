@@ -248,10 +248,8 @@ export function pbfStep(s, dt, params, stats = {}) {
   const have = stats.checkMissed ? new Set(Array.from({ length: pairs.length / 2 }, (_, q) => pairs[2 * q] * n + pairs[2 * q + 1])) : null;
   const countMissed = () => { let m = 0; const now = fluidPairs(s, H, L); for (let p = 0; p < now.length; p += 2) if (!have.has(now[p] * n + now[p + 1])) m++; return m; };
   stats.missedPerEval = stats.missedPerEval ?? [];
-  for (let it = 0; it < iters; it++) {
-    // Diagnose vóór elke gather vanaf de tweede: paren binnen H die de lijst mist.
-    if (have && it > 0) stats.missedPerEval.push(countMissed());
-    // 3a) Dichtheid, G_i en de noemer in één gather over de paren.
+  // Eén gather: dichtheid, G_i, noemer, paargradiënten g_ij en wandgradiënt.
+  const gather = () => {
     const rho = new Float64Array(n); G.fill(0); den.fill(0);
     for (let i = 0; i < n; i++) rho[i] = s.volume[i] * W0;
     const gij = new Float64Array(pairs.length * 1.5);
@@ -262,9 +260,9 @@ export function pbfStep(s, dt, params, stats = {}) {
       const w = poly6(r2, H);
       rho[a] += s.volume[b] * w; rho[b] += s.volume[a] * w;
       let ux, uy, uz, g;
-      if (r < 1e-9 * H) { [ux, uy, uz] = pairDir(a, b); g = spikyGradMag(1e-9 * H, H); stats.coincident++; } // elke iteratie geteld
+      if (r < 1e-9 * H) { [ux, uy, uz] = pairDir(a, b); g = spikyGradMag(1e-9 * H, H); stats.coincident++; }
       else { ux = dx / r; uy = dy / r; uz = dz / r; g = spikyGradMag(r, H); }
-      // g_ab = ∇_a W_ab = g(r)·r̂ (g < 0: wijst van b naar a toe, dus dichtheid stijgt bij naderen).
+      // g_ab = ∇_a W_ab = g(r)·r̂ (g < 0: dichtheid stijgt bij naderen).
       gij[q] = g * ux; gij[q + 1] = g * uy; gij[q + 2] = g * uz;
       for (let k = 0; k < 3; k++) { G[3 * a + k] += s.volume[b] * gij[q + k]; G[3 * b + k] -= s.volume[a] * gij[q + k]; }
       const g2 = g * g;
@@ -281,27 +279,58 @@ export function pbfStep(s, dt, params, stats = {}) {
       rho[i] += params.rhoRel * v;
       for (let k = 0; k < 3; k++) { const d = params.rhoRel * g[k]; G[3 * i + k] += d; wallG[3 * i + k] += d; }
     }
-    // 3b) λ_i, alleen bij compressie.
-    let maxC = 0;
-    for (let i = 0; i < n; i++) {
-      if (!invM[i]) { lam[i] = 0; continue; } // vaste deeltjes: geen eigen constraint
-      const C = Math.max(rho[i] / params.rhoRel - 1, 0); // rhoRel: kalibratie, zie pbf-test
-      maxC = Math.max(maxC, C);
-      const Gi2 = G[3 * i] ** 2 + G[3 * i + 1] ** 2 + G[3 * i + 2] ** 2;
-      lam[i] = -C / (Gi2 * invM[i] + den[i] + eps);
-    }
-    stats.maxC.push(maxC);
-    // 3c) Δx_i = Σ_j w_i (λ_i V_j + λ_j V_i) g_ij, tweede gather.
+    return { rho, gij, wallG };
+  };
+  // Verplaatsing uit een multiplier-VERANDERING dl (paren: twee termen; wand: één,
+  // want de wand heeft geen eigen λ). Daarna meteen klemmen (ChatGPT r41: een
+  // correctie kan weer achter de wand belanden vóór de volgende gather).
+  const apply = (dl, gij, wallG) => {
     dX.fill(0);
     for (let p = 0; p < pairs.length; p += 2) {
       const a = pairs[p], b = pairs[p + 1], q = 3 * (p / 2);
-      const f = omega * (lam[a] * s.volume[b] + lam[b] * s.volume[a]);
+      const f = dl[a] * s.volume[b] + dl[b] * s.volume[a];
       for (let k = 0; k < 3; k++) { dX[3 * a + k] += f * gij[q + k] * invM[a]; dX[3 * b + k] -= f * gij[q + k] * invM[b]; }
     }
-    // Wand: beweegt niet (λ_wand = 0), dus alleen de term w_i λ_i G_i^wand.
-    if (wallG) for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) dX[3 * i + k] += omega * invM[i] * lam[i] * wallG[3 * i + k];
+    if (wallG) for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) dX[3 * i + k] += invM[i] * dl[i] * wallG[3 * i + k];
     for (let i = 0; i < n; i++) { s.x[i] += dX[3 * i]; s.y[i] += dX[3 * i + 1]; s.z[i] += dX[3 * i + 2]; }
+    for (const { n: [nx, ny, nz], o } of walls) for (let i = 0; i < n; i++) {
+      if (!invM[i]) continue;
+      const z = nx * s.x[i] + ny * s.y[i] + nz * s.z[i] - o;
+      if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; stats.clamps++; }
+    }
+  };
+  // Totale multiplier Λ_i ≤ 0 (ChatGPT r41: λ is een increment, geen druk).
+  // Warme start: Λ uit de vorige stap, × (dt/dt_oud)² × β (β = params.warm, 0 = koud).
+  // Geprojecteerd: Λ_nieuw = min(0, Λ − ω C/A) met GETEKENDE C, en alleen het verschil
+  // toepassen. Zo wordt te veel (warme) druk weer teruggenomen; koud en C < 0 geeft 0.
+  const beta = params.warm ?? 0, project = params.project ?? beta > 0; // warm ⇒ standaard geprojecteerd
+  const Lam = new Float64Array(n);
+  stats.clamps = 0; stats.warmGathers = 0;
+  if (beta > 0 && s._pbfLam && s._pbfLam.length === n) {
+    const sc = beta * (dt / s._pbfDt) ** 2;
+    for (let i = 0; i < n; i++) Lam[i] = invM[i] ? sc * s._pbfLam[i] : 0;
+    const { gij, wallG } = gather(); stats.warmGathers = 1; // extra gather: telt mee in de kosten
+    apply(Lam, gij, wallG);
   }
+  const dl = new Float64Array(n);
+  for (let it = 0; it < iters; it++) {
+    if (have && it > 0) stats.missedPerEval.push(countMissed());
+    const { rho, gij, wallG } = gather();
+    let maxC = 0;
+    for (let i = 0; i < n; i++) {
+      if (!invM[i]) { dl[i] = 0; continue; }
+      const C = rho[i] / params.rhoRel - 1; // getekend
+      maxC = Math.max(maxC, C);
+      const Gi2 = G[3 * i] ** 2 + G[3 * i + 1] ** 2 + G[3 * i + 2] ** 2;
+      const A = Gi2 * invM[i] + den[i] + eps;
+      // project = false (standaard, zoals r38–r44): alleen compressie, nooit terugnemen.
+      const nl = project ? Math.min(0, Lam[i] - omega * C / A) : Lam[i] - omega * Math.max(C, 0) / A;
+      dl[i] = nl - Lam[i]; Lam[i] = nl;
+    }
+    stats.maxC.push(maxC);
+    apply(dl, gij, wallG);
+  }
+  s._pbfLam = Lam; s._pbfDt = dt;
   // 4) Vloer (een rand: breekt de impuls bewust, de vloer duwt terug).
   if (floor !== undefined) for (let i = 0; i < n; i++) if (s.y[i] < floor) s.y[i] = floor;
   // Wanden klemmen: n·x ≥ o (de wand duwt terug; geen impulsbehoud, bewust).
