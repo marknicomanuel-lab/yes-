@@ -193,7 +193,7 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
 
 | d | P1 | P2 | P3 | P4 | krachtpiek |
 |---|---|---|---|---|---|
-| 0,034375 | 110% | 89% | 68% | 36% | 342 N |
+| 0,034375 (na fix) | 106% | 91% | 66% | 42% | 344 N |
 | 0,0275 | 101% | 91% | 63% | 34% | 297 N |
 
   - P3/P4 verbeteren niet met fijnere d (H 6,9 → 5,5 cm). Ruimtelijke middeling is dus waarschijnlijk niet de verklaring; eerder een te lage oploop tegen de doos bij de inslag (niet gemeten).
