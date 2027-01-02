@@ -148,6 +148,13 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
     - d = 0,0167: **−36 / −45%**, met 13.479 uitduwgevallen in 1,5 s (lekken in het blok).
     - **Conclusie:** druk uit grensdeeltjesimpulsen is **niet gekalibreerd** en convergeert niet met d. Dat verklaart waarschijnlijk een deel van het tekort bij SPHERIC P1–P4; het bewijst niet dat de waterbeweging fout is.
     - Kandidaat-oorzaken, nog niet getoetst: niet-isotrope spanning van koud PBF (zijdelingse druk < verticale), de grensvolumes, het lekken.
+  - **r62, oorzaak van het druktekort (`presscal.js`, 2×2, d 0,025, tenzij anders vermeld):**
+    - **Lege tank, analytische wanden:** zijwand −7% (4×8: −3%), vloer −4% (4×8: −0%). De PBF-druk is dus vrijwel isotroop en ρgh klopt op grote wanden.
+    - **Scheidingswand van grensdeeltjes over de volle breedte:** 163,8 N tegen 162,9 N op de linkerwand. De Jfixed-boeking is exact; de impulsbalans klopt.
+    - **Grensafstand d/2 in plaats van d:** niet beter (−41/−27%), dus de corrugatie is niet de oorzaak.
+    - **Vrijstaand blok:** groter blok (0,4×0,2) −17 tot −26%, klein blok (0,2×0,1) −31%. Dat wijst op een randeffect: vlakken die klein zijn ten opzichte van H = 2d, met diagonale krachten op de verticale ribben. Daarnaast een opwaartse kracht op het blok die meegroeit (19 → 40 N): een deel van de drukkracht staat niet loodrecht op het vlak.
+    - **Gevolg voor SPHERIC:** de doos daar (0,16 m breed, H = 0,069) zit diep in het randregime. De lokale druk P1–P4 is daarom niet als model te toetsen zonder fijnere d of een andere grensvoorstelling.
+    - `pbf.js` heeft een nieuwe optionele teller `stats.JwallI` (wandimpuls per deeltje); 40/40 tests OK.
   - **Nog:** impulsbalans op de GPU onafhankelijk van de opgeslagen J; dat vraagt ook de wandimpuls uit clampWalls.
 - **Demo in GPU-modus (r60):** een knop in `demo/index.html`, met terugval naar de CPU zonder WebGPU. 22,7 ms/frame inclusief teruglezen (software-adapter, **geen snelheidsclaim**).
 - **Nog niet:**

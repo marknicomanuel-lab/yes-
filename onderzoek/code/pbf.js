@@ -358,6 +358,8 @@ export function pbfStep(s, dt, params, stats = {}) {
   // want de wand heeft geen eigen λ). Daarna meteen klemmen (ChatGPT r41: een
   // correctie kan weer achter de wand belanden vóór de volgende gather).
   const sc = params.scorr ? { k: params.scorr.k ?? 0.1, n: params.scorr.n ?? 4, d: params.scorr.d ?? H / 2, W0: poly6(((params.scorr.dq ?? 0.2) * H) ** 2, H) } : null;
+  // r62: optioneel stats.JwallI (Float64Array(3n)): impuls van de analytische wanden per deeltje (dichtheid + klemmen), voor de drukkalibratie.
+  const JWI = stats.JwallI ? (stats.JwallI.fill(0), stats.JwallI) : null;
   const JF = stats.Jfixed ? (stats.Jfixed.fill(0), stats.Jfixed) : null; // Float64Array(3n), door de aanroeper gegeven
   const apply = (dl, gij, wallG, r2s) => {
     dX.fill(0);
@@ -378,12 +380,12 @@ export function pbfStep(s, dt, params, stats = {}) {
         for (let k = 0; k < 3; k++) { const u = gij[q + k] / gm; dX[3 * a + k] -= mag * u * invM[a] / tw * 2; dX[3 * b + k] += mag * u * invM[b] / tw * 2; }
       }
     }
-    if (wallG) for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const w = invM[i] * dl[i] * wallG[3 * i + k]; dX[3 * i + k] += w; stats.Jwall[k] += s.mass[i] * w / dt; }
+    if (wallG) for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const w = invM[i] * dl[i] * wallG[3 * i + k]; dX[3 * i + k] += w; stats.Jwall[k] += s.mass[i] * w / dt; if (JWI) JWI[3 * i + k] += s.mass[i] * w / dt; }
     for (let i = 0; i < n; i++) { s.x[i] += dX[3 * i]; s.y[i] += dX[3 * i + 1]; s.z[i] += dX[3 * i + 2]; }
     for (const { n: [nx, ny, nz], o } of walls) for (let i = 0; i < n; i++) {
       if (!invM[i]) continue;
       const z = nx * s.x[i] + ny * s.y[i] + nz * s.z[i] - o;
-      if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; const m = s.mass[i] / dt; stats.Jclamp[0] -= m * z * nx; stats.Jclamp[1] -= m * z * ny; stats.Jclamp[2] -= m * z * nz; stats.clamps++; }
+      if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; const m = s.mass[i] / dt; stats.Jclamp[0] -= m * z * nx; stats.Jclamp[1] -= m * z * ny; stats.Jclamp[2] -= m * z * nz; stats.clamps++; if (JWI) { JWI[3 * i] -= m * z * nx; JWI[3 * i + 1] -= m * z * ny; JWI[3 * i + 2] -= m * z * nz; } }
     }
   };
   // Totale multiplier Λ_i ≤ 0 (ChatGPT r41: λ is een increment, geen druk).
@@ -425,7 +427,7 @@ export function pbfStep(s, dt, params, stats = {}) {
   for (const { n: [nx, ny, nz], o } of walls) for (let i = 0; i < n; i++) {
     if (!invM[i]) continue;
     const z = nx * s.x[i] + ny * s.y[i] + nz * s.z[i] - o;
-    if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; const m = s.mass[i] / dt; stats.Jclamp[0] -= m * z * nx; stats.Jclamp[1] -= m * z * ny; stats.Jclamp[2] -= m * z * nz; }
+    if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; const m = s.mass[i] / dt; stats.Jclamp[0] -= m * z * nx; stats.Jclamp[1] -= m * z * ny; stats.Jclamp[2] -= m * z * nz; if (JWI) { JWI[3 * i] -= m * z * nx; JWI[3 * i + 1] -= m * z * ny; JWI[3 * i + 2] -= m * z * nz; } }
   }
   // Eindtelling gemiste paren, NA de klemming (ChatGPT r39).
   if (have) stats.missed = (stats.missed ?? 0) + countMissed();
