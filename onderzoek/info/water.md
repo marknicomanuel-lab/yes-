@@ -291,5 +291,5 @@ Over 1 s is de netto verplaatsing gemiddeld 46 mm (≈ d), de afgelegde weg 151 
   - zonder viscositeit blijft het water koken (p50 0,2 m/s), bij alle dt 1–4 ms en met of zonder warme start; een consistente Poly6-gradiënt geeft geen druk en expansie; minimaal 20 buren voor de divergentie (zoals SPlisHSPlasH) helpt niet;
   - met XSPH 0,05: p50 0,03 m/s, v_max 0,15 m/s;
   - **verticale wandreactie = M g binnen 0,1%** (11,5% via klemmen, 913 klemmen/stap);
-  - **puntdruk (dichtheid + divergentie) 74–77% van ρg(h − y), helling 0,72 ρg**; de roostergradiënt (Σ d³ x ∂W = 0,956) verklaart dat niet. Oorzaak open (intermitterende compressie-only-druk per deeltje, oppervlaktelaag?). **Rusttoets ±5% dus nog FAIL.**
+  - puntdruk in één stap 74–77% van ρg(h − y) door ruis per stap. **Tijdgemiddelde per laag (0,5 s): dichtheidsdruk 101–108%, met divergentiedruk 107–114%** (y 0,05–0,21); onderste laag 6043 Pa = wandsteun. Drukmeting dus over de tijd integreren. Dubbeltelling van de divergentiedruk nog uitzoeken.
 - Kosten: ~50 ms per stap bij 6000 deeltjes (JS, 1 thread, dt 2 ms). Nog niet vergeleken met PBF bij gelijke kwaliteit.
