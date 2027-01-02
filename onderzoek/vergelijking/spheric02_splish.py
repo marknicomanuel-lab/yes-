@@ -26,6 +26,8 @@ scene = {
     {'geometryFile': os.path.join(models, 'UnitBox.obj'), 'translation': [(box['x0'] + box['x1']) / 2, box['y1'] / 2, (box['z0'] + box['z1']) / 2],
      'scale': [box['x1'] - box['x0'], box['y1'], box['z1'] - box['z0']], 'isDynamic': False, 'isWall': False, 'mapThickness': 0.0, 'mapResolution': [int(20 * MAPF), int(20 * MAPF), int(30 * MAPF)]}],
   'FluidBlocks': [{'denseMode': 0, 'start': [LX - 1.228 + EPS, EPS, EPS], 'end': [LX - EPS, 0.55 + EPS, 1.0 - EPS]}]}  # marge EPS van de wanden
+if os.environ.get('PFILE'):  # r73 (ChatGPT r59): beginposities uit een deeltjesbestand (bv. het B-beginrooster), i.p.v. een FluidBlock
+  del scene['FluidBlocks']; scene['FluidModels'] = [{'particleFile': os.environ['PFILE'], 'translation': [0, 0, 0], 'scale': [1, 1, 1]}]
 sf = os.path.join(tempfile.mkdtemp(), 'spheric02.json'); json.dump(scene, open(sf, 'w'))
 base = sph.Exec.SimulatorBase(); base.init(sceneFile=sf, useGui=False, stopAt=T, outputDir=os.path.dirname(sf))
 state = {'rows': [], 'nxt': 1 / 60, 'steps': 0, 'n': None, 't0': None, 'plast': [0.0] * 4, 'imp': [0.0] * 4}
@@ -44,7 +46,7 @@ def cb():  # na elke tijdstap (binnen run(), zodat de randsimulator is opgezet)
     for m, yy in enumerate([0.021, 0.061, 0.101, 0.141]):
       q = np.array([box['x1'] + d / 2, yy, box['z0'] + 0.176]); r2 = ((X - q) ** 2).sum(1); w = np.clip(R * R - r2, 0, None) ** 3
       pm = float((w * p).sum() / w.sum()) if w.sum() > 0 else 0.0; state['plast'][m] = pm
-      if 0.4 < t <= 0.6 + 1e-9: state['imp'][m] += pm * dt
+      state['imp'][m] += pm * max(0.0, min(t, 0.6) - max(t - dt, 0.4))  # r73 (ChatGPT r59): alleen de overlap met het venster
   if tm.getTime() >= state['nxt'] - 1e-9 and os.environ.get('NOREAD'): state['rows'].append((tm.getTime(), {'H1': 0, 'H2': 0, 'H3': 0, 'H4': 0})); state['nxt'] += 1 / 60; return  # r70: overheadmeting zonder uitlezen
   if tm.getTime() >= state['nxt'] - 1e-9:
     X = np.array([fm.getPosition(i) for i in range(state['n'])]); h = heights(X)
