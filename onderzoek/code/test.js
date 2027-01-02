@@ -447,6 +447,17 @@ function randomScene(seed, n, nb) {
     rows.push(`${it} iteraties: ${last.toExponential(1)} m`);
   }
   check('PAVA: geldige stapel, en XPBD 1×N convergeert naar de exacte PAVA-projectie', okP && last < 1e-10, rows.join(', '));
+  // KKT (ChatGPT r37): de "kracht" in contact j (j = 0 is de vloer) is
+  // λ_j = Σ_{i≥j} m_i (y_i − y*_i). Optimaal als λ_j ≥ 0, gap_j ≥ 0 en λ_j·gap_j = 0.
+  const yS = y0.map((y, i) => y + h * v[i]);
+  let minLam = Infinity, minGap = Infinity, maxComp = 0, acc = 0;
+  for (let j = N - 1; j >= 0; j--) {
+    acc += m[j] * (P[j] - yS[j]);
+    const gap = j === 0 ? P[0] - r[0] : P[j] - P[j - 1] - r[j - 1] - r[j];
+    minLam = Math.min(minLam, acc); minGap = Math.min(minGap, gap); maxComp = Math.max(maxComp, Math.abs(acc * gap));
+  }
+  check('PAVA voldoet aan KKT: λ ≥ 0, gap ≥ 0, λ·gap = 0', minLam > -1e-12 && minGap > -1e-12 && maxComp < 1e-12,
+    `min λ ${minLam.toExponential(1)}, min gap ${minGap.toExponential(1)}, max |λ·gap| ${maxComp.toExponential(1)}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -531,13 +542,24 @@ function randomScene(seed, n, nb) {
     check('PBF 1 iteratie met ω = 0,5: onder 2% na 30 frames, minder energie dan 2 iteraties, impuls exact', a.e < 0.02 && a.E < b.E && a.p < 1e-9,
       `1×ω0,5: ${(100 * a.e).toFixed(2)}%, ${a.E.toFixed(2)} J; 2×ω1: ${(100 * b.e).toFixed(2)}%, ${b.E.toFixed(2)} J`);
   }
-  // c) Zeven samenvallende deeltjes (ChatGPT r37): Spiky heeft daar geen richting.
-  const c7 = createState(7, 0);
-  for (let i = 0; i < 7; i++) { c7.x[i] = c7.y[i] = c7.z[i] = 1; c7.volume[i] = d ** 3; c7.mass[i] = 1; }
-  const st7 = pbfStep(c7, FRAME_DT, { H, rhoRel, iters: 4 });
-  let minD = Infinity; for (let i = 0; i < 7; i++) for (let j = i + 1; j < 7; j++) minD = Math.min(minD, Math.hypot(c7.x[i] - c7.x[j], c7.y[i] - c7.y[j], c7.z[i] - c7.z[j]));
-  check('PBF zeven samenvallende deeltjes: ρ/ρ_rust = 1,3576 gemeld, gescheiden, impuls 0', Math.abs(st7.maxC[0] - 0.357576) < 1e-5 && minD > 0 && mom(c7) < 1e-12 && st7.coincident === 21,
-    `eerste C ${st7.maxC[0].toFixed(6)}, ${st7.coincident} samenvallende paren, na 1 frame min. afstand ${minD.toFixed(4)} m`);
+  // c) 2–7 samenvallende deeltjes (ChatGPT r37/r39). Bij 2–5 is C < 0 (Σ V W =
+  //    k·315/(512π) < 1,0098), dus λ = 0 en de druk alléén scheidt ze nooit.
+  //    Nu: een aparte, begrensde scheiding los van C, zonder snelheid.
+  {
+    const rows = []; let ok = true;
+    for (let kdup = 2; kdup <= 7; kdup++) {
+      const c = createState(kdup, 0);
+      for (let i = 0; i < kdup; i++) { c.x[i] = c.y[i] = c.z[i] = 1; c.volume[i] = d ** 3; c.mass[i] = 1 + 0.5 * i; }
+      const C0 = kdup * 315 / (512 * Math.PI) / rhoRel - 1;
+      const st = pbfStep(c, FRAME_DT, { H, rhoRel, iters: 1, omega: 0.5 });
+      let minD = Infinity; for (let i = 0; i < kdup; i++) for (let j = i + 1; j < kdup; j++) minD = Math.min(minD, Math.hypot(c.x[i] - c.x[j], c.y[i] - c.y[j], c.z[i] - c.z[j]));
+      let E = 0; for (let i = 0; i < kdup; i++) E += 0.5 * c.mass[i] * (c.vx[i] ** 2 + c.vy[i] ** 2 + c.vz[i] ** 2);
+      ok &&= minD > 1e-6 && mom(c) < 1e-12 && st.separated >= 1; // sequentieel: na een scheiding vallen latere paren niet meer samen
+      rows.push(`${kdup}: C₀ ${C0.toFixed(3)}, ${st.separated} paren gescheiden, min. afstand ${(1000 * minD).toFixed(2)} mm, E_kin ${E.toExponential(1)} J`);
+    }
+    console.log('     PBF duplicaten (ongelijke massa):\n       ' + rows.join('\n       '));
+    check('PBF 2–7 samenvallende deeltjes: altijd gescheiden (ook bij C < 0), impuls 0', ok, 'zie tabel hierboven');
+  }
   let refused = 0; const bad = createState(1, 0); bad.mass[0] = 1; try { pbfStep(bad, FRAME_DT, { H, rhoRel }); } catch { refused++; }
   bad.volume[0] = 1; bad.material[0] = 1; try { pbfStep(bad, FRAME_DT, { H, rhoRel }); } catch { refused++; }
   check('PBF weigert water zonder expliciet volume, en niet-water', refused === 2, `${refused}/2 geweigerd`);

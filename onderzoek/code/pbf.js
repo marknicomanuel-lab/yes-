@@ -42,7 +42,8 @@ export function kernelPairs(s, H) {
 // L > 0: periodieke doos; dan MOET de paarafstand met minimum-image, anders
 // telt een deeltje bij de rand zijn buren aan de overkant niet mee (ChatGPT r38:
 // hoekdeeltje 0,5152 in plaats van 1).
-export function relativeDensity(s, H, pairs = kernelPairs(s, H), { self = true, L = 0 } = {}) {
+export function relativeDensity(s, H, pairs = null, { self = true, L = 0 } = {}) {
+  pairs ??= fluidPairs(s, H, L); // standaard ook periodiek als L > 0 (ChatGPT r39)
   const rho = new Float64Array(s.n);
   const W0 = poly6(0, H);
   if (self) for (let i = 0; i < s.n; i++) rho[i] = volumeOf(s, i) * W0;
@@ -96,12 +97,39 @@ function pairDir(a, b) {
   return [q * Math.cos(phi), q * Math.sin(phi), u];
 }
 
+// ---------------------------------------------------------------------------
+// Wand als HALFRUIMTE (idee Fujisawa & Miura 2015, vlakke variant): geen
+// randdeeltjes, maar de integraal van de Poly6-kernel over alles achter het
+// vlak. Met K = 315/(64π H⁹) en z = afstand tot het vlak (positief in het water):
+//   Φ(z) = ∫_z^H (πK/4)(H² − t²)⁴ dt   voor 0 ≤ z < H,   Φ(z) = 1 − Φ(−z) voor z < 0.
+// (De binnenste schijfintegraal is 2πK∫(H²−t²−ρ²)³ρ dρ = πK(H²−t²)⁴/4.)
+// Φ(0) = ½: een deeltje op de wand "ziet" de helft van zijn kernel als wand.
+// Dat is het continuümvolume; het rooster geeft 1,009775 in plaats van 1, dus
+// we schalen met rhoRel.
+const F = (t, H) => { const H2 = H * H; return H2 ** 4 * t - 4 * H2 ** 3 * t ** 3 / 3 + 6 * H2 * H2 * t ** 5 / 5 - 4 * H2 * t ** 7 / 7 + t ** 9 / 9; };
+export function wallPhi(z, H) {
+  if (z >= H) return 0;
+  if (z <= -H) return 1;
+  if (z < 0) return 1 - wallPhi(-z, H);
+  const K = 315 / (64 * Math.PI * H ** 9);
+  return (Math.PI * K / 4) * (F(H, H) - F(z, H));
+}
+export function wallPhiDeriv(z, H) { // dΦ/dz, even in z
+  if (Math.abs(z) >= H) return 0;
+  const K = 315 / (64 * Math.PI * H ** 9);
+  return -(Math.PI * K / 4) * (H * H - z * z) ** 4;
+}
+
 // Eén frame water. params: H (kernelsteun), rhoRel (de relatieve dichtheid die
 // als "rust" geldt: de kernelsom van het rustrooster, 1,009775 bij H = 2d;
 // kalibratie volgens ChatGPT r34, anders duwt de druk een rustend rooster
 // 1% uit elkaar), iters, gravity, L (periodiek), floor (y-vloer), eps.
 export function pbfStep(s, dt, params, stats = {}) {
-  const { H, iters = 4, gravity = 0, L = 0, floor, eps = 1e-6, omega = 1 } = params;
+  const { H, iters = 4, gravity = 0, L = 0, floor, eps = 1e-6, omega = 1, walls = [], fixed = null, sep = 0.05 } = params;
+  // walls: vlakken {n: [nx,ny,nz] (eenheid, naar het water), o} met n·x ≥ o;
+  //   ze tellen mee in de dichtheid (halfruimte) en klemmen de posities.
+  // fixed: masker voor vaste (ghost-)deeltjes: inverse massa 0, geen λ, bewegen niet.
+  // sep: scheiding van exact samenvallende deeltjes, als fractie van H.
   // omega: globale relaxatiefactor op Δx (ChatGPT r38). Eén factor voor alle
   // deeltjes houdt m_iΔx_i = −m_jΔx_j, dus de impuls blijft behouden.
   if (!(Number.isFinite(dt) && dt > 0 && Number.isFinite(H) && H > 0 && params.rhoRel > 0 && omega > 0))
@@ -111,9 +139,12 @@ export function pbfStep(s, dt, params, stats = {}) {
     if (s.material[i] !== 0) throw new Error(`pbfStep: deeltje ${i} is geen water`);
     if (!(s.volume[i] > 0 && Number.isFinite(s.volume[i]) && s.mass[i] > 0 && Number.isFinite(s.mass[i]))) throw new Error(`pbfStep: water ${i} heeft een expliciet volume nodig (d³, geen bolvolume)`);
   }
+  const invM = new Float64Array(n);
+  for (let i = 0; i < n; i++) invM[i] = fixed && fixed[i] ? 0 : 1 / s.mass[i];
   const x0 = Float64Array.from(s.x), y0 = Float64Array.from(s.y), z0 = Float64Array.from(s.z);
-  // 1) Zwaartekracht en voorspelling.
+  // 1) Zwaartekracht en voorspelling (niet voor vaste deeltjes).
   for (let i = 0; i < n; i++) {
+    if (!invM[i]) continue;
     s.vy[i] += dt * gravity;
     s.x[i] += dt * s.vx[i]; s.y[i] += dt * s.vy[i]; s.z[i] += dt * s.vz[i];
   }
@@ -123,7 +154,27 @@ export function pbfStep(s, dt, params, stats = {}) {
   const dX = new Float64Array(3 * n);
   stats.coincident = 0; stats.maxC = [];
   const W0 = poly6(0, H);
+  // 2b) Samenvallende deeltjes (ChatGPT r39): bij 2–5 duplicaten is C < 0, dus
+  //     λ = 0 en de druk doet niets. Los van C: een kleine, begrensde,
+  //     antisymmetrische, massagewogen scheiding, in positie EN in x0, zodat er
+  //     geen snelheid ontstaat. Gemeld in stats.separated.
+  stats.separated = 0;
+  for (let p = 0; p < pairs.length; p += 2) {
+    const a = pairs[p], b = pairs[p + 1];
+    if (Math.hypot(wrap(s.x[a] - s.x[b], L), wrap(s.y[a] - s.y[b], L), wrap(s.z[a] - s.z[b], L)) >= 1e-9 * H) continue;
+    const wa = invM[a], wb = invM[b]; if (wa + wb === 0) continue;
+    const [ux, uy, uz] = pairDir(a, b), D = sep * H;
+    const fa = wa / (wa + wb) * D, fb = wb / (wa + wb) * D;
+    s.x[a] += fa * ux; s.y[a] += fa * uy; s.z[a] += fa * uz; x0[a] += fa * ux; y0[a] += fa * uy; z0[a] += fa * uz;
+    s.x[b] -= fb * ux; s.y[b] -= fb * uy; s.z[b] -= fb * uz; x0[b] -= fb * ux; y0[b] -= fb * uy; z0[b] -= fb * uz;
+    stats.separated++;
+  }
+  const have = stats.checkMissed ? new Set(Array.from({ length: pairs.length / 2 }, (_, q) => pairs[2 * q] * n + pairs[2 * q + 1])) : null;
+  const countMissed = () => { let m = 0; const now = fluidPairs(s, H, L); for (let p = 0; p < now.length; p += 2) if (!have.has(now[p] * n + now[p + 1])) m++; return m; };
+  stats.missedPerEval = stats.missedPerEval ?? [];
   for (let it = 0; it < iters; it++) {
+    // Diagnose vóór elke gather vanaf de tweede: paren binnen H die de lijst mist.
+    if (have && it > 0) stats.missedPerEval.push(countMissed());
     // 3a) Dichtheid, G_i en de noemer in één gather over de paren.
     const rho = new Float64Array(n); G.fill(0); den.fill(0);
     for (let i = 0; i < n; i++) rho[i] = s.volume[i] * W0;
@@ -141,16 +192,28 @@ export function pbfStep(s, dt, params, stats = {}) {
       gij[q] = g * ux; gij[q + 1] = g * uy; gij[q + 2] = g * uz;
       for (let k = 0; k < 3; k++) { G[3 * a + k] += s.volume[b] * gij[q + k]; G[3 * b + k] -= s.volume[a] * gij[q + k]; }
       const g2 = g * g;
-      den[a] += s.volume[b] * s.volume[b] * g2 / s.mass[b];
-      den[b] += s.volume[a] * s.volume[a] * g2 / s.mass[a];
+      den[a] += s.volume[b] * s.volume[b] * g2 * invM[b];
+      den[b] += s.volume[a] * s.volume[a] * g2 * invM[a];
+    }
+    // Wanden als halfruimte: dichtheid rhoRel·Φ(z) en gradiënt rhoRel·Φ'(z)·n.
+    const wallG = walls.length ? new Float64Array(3 * n) : null;
+    for (const { n: [nx, ny, nz], o, clampOnly } of walls) for (let i = 0; i < n; i++) {
+      if (clampOnly || !invM[i]) continue; // clampOnly: alleen klemmen (bij ghost-wanden)
+      const z = nx * s.x[i] + ny * s.y[i] + nz * s.z[i] - o;
+      if (z >= H) continue;
+      rho[i] += params.rhoRel * wallPhi(z, H);
+      const d = params.rhoRel * wallPhiDeriv(z, H);
+      G[3 * i] += d * nx; G[3 * i + 1] += d * ny; G[3 * i + 2] += d * nz;
+      wallG[3 * i] += d * nx; wallG[3 * i + 1] += d * ny; wallG[3 * i + 2] += d * nz;
     }
     // 3b) λ_i, alleen bij compressie.
     let maxC = 0;
     for (let i = 0; i < n; i++) {
+      if (!invM[i]) { lam[i] = 0; continue; } // vaste deeltjes: geen eigen constraint
       const C = Math.max(rho[i] / params.rhoRel - 1, 0); // rhoRel: kalibratie, zie pbf-test
       maxC = Math.max(maxC, C);
       const Gi2 = G[3 * i] ** 2 + G[3 * i + 1] ** 2 + G[3 * i + 2] ** 2;
-      lam[i] = -C / (Gi2 / s.mass[i] + den[i] + eps);
+      lam[i] = -C / (Gi2 * invM[i] + den[i] + eps);
     }
     stats.maxC.push(maxC);
     // 3c) Δx_i = Σ_j w_i (λ_i V_j + λ_j V_i) g_ij, tweede gather.
@@ -158,20 +221,22 @@ export function pbfStep(s, dt, params, stats = {}) {
     for (let p = 0; p < pairs.length; p += 2) {
       const a = pairs[p], b = pairs[p + 1], q = 3 * (p / 2);
       const f = omega * (lam[a] * s.volume[b] + lam[b] * s.volume[a]);
-      for (let k = 0; k < 3; k++) { dX[3 * a + k] += f * gij[q + k] / s.mass[a]; dX[3 * b + k] -= f * gij[q + k] / s.mass[b]; }
+      for (let k = 0; k < 3; k++) { dX[3 * a + k] += f * gij[q + k] * invM[a]; dX[3 * b + k] -= f * gij[q + k] * invM[b]; }
     }
+    // Wand: beweegt niet (λ_wand = 0), dus alleen de term w_i λ_i G_i^wand.
+    if (wallG) for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) dX[3 * i + k] += omega * invM[i] * lam[i] * wallG[3 * i + k];
     for (let i = 0; i < n; i++) { s.x[i] += dX[3 * i]; s.y[i] += dX[3 * i + 1]; s.z[i] += dX[3 * i + 2]; }
-  }
-  // Diagnose (ChatGPT r38): de lijst is op de voorspelde posities gebouwd,
-  // zonder marge. Hoeveel paren liggen na de correcties binnen H maar ontbreken?
-  if (stats.checkMissed) {
-    const have = new Set(); for (let p = 0; p < pairs.length; p += 2) have.add(pairs[p] * n + pairs[p + 1]);
-    const now = fluidPairs(s, H, L); let missed = 0;
-    for (let p = 0; p < now.length; p += 2) if (!have.has(now[p] * n + now[p + 1])) missed++;
-    stats.missed = (stats.missed ?? 0) + missed;
   }
   // 4) Vloer (een rand: breekt de impuls bewust, de vloer duwt terug).
   if (floor !== undefined) for (let i = 0; i < n; i++) if (s.y[i] < floor) s.y[i] = floor;
+  // Wanden klemmen: n·x ≥ o (de wand duwt terug; geen impulsbehoud, bewust).
+  for (const { n: [nx, ny, nz], o } of walls) for (let i = 0; i < n; i++) {
+    if (!invM[i]) continue;
+    const z = nx * s.x[i] + ny * s.y[i] + nz * s.z[i] - o;
+    if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; }
+  }
+  // Eindtelling gemiste paren, NA de klemming (ChatGPT r39).
+  if (have) stats.missed = (stats.missed ?? 0) + countMissed();
   // 5) Snelheid uit de verplaatsing (minimum-image bij een periodieke doos).
   for (let i = 0; i < n; i++) {
     // Werkelijke verplaatsing, NIET minimum-image (ChatGPT r38: bij 30 m/s in een
