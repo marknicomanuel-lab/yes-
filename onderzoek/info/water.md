@@ -38,6 +38,10 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   | 1500 | zinkt naar de vloer | — |
 
   Alles **binnen 20%**, maar systematisch iets te diep (+6 tot +14%). Schommeling ±1–2 mm, max indringing 0,1–0,2 d. ~61 ms/frame CPU (2573 deeltjes).
+- **Bias gescheiden (r52):** met grensdeeltjes tot R (in plaats van R − d/2) komt 250/500/750 uit op **23,1 / 50,2 / 78,2%** (−8 tot +4%); dat is nu de standaard.
+  - De hoogtemeting zelf verschuift het resultaat ±5 punten (p97 + d/2 tegen de kolommediaan).
+  - De volumehoogte (zonder compressie) ligt ~17 mm hoger, dus het water is ~7% samengedrukt. Dat verklaart de bias niet, want compressie geeft juist méér opwaartse kracht.
+- **Vallende bol (r52):** ρ 500, 0,15 m boven het water, inslag 1,8 m/s. Geen tunneling; diepste punt onderkant 67–70 mm boven de vloer; max indringing 0,23 d (2×2) en 0,11 d (4×2). Daarna drijft hij op 50,5% (2×2).
 
 ## Tweede niveau, grove drukcorrectie (r50, `params.coarse`)
 - Per grove cel (h = H) het residu C⁺, dan −ΔP = C⁺ (200 Jacobi-stappen; lucht P = 0, wand Neumann), en Δx = −κ∇P.
