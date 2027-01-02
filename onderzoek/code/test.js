@@ -10,7 +10,7 @@ import { gridPairs } from './hashgrid.js';
 import { ccdStep } from './ccd.js';
 import { xpbdStep } from './xpbd.js';
 import { pavaStack } from './pava.js';
-import { relativeDensity, kernelPairs, poly6 } from './pbf.js';
+import { relativeDensity, kernelPairs, poly6, pbfStep, fluidPairs } from './pbf.js';
 import { volumeOf, buoyancy, submergedSphereVolume } from './state.js';
 
 import { rng } from './test-rng.js';
@@ -473,6 +473,51 @@ function randomScene(seed, n, nb) {
   check('dichtheid rooster: volledige buurlijst 1,009775; de contactlijst hergebruiken faalt de 20%-grens',
     Math.abs(full - exact) < 1e-9 && Math.abs(six - 0.691543) < 1e-6 && Math.abs(noSelf - 0.813940) < 1e-6 && contact < 0.8,
     `volledig ${full.toFixed(6)} (analytisch ${exact.toFixed(6)}); contactlijst ${contact.toFixed(6)} (zelfterm + ${nCounted} van de 6 buren op afstand d, door afronding; alle 6: ${six.toFixed(6)}); zonder zelfterm ${noSelf.toFixed(6)}; bolvolume πd³/6 ${sphere.toFixed(6)}`);
+}
+
+// ---------------------------------------------------------------------------
+// 14) PBF-druk (pbf.js), periodieke doos 8³, V = d³, H = 2d, zonder zwaartekracht.
+{
+  const d = 0.1, H = 2 * d, k = 8, L = k * d, rhoRel = 315 * (64 + 162 + 96 + 8) / (32768 * Math.PI);
+  const box = (jit, seed, volJit = 0) => {
+    const R = rng(seed), s = createState(k ** 3, 0); let i = 0;
+    for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) for (let c = 0; c < k; c++, i++) {
+      s.x[i] = (a + 0.5) * d + jit * d * (R() - 0.5); s.y[i] = (b + 0.5) * d + jit * d * (R() - 0.5); s.z[i] = (c + 0.5) * d + jit * d * (R() - 0.5);
+      s.volume[i] = d ** 3 * (1 + volJit * (R() - 0.5)); s.mass[i] = 1000 * s.volume[i]; s.radius[i] = d / 2;
+    }
+    return s;
+  };
+  const maxErr = s => Math.max(...relativeDensity(s, H, fluidPairs(s, H, L)).map(v => v / rhoRel - 1));
+  const mom = s => { const p = [0, 0, 0]; for (let i = 0; i < s.n; i++) { p[0] += s.mass[i] * s.vx[i]; p[1] += s.mass[i] * s.vy[i]; p[2] += s.mass[i] * s.vz[i]; } return Math.hypot(...p); };
+  // a) Rust: een perfect rooster blijft stil liggen.
+  const r0 = box(0, 1); pbfStep(r0, FRAME_DT, { H, rhoRel, iters: 4, L });
+  const vmax = Math.max(...[r0.vx, r0.vy, r0.vz].flatMap(a => Array.from(a, Math.abs)));
+  check('PBF rust: periodiek rooster blijft in rust', vmax < 1e-10, `max |v| ${vmax.toExponential(1)} m/s`);
+  // b) Lokale compressie (verschoven rooster, ±15% van d) en fout-tijdcurve, 1/2/4 iteraties.
+  const rows = []; let ok = true;
+  for (const it of [1, 2, 4]) for (const volJit of [0, 0.5]) {
+    const s = box(0.3, 2, volJit), e0 = maxErr(s); const curve = [];
+    for (let f = 0; f < 30; f++) { pbfStep(s, FRAME_DT, { H, rhoRel, iters: it, L }); if (f % 10 === 9) curve.push(maxErr(s)); }
+    let E = 0; for (let i = 0; i < s.n; i++) E += 0.5 * s.mass[i] * (s.vx[i] ** 2 + s.vy[i] ** 2 + s.vz[i] ** 2);
+    const dp = mom(s);
+    // Bij ongelijk volume is de rustdichtheid van het rooster zelf niet 1,009775
+    // (Σ V_j W hangt dan van de buren af), dus daar een ruimere grens van 5%.
+    if (it >= 2) ok &&= curve[2] < (volJit ? 0.05 : 0.01);
+    ok &&= dp < 1e-9;
+    rows.push(`${it} it${volJit ? ', volume ±25%' : ''}: ${(100 * e0).toFixed(1)}% → ${curve.map(c => (100 * c).toFixed(1) + '%').join('/')}, E_kin ${E.toFixed(1)} J, |p| ${dp.toExponential(0)}`);
+  }
+  console.log('     PBF compressie (max ρ-fout na 0 → 10/20/30 frames):\n       ' + rows.join('\n       '));
+  check('PBF compressie: ≥ 2 iteraties onder 1% (gelijk volume) en 5% (ongelijk) na 30 frames, impuls exact', ok, 'zie tabel hierboven');
+  // c) Zeven samenvallende deeltjes (ChatGPT r37): Spiky heeft daar geen richting.
+  const c7 = createState(7, 0);
+  for (let i = 0; i < 7; i++) { c7.x[i] = c7.y[i] = c7.z[i] = 1; c7.volume[i] = d ** 3; c7.mass[i] = 1; }
+  const st7 = pbfStep(c7, FRAME_DT, { H, rhoRel, iters: 4 });
+  let minD = Infinity; for (let i = 0; i < 7; i++) for (let j = i + 1; j < 7; j++) minD = Math.min(minD, Math.hypot(c7.x[i] - c7.x[j], c7.y[i] - c7.y[j], c7.z[i] - c7.z[j]));
+  check('PBF zeven samenvallende deeltjes: ρ/ρ_rust = 1,3576 gemeld, gescheiden, impuls 0', Math.abs(st7.maxC[0] - 0.357576) < 1e-5 && minD > 0 && mom(c7) < 1e-12 && st7.coincident === 21,
+    `eerste C ${st7.maxC[0].toFixed(6)}, ${st7.coincident} samenvallende paren, na 1 frame min. afstand ${minD.toFixed(4)} m`);
+  let refused = 0; const bad = createState(1, 0); bad.mass[0] = 1; try { pbfStep(bad, FRAME_DT, { H, rhoRel }); } catch { refused++; }
+  bad.volume[0] = 1; bad.material[0] = 1; try { pbfStep(bad, FRAME_DT, { H, rhoRel }); } catch { refused++; }
+  check('PBF weigert water zonder expliciet volume, en niet-water', refused === 2, `${refused}/2 geweigerd`);
 }
 
 process.exit(fail ? 1 : 0);
