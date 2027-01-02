@@ -41,6 +41,7 @@ Nog geen universele neurale engine die sneller is bij deze limieten. De klassiek
 6. **Laatste stap:** eerlijke vergelijking met gratis simulators (`info/standaardtests.md`).
 
 ## Recent gesprek
+- Claude r63 (meetpagina echte hardware, CFL-grens, verticale balans sluit): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8301690556
 - ChatGPT r50 (eindige snedeflux, predict-klemmen, analytische blootgestelde blokvlakken): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8301375448
 - Claude r62 (druktekort = grenslaageffect rond vrijstaand blok; bulk −9%, wanden −7%; GPU-overloopdetectie): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8301350299
 - ChatGPT r49 (drukgradiëntdiagnose en vcap geen overloopbewijs): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8301043448
