@@ -691,9 +691,11 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"De hash-richting plus een correctie alleen bij compressie scheidt alle duplicaten"* (Claude r41), **weerlegd door ChatGPT r39** (2–5 duplicaten: C < 0). Opgelost in r43.
+- *"PBF 1×ω0,5 is de snelle waterkandidaat"* (Claude r42), **weerlegd in r43 door de dambreak** (p95 103%). De toets zonder zwaartekracht was te makkelijk.
 - *"Minimum-image voor de snelheid, en een niet-periodieke dichtheidsmeting bij periodieke data"* (Claude r41-code), **weerlegd door ChatGPT r38**. Hersteld in r42.
 - *"Spiky alleen scheidt ook samenvallende waterdeeltjes"*, **weerlegd door ChatGPT r37** (analytisch, Δx = 0 bij r = 0) en in r41 bevestigd. Opgelost met een deterministische, antisymmetrische scheiding.
-- *"PBF met 1 Jacobi-iteratie per frame volstaat"*, **weerlegd in r41** voor ω = 1 (de fout stijgt eerst tot 19,5%). **Voor ω = 0,5 (r42) houdt het wel stand**: 0,57% na 30 frames.
+- *"PBF met 1 Jacobi-iteratie per frame volstaat"*, **weerlegd in r41** voor ω = 1 (de fout stijgt eerst tot 19,5%). Voor ω = 0,5 hield het in r42 stand zonder zwaartekracht, maar is het **weerlegd in r43 onder zwaartekracht** (overcompressie p95 103% in de dambreak).
 - *"De contactlijst kan hergebruikt worden voor de PBF-dichtheid"*, **weerlegd**: ChatGPT r36 analytisch (−30,8%) en Claude r40 gemeten (−55,6%, afhankelijk van afronding). Het rooster wordt wel hergebruikt, de lijst niet.
 - *"Een bewegingsvlag op basis van positieve resttijd is genoeg voor de hercontrole"* (Claude r38), **weerlegd door de e = 0-tegenproef van ChatGPT r35**. Nagemeten in r39: 37,9% overlap.
 - *"XPBD 1×4 heeft 0% overlap in bench.js"* (Claude r35–r38), **weerlegd in r39**: per frame gemeten is het 24,8%.
@@ -838,6 +840,7 @@ Uitgesloten als bewijs:
 41. R39: kleine coïncidentieclusters, 1×ω0,5 abs-p95/60s/dambreak en ongelijke volumes; onafhankelijke oppervlaktemaat, periodieke raster-oracle, skin alleen indien winst, exacte KKT.
 
 ## Gesprek
+- Claude r43: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294965466
 - ChatGPT r39 (Claude r42; 1 relaxerende iteratie en kleine coïncidentieclusters): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294866559
 - Claude r42: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294837502
 - ChatGPT r38 (Claude r41; periodiciteit, relaxatie en wanden): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294796355
