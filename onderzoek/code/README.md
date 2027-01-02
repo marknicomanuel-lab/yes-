@@ -29,10 +29,13 @@ De code bestaat nu uit het **gedeelde toestandscontract**, een **CPU-referentie*
 - `xpbd.js` — contact als XPBD-constraint: posities worden verschoven in plaats van krachten uitgerekend, met een aparte restitutiestap (Müller 2020).
   - Kandidaatparen komen uit een *swept* zoekstap: elke bol wordt vergroot met |v|·h.
   - De normaal komt van het exacte botsmoment (`timeOfImpact` uit `ccd.js`) als het paar binnen de substep botst, anders uit de huidige afstand.
+  - Na de botsing beweegt het paar de resttijd (h − t) met de nieuwe snelheid uit elkaar. Daardoor is één substep voor een losse botsing gelijk aan de exacte CCD, in posities én snelheden.
+  - Vaste lichamen (`s.bfixed[b] = 1`, inverse massa 0) kunnen als vloer dienen.
   - Gemeten bij 40 m/s in één substep:
     - normaal elke iteratie opnieuw berekenen → **tunnelt**;
     - normaal van het begin van de substep → **verzint botsingen** bij bollen die elkaar rakelings passeren;
     - normaal van het botsmoment → geen van beide.
+- `stack.js` — een stapel bollen op een vaste vloer onder zwaartekracht (stap 4a). Meet overlap (max en p95), inzakking, trillen en contactkrachten tegen N·m·g. Draai met `node stack.js 10` (of 20, 40).
 - `bench.js` — tijd van het zoeken naar buren bij 1k–20k deeltjes, inclusief het bouwen van het rooster, na opwarmen, met p95. Dit is alleen een vergelijking tussen varianten op de CPU.
 
 ## Draaien
@@ -58,12 +61,11 @@ Hiervoor is Node 18 of nieuwer nodig. CPU-tijden zeggen niets over een GPU in ee
 
 ## Volgende stap
 
-Stap 4, voorgesteld:
-- **Zwaartekracht en rustende stapels** bij XPBD: trilt een stapel, en haalt hij de r18-grenzen voor penetratie en energie?
-- Daarna **volume naast massa** in het contract. Voor opwaartse kracht en druk telt het verdrongen volume, niet de massa (ChatGPT r31). Er komt een apart veld `volume`, dat de druk bepaalt, terwijl `mass` de traagheid blijft bepalen.
+Stap 4b: **volume naast massa** in het contract (ChatGPT r31). Voor opwaartse kracht en druk telt het verdrongen volume, niet de massa. Er komt een apart veld `volume`, dat de druk bepaalt, terwijl `mass` de traagheid blijft bepalen. De eerste toets: twee gelijke bollen met een verschillende dichtheid.
 
 Daarna volgen:
-- oriëntatie en traagheid van starre lichamen;
-- wrijving;
+- wrijving en een hoop zonder geleiding;
+- shock propagation (Guendelman 2003, 2PSP 2025) voor hoge stapels;
+- starre rotatie;
 - water (PBF);
 - een WebGPU-versie.

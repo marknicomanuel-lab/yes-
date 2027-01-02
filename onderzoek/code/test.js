@@ -307,28 +307,38 @@ function randomScene(seed, n, nb) {
     rows.push(`${normal}: ${h.x[0] > h.bx[0] ? 'TUNNELT' : 'e=' + ((h.bvx[0] - h.vx[0]) / 40).toFixed(3)}, spookbotsing ${Math.abs(m.vx[1]) > 1e-9 ? m.vx[1].toFixed(1) + ' m/s' : 'nee'}`);
   }
   console.log(`     normaalkeuze bij 1 substep × 1 iteratie: ${rows.join(' | ')}`);
-  let ok = true, det = [];
-  for (const e of [1, 0.5, 0]) {
-    const s = mk(); const p0 = totalMomentum(s)[0]; const st = {};
-    for (let f = 0; f < 3; f++) xpbdStep(s, FRAME_DT, 1, 1, { e }, st);
-    const eM = (s.bvx[0] - s.vx[0]) / 40;
-    ok &&= s.x[0] < s.bx[0] && Math.abs(eM - e) < 1e-9 && Math.abs(totalMomentum(s)[0] - p0) < 1e-12 && st.maxPen < 1e-12;
-    det.push(`e=${e}→${eM.toFixed(4)}`);
+  // Na ÉÉN frame vergelijken met CCD: posities én snelheden, bij 4 botsfasen,
+  // 3 restituties, frontaal en schuin (ChatGPT r32). Plus hoekimpuls bij schuin.
+  const angMom = s => { let L = 0; for (let i = 0; i < s.n; i++) L += s.mass[i] * (s.x[i] * s.vy[i] - s.y[i] * s.vx[i]);
+    for (let b = 0; b < s.nb; b++) L += s.bmass[b] * (s.bx[b] * s.bvy[b] - s.by[b] * s.bvx[b]); return L; };
+  let worstX = 0, worstV = 0, worstL = 0, cases = 0, tunnel = false;
+  for (const yOff of [0, 0.05, 0.11]) for (const ph of [0, 0.25, 0.5, 0.9]) for (const e of [1, 0.5, 0]) {
+    const mk2 = () => { const s = mk(); s.x[0] = -0.2 - ph * 40 * FRAME_DT * 0.5; s.y[0] = yOff; return s; };
+    const c = mk2(), x = mk2();
+    const L0 = angMom(x);
+    ccdStep(c, FRAME_DT, e);
+    xpbdStep(x, FRAME_DT, 1, 1, { e });
+    const dX = Math.max(Math.abs(c.x[0] - x.x[0]), Math.abs(c.y[0] - x.y[0]), Math.abs(c.bx[0] - x.bx[0]), Math.abs(c.by[0] - x.by[0]));
+    const dV = Math.max(Math.abs(c.vx[0] - x.vx[0]), Math.abs(c.vy[0] - x.vy[0]), Math.abs(c.bvx[0] - x.bvx[0]), Math.abs(c.bvy[0] - x.bvy[0]));
+    worstX = Math.max(worstX, dX); worstV = Math.max(worstV, dV); worstL = Math.max(worstL, Math.abs(angMom(x) - L0)); cases++;
+    tunnel ||= x.x[0] > x.bx[0] && yOff === 0;
   }
   const m = miss(); xpbdStep(m, FRAME_DT, 1, 1, { e: 1 });
-  check("XPBD ('toi'): 40 m/s in 1 substep × 1 iteratie: geen tunneling/penetratie, restitutie en impuls exact, geen spookbotsing",
-    ok && m.vx[1] === 0 && m.vy[0] === 0, det.join(', '));
-  // Ketting: XPBD lost gelijktijdig op, CCD sequentieel; vergelijk de uitkomst.
+  check("XPBD ('toi', 1×1) = CCD na één frame: posities, snelheden en hoekimpuls, geen spookbotsing",
+    worstX < 1e-9 && worstV < 1e-9 && worstL < 1e-9 && !tunnel && m.vx[1] === 0 && m.vy[0] === 0,
+    `${cases} gevallen (frontaal en schuin, 4 fasen, e = 1/0,5/0): max |Δx| ${worstX.toExponential(1)} m, |Δv| ${worstV.toExponential(1)} m/s, |ΔL| ${worstL.toExponential(1)}`);
+  // Ketting: één CCD-frame tegen één XPBD-frame (4×4).
   const chain = (f) => {
     const s = createState(3, 0);
     for (let i = 0; i < 3; i++) { s.x[i] = [-0.5, 0, 0.0601][i]; s.radius[i] = 0.03; s.mass[i] = 1; }
     s.vx[0] = 40; const p0 = totalMomentum(s)[0], E0 = kineticEnergy(s);
-    f(s); return { v: Array.from(s.vx), dp: Math.abs(totalMomentum(s)[0] - p0), Er: kineticEnergy(s) / E0 };
+    f(s); return { s, v: Array.from(s.vx), x: Array.from(s.x), dp: Math.abs(totalMomentum(s)[0] - p0), Er: kineticEnergy(s) / E0 };
   };
   const cc = chain(s => ccdStep(s, FRAME_DT, 1));
-  const xc = chain(s => { for (let k = 0; k < 2; k++) xpbdStep(s, FRAME_DT, 4, 4, { e: 1 }); });
-  check('XPBD: kettingbotsing behoudt impuls', xc.dp < 1e-12,
-    `CCD ${cc.v.map(v => v.toFixed(2))} (E ${cc.Er.toFixed(3)}), XPBD 4×4 ${xc.v.map(v => v.toFixed(2))} (E ${xc.Er.toFixed(3)})`);
+  const xc = chain(s => xpbdStep(s, FRAME_DT, 4, 4, { e: 1 }));
+  const dvC = Math.max(...cc.v.map((v, i) => Math.abs(v - xc.v[i]))), dxC = Math.max(...cc.x.map((v, i) => Math.abs(v - xc.x[i])));
+  check('XPBD 4×4 ketting na één frame: snelheden als CCD, impuls exact', dvC < 1e-6 && xc.dp < 1e-12,
+    `CCD v ${cc.v.map(v => v.toFixed(2))}, XPBD v ${xc.v.map(v => v.toFixed(2))}; |Δv| ${dvC.toExponential(1)}, positieverschil ${dxC.toFixed(4)} m, E ${xc.Er.toFixed(3)}`);
 }
 
 process.exit(fail ? 1 : 0);
