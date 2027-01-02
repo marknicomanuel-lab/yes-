@@ -7,19 +7,24 @@ d, T, meth = float(sys.argv[1]), float(sys.argv[2]), sys.argv[3]
 out = sys.argv[4] if len(sys.argv) > 4 else None
 METH = {'WCSPH': 0, 'PCISPH': 1, 'PBF': 2, 'IISPH': 3, 'DFSPH': 4}[meth]
 # r71: EPS = marge van het vloeistofblok tot de wanden; standaard d/2 (kleiner explodeert bij de start, zie resultaten.md)
-EPS = float(os.environ.get('EPS', d / 2)); LX, box = 3.22, dict(x0=0.6635, x1=0.8245, z0=0.295, z1=0.698, y1=0.161)
+EPS = float(os.environ.get('EPS', d / 2)); MAPF = float(os.environ.get('MAPF', 1));  # r72: MAPF = verfijning volumekaart
+LX, box = 3.22, dict(x0=0.6635, x1=0.8245, z0=0.295, z1=0.698, y1=0.161)
 models = os.path.join(os.path.dirname(sph.__file__), '..', 'bin', 'data', 'models')
 models = os.environ.get('SPLISH_MODELS', models)
+W = 0.2  # r72: tank als vijf massieve platen (SLABS=1) i.p.v. een omgekeerde doos; hoekfout van de volumekaart vermijden
+def slab(c, sz): return {'geometryFile': os.path.join(models, 'UnitBox.obj'), 'translation': c, 'scale': sz, 'isDynamic': False, 'isWall': False, 'mapThickness': 0.0, 'mapResolution': [max(8, int(sz[0] / 0.02)), max(8, int(sz[1] / 0.02)), max(8, int(sz[2] / 0.02))]}
+SLABS = [slab([LX / 2, -W / 2, 0.5], [LX + 2 * W, W, 1 + 2 * W]), slab([-W / 2, 0.5, 0.5], [W, 1, 1 + 2 * W]), slab([LX + W / 2, 0.5, 0.5], [W, 1, 1 + 2 * W]),
+         slab([LX / 2, 0.5, -W / 2], [LX, 1, W]), slab([LX / 2, 0.5, 1 + W / 2], [LX, 1, W])]
 scene = {
   'Configuration': {'particleRadius': d / 2, 'simulationMethod': METH, 'gravitation': [0, -9.81, 0], 'cflMethod': 1, 'cflFactor': 0.5,
-    'cflMaxTimeStepSize': 0.005, 'boundaryHandlingMethod': 2, 'stopAt': T,
+    'cflMaxTimeStepSize': float(os.environ.get('DTMAX', 0.005)), 'timeStepSize': 0.0005, 'boundaryHandlingMethod': 2, 'stopAt': T,
     'DFSPH': {'minIterations': 2, 'maxIterations': 100, 'maxError': 0.05, 'maxIterationsV': 100, 'maxErrorV': 0.1, 'enableDivergenceSolver': True}},
   'Materials': [{'id': 'Fluid', 'density0': 1000, 'viscosityMethod': 1, 'Standard viscosity': {'viscosity': 0.01}}],  # r71 (ChatGPT r58): subgroep vereist
-  'RigidBodies': [
+  'RigidBodies': (SLABS if os.environ.get('SLABS') else [
     {'geometryFile': os.path.join(models, 'UnitBox.obj'), 'translation': [LX / 2, 0.5, 0.5], 'scale': [LX, 1, 1], 'isDynamic': False, 'isWall': True,
-     'invertSDF': True, 'mapInvert': True, 'mapThickness': 0.0, 'mapResolution': [60, 20, 20]},
+     'invertSDF': True, 'mapInvert': True, 'mapThickness': 0.0, 'mapResolution': [int(60 * MAPF), int(20 * MAPF), int(20 * MAPF)]}]) + [
     {'geometryFile': os.path.join(models, 'UnitBox.obj'), 'translation': [(box['x0'] + box['x1']) / 2, box['y1'] / 2, (box['z0'] + box['z1']) / 2],
-     'scale': [box['x1'] - box['x0'], box['y1'], box['z1'] - box['z0']], 'isDynamic': False, 'isWall': False, 'mapThickness': 0.0, 'mapResolution': [20, 20, 30]}],
+     'scale': [box['x1'] - box['x0'], box['y1'], box['z1'] - box['z0']], 'isDynamic': False, 'isWall': False, 'mapThickness': 0.0, 'mapResolution': [int(20 * MAPF), int(20 * MAPF), int(30 * MAPF)]}],
   'FluidBlocks': [{'denseMode': 0, 'start': [LX - 1.228 + EPS, EPS, EPS], 'end': [LX - EPS, 0.55 + EPS, 1.0 - EPS]}]}  # marge EPS van de wanden
 sf = os.path.join(tempfile.mkdtemp(), 'spheric02.json'); json.dump(scene, open(sf, 'w'))
 base = sph.Exec.SimulatorBase(); base.init(sceneFile=sf, useGui=False, stopAt=T, outputDir=os.path.dirname(sf))

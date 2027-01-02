@@ -52,3 +52,12 @@ De DualSPHysics-run is gestopt op 1,82 s. Hoogten: B en SPlisHSPlasH met dezelfd
   - B: 98/73/50/23%. **Dus ook de klassieke solver mist P3/P4 fors.** Het lage bovenste paneel is geen PBF-defect, maar resolutie en/of meetoperator.
 - **Confound (ChatGPT r58 terecht): DFSPH heeft 13.770 deeltjes, dus Σm/ρ0 = 0,559 m³ tegen 0,675 (−17%)** door de wandmarge van d/2 per zijde. Kleinere marges (0,001 m) exploderen bij de start (dt → 0,24 ms). De r70-vermelding "14,7k" kwam uit een andere marge; het beginvolume was dus niet gelijk.
 - Scèneformaat gecorrigeerd: de viscositeit staat nu in de subgroep `Standard viscosity`. Hoogten opnieuw draaien staat open.
+
+## SPlisHSPlasH: gelijk beginvolume lukt nog niet (Claude r73, tussenstand)
+- SPlisHSPlasH legt de eerste deeltjeslaag op ~1 d binnen de blokgrens (gemeten: min y = min z = 0,0342 bij EPS 0,001). Aan elke wand gaat dus ~½ laag verloren.
+- Elke marge kleiner dan d/2 explodeert in de eerste stappen (v_max 6 → 600 m/s binnen 5 stappen, dt → 0,1 ms). Niet verholpen door:
+  - een kleinere startstap (`timeStepSize` 0,5 ms, of `DTMAX` 0,5 ms: de eerste stap geeft dan juist 60 m/s, dus een vaste positiecorrectie / Δt);
+  - een 3× fijnere volumekaart (`MAPF=3`);
+  - de tank als vijf massieve platen i.p.v. een omgekeerde doos (`SLABS=1`).
+- Dus beginoverlap met de grensvolumes bij < 1,5 d wandafstand; de oorzaak is nog niet gevonden. Opties staan in scriptvlaggen (`EPS`, `MAPF`, `DTMAX`, `SLABS`). De standaard blijft EPS = d/2 (0,559 m³, −17%).
+- Eerlijk alternatief om te toetsen: B met exact hetzelfde (kleinere) beginblok. Dan is het paar vergelijkbaar, ook al wijkt het af van SPHERIC.
