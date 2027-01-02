@@ -1,0 +1,48 @@
+== B d 0.0275 sub 2
+beginvolume 0.6738 m³ tegen 0.6754 (-0.2%), kolom 1.2375 × 0.5500 m
+PBF 2×2, ω 1, 720 ms/frame (CPU, 110 frames)
+H1 (x 0.496) | 60 mm | 53 mm | 137 mm | 39% | 9.6% | 1.083 / 0.92 s
+H2 (x 0.992) | 10 mm | 11 mm | 151 mm | 7% | 1.9% | 0.400 / 0.368 s
+H3 (x 1.488) | 24 mm | 24 mm | 116 mm | 20% | 4.3% | 0.250 / 0.218 s
+H4 (x 2.638) | 10 mm | 9 mm | 319 mm | 3% | 1.7% | —
+drukimpuls puntprobe 0,40–0,60 s (Pa·s), sim / meting: P1 1354 / 1285 (105%), P2 865 / 1091 (79%), P3 496 / 907 (55%), P4 161 / 790 (20%)
+== B d 0.0275 sub 3
+beginvolume 0.6738 m³ tegen 0.6754 (-0.2%), kolom 1.2375 × 0.5500 m
+PBF 3×2, ω 1, 1072 ms/frame (CPU, 110 frames)
+H1 (x 0.496) | 71 mm | 64 mm | 137 mm | 47% | 11.6% | 1.150 / 0.92 s
+H2 (x 0.992) | 15 mm | 15 mm | 151 mm | 10% | 2.7% | 0.400 / 0.368 s
+H3 (x 1.488) | 27 mm | 26 mm | 116 mm | 22% | 4.7% | 0.250 / 0.218 s
+H4 (x 2.638) | 7 mm | 6 mm | 319 mm | 2% | 1.1% | —
+drukimpuls puntprobe 0,40–0,60 s (Pa·s), sim / meting: P1 1680 / 1285 (131%), P2 931 / 1091 (85%), P3 550 / 907 (61%), P4 146 / 790 (18%)
+== B d 0.0229 sub 2
+beginvolume 0.6848 m³ tegen 0.6754 (1.4%), kolom 1.2366 × 0.5496 m
+PBF 2×2, ω 1, 1406 ms/frame (CPU, 110 frames)
+H1 (x 0.496) | 60 mm | 56 mm | 137 mm | 41% | 10.1% | 0.850 / 0.92 s
+H2 (x 0.992) | 21 mm | 19 mm | 151 mm | 13% | 3.5% | 0.400 / 0.368 s
+H3 (x 1.488) | 42 mm | 41 mm | 116 mm | 35% | 7.4% | 0.250 / 0.218 s
+H4 (x 2.638) | 30 mm | 27 mm | 319 mm | 9% | 5.0% | —
+drukimpuls puntprobe 0,40–0,60 s (Pa·s), sim / meting: P1 1069 / 1285 (83%), P2 698 / 1091 (64%), P3 544 / 907 (60%), P4 262 / 790 (33%)
+== B d 0.0229 sub 3
+beginvolume 0.6848 m³ tegen 0.6754 (1.4%), kolom 1.2366 × 0.5496 m
+PBF 3×2, ω 1, 1902 ms/frame (CPU, 110 frames)
+H1 (x 0.496) | 60 mm | 58 mm | 137 mm | 43% | 10.6% | 1.117 / 0.92 s
+H2 (x 0.992) | 12 mm | 12 mm | 151 mm | 8% | 2.2% | 0.383 / 0.368 s
+H3 (x 1.488) | 29 mm | 29 mm | 116 mm | 25% | 5.2% | 0.250 / 0.218 s
+H4 (x 2.638) | 7 mm | 6 mm | 319 mm | 2% | 1.2% | —
+drukimpuls puntprobe 0,40–0,60 s (Pa·s), sim / meting: P1 1524 / 1285 (119%), P2 993 / 1091 (91%), P3 627 / 907 (69%), P4 203 / 790 (26%)
+== SPlish d 0.0275
+SPlisHSPlasH DFSPH: d 0.0275, 27778 water (Σm/ρ0 = 0.5777 m³ tegen 0,6754), x 2.033–3.188, y max 0.536, threads 1
+klaar: 1.8167 s sim in 59.2 s wandtijd (543 ms per frame van 1/60 s, 1110 stappen, gem. dt 1.64 ms)
+H1 (x 0.496) | RMS 45 mm | gem. 137 mm | 33% | aankomst 1.085 / 0.92 s
+H2 (x 0.992) | RMS 36 mm | gem. 151 mm | 24% | aankomst 0.401 / 0.368 s
+H3 (x 1.488) | RMS 32 mm | gem. 116 mm | 27% | aankomst 0.251 / 0.218 s
+H4 (x 2.638) | RMS 11 mm | gem. 319 mm | 3% | aankomst 0.021 / — s
+drukimpuls 0,40–0,60 s per tijdstap (Pa·s): P1 1386, P2 980, P3 523, P4 159 | meting 1285, 1091, 907, 790
+== SPlish d 0.0229
+SPlisHSPlasH DFSPH: d 0.0229, 50232 water (Σm/ρ0 = 0.6032 m³ tegen 0,6754), x 2.026–3.194, y max 0.538, threads 1
+klaar: 1.8167 s sim in 185.1 s wandtijd (1698 ms per frame van 1/60 s, 1355 stappen, gem. dt 1.34 ms)
+H1 (x 0.496) | RMS 38 mm | gem. 137 mm | 28% | aankomst 1.034 / 0.92 s
+H2 (x 0.992) | RMS 31 mm | gem. 151 mm | 20% | aankomst 0.401 / 0.368 s
+H3 (x 1.488) | RMS 32 mm | gem. 116 mm | 27% | aankomst 0.251 / 0.218 s
+H4 (x 2.638) | RMS 12 mm | gem. 319 mm | 4% | aankomst 0.018 / — s
+drukimpuls 0,40–0,60 s per tijdstap (Pa·s): P1 1615, P2 1169, P3 584, P4 179 | meting 1285, 1091, 907, 790

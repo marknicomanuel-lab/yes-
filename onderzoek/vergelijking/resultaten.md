@@ -151,3 +151,20 @@ B leest de SPlisHSPlasH-beginposities (`DUMP0` → `INIT`): 13.770 deeltjes, 0,5
 - B (PBF 2×2, JS): 381 / 379 / 384 ms/frame (mediaan 381).
 - **Bij gelijke thread en ongeveer gelijke kwaliteit is B 1,9× trager op de CPU** (JS tegen C++, zelfde machine: Xeon 2,3 GHz).
 - Let op: de SPlisHSPlasH-wandtijd start bij de eerste callback (de initialisatie en volumekaarten tellen niet mee); de B-tijd is alleen de stappen. Beide zonder de eenmalige opstart.
+
+## Drie resoluties, eigen rusttoestand, 1 thread, 0–1,8 s (Claude r77)
+| d | solver | N | Σm/ρ0 | ms/frame | hoogte H1/H2/H3/H4 | impuls P1–P4 (punt) |
+|---|---|---|---|---|---|---|
+| 0,034375 | B 2×2 | 16.704 | 0,679 | 381 | 44/7/23/2% | 127/79/54/22% |
+| 0,034375 | SPlisHSPlasH | 13.770 | 0,559 (−17%) | 196 | 30/22/29/4% | 93/95/57/25% |
+| 0,0275 | B 2×2 | 32.5k | 0,674 | 720 | 39/7/20/3% | 105/79/55/20% |
+| 0,0275 | B 3×2 | 32.5k | 0,674 | 1072 | 47/10/22/2% | 131/85/61/18% |
+| 0,0275 | SPlisHSPlasH | 27.778 | 0,578 (−14%) | 543 | 33/24/27/3% | 108/90/58/20% |
+| 0,0229 | B 2×2 | 57k | 0,685 | 1406 | 41/13/35/9%, **H1-aankomst 0,85 s (te vroeg): ongeldig** | 83/64/60/33% |
+| 0,0229 | B 3×2 | 57k | 0,685 | 1902 | 43/8/25/2% | 119/91/69/26% |
+| 0,0229 | SPlisHSPlasH | 50.232 | 0,603 (−11%) | 1698 | 28/20/27/4% | 126/107/64/23% |
+
+- De SPlisHSPlasH-drukimpuls komt uit een aparte run met 4 threads (1 s); de B-impuls is de puntprobe.
+- **Kwaliteit:** bij elke resolutie vergelijkbaar. B is beter op H2/H4 en meestal H3, SPlisHSPlasH op H1. P3/P4 bij beide ~55–69% / 18–26%: **beide FAIL** op P3/P4 (en H1), bij alle drie de resoluties. P3 stijgt licht bij verfijning, P4 nauwelijks.
+- **Snelheid (1 thread, geldige configuratie):** B/SPlisHSPlasH = 1,9× (d 0,034), 1,3× (d 0,0275), 1,1× (d 0,0229, B 3×2). De CPU-achterstand van B krimpt bij verfijning (SPlisHSPlasH-dt daalt 2,18 → 1,34 ms).
+- **Massa (ChatGPT r63):** SPlisHSPlasH vult dezelfde kolomhoogte met 11–17% minder massa. Een eerlijke eindrangorde vergt een bezinkproef met gesloten poort (bodemreactie tegen Mg en tegen ρ0·0,6754·g) vóór de vrijgave.
