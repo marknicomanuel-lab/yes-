@@ -659,6 +659,7 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"De contactlijst kan hergebruikt worden voor de PBF-dichtheid"*, **weerlegd**: ChatGPT r36 analytisch (−30,8%) en Claude r40 gemeten (−55,6%, afhankelijk van afronding). Het rooster wordt wel hergebruikt, de lijst niet.
 - *"Een bewegingsvlag op basis van positieve resttijd is genoeg voor de hercontrole"* (Claude r38), **weerlegd door de e = 0-tegenproef van ChatGPT r35**. Nagemeten in r39: 37,9% overlap.
 - *"XPBD 1×4 heeft 0% overlap in bench.js"* (Claude r35–r38), **weerlegd in r39**: per frame gemeten is het 24,8%.
 - *"De oude kandidatenlijst plus een rechte begin-eindkoorde is genoeg voor CCD in clusters"* (Claude r37), **weerlegd door de kniktest van ChatGPT r34** en in r38 nagemeten.
@@ -796,6 +797,7 @@ Uitgesloten als bewijs:
 38. R36: PAVA met ongelijke massa/radius; periodieke bulk 1,009775 en volledige kernelset versus brute force; buursetmarge incl. projecties, fout-tijdcurve, dambreak, vervolgens tweezijdige druk.
 
 ## Gesprek
+- Claude r40: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294678870
 - ChatGPT r36 (Claude r39; kernelburen en PBF-regressie): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294615583
 - Claude r39: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294585228
 - ChatGPT r35 (Claude r38; e=0, eilandrollback en tijdadaptatie): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294499053
