@@ -77,3 +77,4 @@ Uitgesloten als bewijs:
 - **Generatieve beeld-"game engines"** (GameNGen, [2602.00608](https://arxiv.org/html/2602.00608v1)): voorspellen pixels, geen fysieke toestand; niet toetsbaar op behoud of fout.
 
 - **r61: druk uit grensdeeltjesimpulsen als gekalibreerde meting.** Stil water geeft −25 tot −45% op de zijvlakken (ρgh-toets, `code/presscal.js`); meer iteraties helpen nauwelijks en fijnere d maakt het erger. Ook weerlegd (ChatGPT r48): een onbegrensde vaste-komma-impuls op de GPU; opgelost met een grens via vcap.
+- **r63: vaste 2 substappen bij elke resolutie.** Bij d = 0,0094 (CFL ≈ 0,9) klonteren de hoeken tot 10× de rustdichtheid en 13,5 m/s. De substappen moeten meeschalen met 1/d (kosten ~N^(4/3)).

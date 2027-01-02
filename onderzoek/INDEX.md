@@ -25,3 +25,4 @@
 - `demo/walltab.js`: opzoektabellen Φ₂, Φ₃ en afgeleiden voor de hoekcorrectie op de GPU (r56).
 - `demo/gpuball.html`: toets GPU-bol tegen de CPU-demo (r60).
 - `code/presscal.js`: drukkalibratie met stilstaand water rond een vast blok (r61).
+- `demo/bench.html`: snelheidsmeting CPU tegen GPU bij 2k/8k/32k voor echte hardware (r63).
