@@ -18,7 +18,7 @@ De code bestaat nu uit het **gedeelde toestandscontract**, een **CPU-referentie*
   - Grote lichamen krijgen hun eigen zoekstraal.
   - Botsingen van hashwaarden leveren geen dubbele paren op.
   - De paren staan in dezelfde volgorde als bij brute kracht, dus ook de simulatie is bitgelijk.
-- `test.js` — de juistheidstoetsen (27 stuks):
+- `test.js` — de juistheidstoetsen (28 stuks):
   - massa, impuls, en energie (kinetisch plus veer, na elke substep);
   - NaN in alle 16 arrays, en determinisme (elke array bitgelijk);
   - een geïsoleerde botsing: restitutie tegen theorie bij dt, dt/2 en dt/4;

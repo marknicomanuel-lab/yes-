@@ -62,9 +62,22 @@ export function volumeOf(s, id) {
   return v > 0 ? v : (4 / 3) * Math.PI * r * r * r;
 }
 
+// Let op (ChatGPT r34): "0 = bolvolume" is bedoeld voor starre objecten en
+// korrels. Een waterdeeltje op een rooster met afstand d vertegenwoordigt een
+// rustvolume d³ = m/ρ₀, niet het bolvolume π·d³/6 (dat is 47,6% te weinig).
+// PBF-deeltjes krijgen dus later altijd een expliciet volume.
+
+// Verdrongen volume van een bol met straal R die z diep (0…2R, gemeten vanaf
+// de onderkant) in de vloeistof steekt: het bolsegment π·z²·(R − z/3).
+export function submergedSphereVolume(R, z) {
+  const zz = Math.min(Math.max(z, 0), 2 * R);
+  return Math.PI * zz * zz * (R - zz / 3);
+}
+
 // Opwaartse kracht (Archimedes) op een volledig ondergedompeld object in een
 // vloeistof met rustdichtheid rho0: F = −ρ₀·V·g. Hangt NIET af van de massa.
-// Nog zonder echt water: dit is het contract waar PBF later aan moet voldoen.
+// Nog zonder echt water: dit is een STATISCHE meetlat waar PBF later aan moet
+// voldoen. Niet óók optellen bij een echte drukreactie: dan telt hij dubbel.
 export function buoyancy(s, id, rho0, gravity) {
   return -rho0 * volumeOf(s, id) * gravity;
 }

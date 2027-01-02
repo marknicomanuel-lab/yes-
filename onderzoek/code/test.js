@@ -9,7 +9,7 @@ import {
 import { gridPairs } from './hashgrid.js';
 import { ccdStep } from './ccd.js';
 import { xpbdStep } from './xpbd.js';
-import { volumeOf, buoyancy } from './state.js';
+import { volumeOf, buoyancy, submergedSphereVolume } from './state.js';
 
 import { rng } from './test-rng.js';
 
@@ -385,6 +385,18 @@ function randomScene(seed, n, nb) {
   check('volume ≠ massa: gelijke bollen krijgen dezelfde opwaartse kracht, de lichte stijgt, de zware zinkt',
     Math.abs(B0 - B1) < 1e-12 && a[0] > 0 && a[1] < 0 && Math.abs(Bhalf - B0 / 2) < 1e-12 && bad === 2,
     `F_op ${B0.toFixed(3)} en ${B1.toFixed(3)} N; a ${a[0].toFixed(2)} en ${a[1].toFixed(2)} m/s²; half volume → ${Bhalf.toFixed(3)} N; ongeldig volume ${bad}/2 geweigerd`);
+}
+
+// Gedeeltelijk ondergedompeld (ChatGPT r34): een bol van 0,2 kg, r = 0,05 m
+// drijft als ρ₀·V_sub = m. Zoek de diepte z met bisectie; droog/half/vol als randen.
+{
+  const R = 0.05, m = 0.2, rho0 = 1000, Vfull = (4 / 3) * Math.PI * R ** 3;
+  let lo = 0, hi = 2 * R;
+  for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (rho0 * submergedSphereVolume(R, mid) < m) lo = mid; else hi = mid; }
+  const frac = submergedSphereVolume(R, lo) / Vfull;
+  const edges = [submergedSphereVolume(R, 0), submergedSphereVolume(R, R) / Vfull, submergedSphereVolume(R, 2 * R) / Vfull];
+  check('drijfdiepte: droog 0, half 50%, vol 100%, bol van 0,2 kg drijft op ~38,2% volume', edges[0] === 0 && Math.abs(edges[1] - 0.5) < 1e-12 && Math.abs(edges[2] - 1) < 1e-12 && Math.abs(frac - 0.382) < 0.001,
+    `ondergedompeld ${(100 * frac).toFixed(1)}% van het volume, diepte ${(lo / (2 * R) * 100).toFixed(1)}% van de diameter`);
 }
 
 process.exit(fail ? 1 : 0);
