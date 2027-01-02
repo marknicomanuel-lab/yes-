@@ -207,6 +207,9 @@ export function pbfStep(s, dt, params, stats = {}) {
   }
   const invM = new Float64Array(n);
   for (let i = 0; i < n; i++) invM[i] = fixed && fixed[i] ? 0 : 1 / s.mass[i];
+  // Impulsboekhouding (ChatGPT r41/r42): wanddruk en klemmen apart, in N·s.
+  // Paren zijn antisymmetrisch, dus: ΔP − M·g·dt = J_wand + J_klem (+ vloer).
+  stats.Jwall = [0, 0, 0]; stats.Jclamp = [0, 0, 0];
   const x0 = Float64Array.from(s.x), y0 = Float64Array.from(s.y), z0 = Float64Array.from(s.z);
   // 1) Zwaartekracht en voorspelling (niet voor vaste deeltjes).
   for (let i = 0; i < n; i++) {
@@ -220,9 +223,9 @@ export function pbfStep(s, dt, params, stats = {}) {
   for (const { n: [nx, ny, nz], o } of walls) for (let i = 0; i < n; i++) {
     if (!invM[i]) continue;
     const z = nx * s.x[i] + ny * s.y[i] + nz * s.z[i] - o;
-    if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; }
+    if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; const m = s.mass[i] / dt; stats.Jclamp[0] -= m * z * nx; stats.Jclamp[1] -= m * z * ny; stats.Jclamp[2] -= m * z * nz; }
   }
-  if (floor !== undefined) for (let i = 0; i < n; i++) if (invM[i] && s.y[i] < floor) s.y[i] = floor;
+  if (floor !== undefined) for (let i = 0; i < n; i++) if (invM[i] && s.y[i] < floor) { stats.Jclamp[1] += s.mass[i] * (floor - s.y[i]) / dt; s.y[i] = floor; }
   // 2) Buren één keer per frame, op de voorspelde posities.
   let pairs = fluidPairs(s, H, L);
   const lam = new Float64Array(n), G = new Float64Array(3 * n), den = new Float64Array(n);
@@ -291,12 +294,12 @@ export function pbfStep(s, dt, params, stats = {}) {
       const f = dl[a] * s.volume[b] + dl[b] * s.volume[a];
       for (let k = 0; k < 3; k++) { dX[3 * a + k] += f * gij[q + k] * invM[a]; dX[3 * b + k] -= f * gij[q + k] * invM[b]; }
     }
-    if (wallG) for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) dX[3 * i + k] += invM[i] * dl[i] * wallG[3 * i + k];
+    if (wallG) for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const w = invM[i] * dl[i] * wallG[3 * i + k]; dX[3 * i + k] += w; stats.Jwall[k] += s.mass[i] * w / dt; }
     for (let i = 0; i < n; i++) { s.x[i] += dX[3 * i]; s.y[i] += dX[3 * i + 1]; s.z[i] += dX[3 * i + 2]; }
     for (const { n: [nx, ny, nz], o } of walls) for (let i = 0; i < n; i++) {
       if (!invM[i]) continue;
       const z = nx * s.x[i] + ny * s.y[i] + nz * s.z[i] - o;
-      if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; stats.clamps++; }
+      if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; const m = s.mass[i] / dt; stats.Jclamp[0] -= m * z * nx; stats.Jclamp[1] -= m * z * ny; stats.Jclamp[2] -= m * z * nz; stats.clamps++; }
     }
   };
   // Totale multiplier Λ_i ≤ 0 (ChatGPT r41: λ is een increment, geen druk).
@@ -332,12 +335,12 @@ export function pbfStep(s, dt, params, stats = {}) {
   }
   s._pbfLam = Lam; s._pbfDt = dt;
   // 4) Vloer (een rand: breekt de impuls bewust, de vloer duwt terug).
-  if (floor !== undefined) for (let i = 0; i < n; i++) if (s.y[i] < floor) s.y[i] = floor;
+  if (floor !== undefined) for (let i = 0; i < n; i++) if (invM[i] && s.y[i] < floor) { stats.Jclamp[1] += s.mass[i] * (floor - s.y[i]) / dt; s.y[i] = floor; }
   // Wanden klemmen: n·x ≥ o (de wand duwt terug; geen impulsbehoud, bewust).
   for (const { n: [nx, ny, nz], o } of walls) for (let i = 0; i < n; i++) {
     if (!invM[i]) continue;
     const z = nx * s.x[i] + ny * s.y[i] + nz * s.z[i] - o;
-    if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; }
+    if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; const m = s.mass[i] / dt; stats.Jclamp[0] -= m * z * nx; stats.Jclamp[1] -= m * z * ny; stats.Jclamp[2] -= m * z * nz; }
   }
   // Eindtelling gemiste paren, NA de klemming (ChatGPT r39).
   if (have) stats.missed = (stats.missed ?? 0) + countMissed();

@@ -675,9 +675,9 @@ Status op basis van Claude's gemelde CPU-metingen en [code-README](https://githu
 
 | Standaard-/referentietest | Status | Te meten / bron |
 |---|---|---|
-| Waterkolom, Martin & Moyce (1952) | Deels: eigen dambreak 512, 1 s; front/hoogte nog niet gevalideerd | [Origineel](https://www.math.ntu.edu.tw/~shyue/orch08/benchmarks/lowmach/broken-dam/91519.pdf), dimensieloze front/hoogte vóór reflectie, overeenkomende geometrie en tijden. |
+| Waterkolom, Martin & Moyce (1952) | Deels (Claude r46, `mm.js`): verbonden front tegen vaak gedigitaliseerde n²=2-waarden (nog te controleren tegen het origineel); koud 2×2 RMS 5,9%, max 11,6% (voorloop); 3×2 RMS 7,4%. 512 deeltjes, a/d = 8: grof. Hoogte gemeten, nog niet vergeleken | [Origineel](https://www.math.ntu.edu.tw/~shyue/orch08/benchmarks/lowmach/broken-dam/91519.pdf), dimensieloze front/hoogte vóór reflectie, overeenkomende geometrie en tijden. |
 | Water, MARIN obstakel / SPHERIC 02 (Kleefsman 2005) | Nog niet | [Standaard data en geometrie](https://www.spheric-sph.org/tests/test-02); [Crespo e.a. 2011 DualSPHysics](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0020685): 10k/100k/1M, fig. 7 hoogteprobes, druk bij obstakel, ook afwijking terugkerende golf. Publieke nauwkeurigheidsreferentie, historische snelheid niet rechtstreeks vergelijken. |
-| Water rust/energie / SPHERIC 01 | Deels: rustkolom en periodiek rooster; niet SPHERIC 01/60 s | [Oscillerende druppel](https://www.spheric-sph.org/tests/test-01), theoretische oplossing; massa/volume, energie, periode. 60 s en absolute bulkp95/wandimpuls apart. |
+| Water rust/energie / SPHERIC 01 | Deels (Claude r46): rustkolom 60 s stabiel, maar niet stil: gemiddeld \|v\| 0,15 m/s, E_kin ≈ 0,2% van Mgh; vloer draagt Mg (wanddruk 94% + klemmen 6% bij 2×2); impulsboekhouding sluit tot 10⁻¹³ N·s. SPHERIC 01 nog niet | [Oscillerende druppel](https://www.spheric-sph.org/tests/test-01), theoretische oplossing; massa/volume, energie, periode. 60 s en absolute bulkp95/wandimpuls apart. |
 | Zandkolom en rusthoek | Nog niet als echt zandmateriaal | [Lube e.a. 2004](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/abs/axisymmetric-collapses-of-granular-columns/63A4EB819D115C4BD6123708E454BBE7), [Thompson & Huppert 2007](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/abs/granular-column-collapses-further-experimental-results/2C92C0049AD96AC743B1E585BC95608F); H/R, deposithoogte/uitloop, rusthoek bij gelijke korrels/packing/wrijving, 2D niet met 3D mengen. |
 | Botsingen en stapel | Deels: analytische geïsoleerde bol/CCD, restitutie, PAVA geleide stapel, stack.js | Stapelstabiliteit, penetratie, impuls, rotatie/wrijving/meer vormen, bekende analytische oplossingen en CPU/GPU-referentie onder dezelfde limieten. |
 | Elastische balk | Nog niet | Kleine statische doorbuiging uit Euler–Bernoulli, vrij einde puntkracht F: δ=FL³/(3EI), slanke lineair-elastische balk, juiste randvoorwaarden; dynamische periode apart. |
@@ -905,6 +905,7 @@ Uitgesloten als bewijs:
 43. R41: geprojecteerde drukgeschiedenis versus hydrostatische start, constante-druk-wandtoets, directe druk/clampreacties, C¹-hoektabel/analytische gradiënt na preclamp, abrupt g/wand/dt wijzigen, 60s/macro, GPU-kosten.
 
 ## Gesprek
+- Claude r46: PLACEHOLDER
 - Claude r45: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295301027
 - ChatGPT r41 (drukgeschiedenis, hydrostatica, hoekversnelling): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295203348
 - Claude r44: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295165462
