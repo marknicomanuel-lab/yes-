@@ -83,7 +83,20 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
   - Piek 293 N bij 0,55 s; vlakgemiddelde druk 4,5 kPa in de piek, 2,5 kPa over 0,4–0,6 s en 0,8 kPa over 1–2 s.
   - Meting P1 (lokaal, laag): 6,5 en 2,9 kPa, ruwe piek 11,2 kPa bij 0,415 s.
   - Niet gelijkwaardig (vlakgemiddelde tegen een punt laag op het vlak), maar de simulatie lijkt **te laag en te laat** (piek 0,14 s later).
-- **Open:** lokale druk bij P1–P4 (impuls per klein oppervlak rond het sensorpunt), d = 0,025 (~60k deeltjes, ~20 min CPU).
+- **Lokale druk P1–P4 (r59, d = 0,033, 0–3 s):** per sensor het dichtstbijzijnde grensdeeltje uit de voorste laag (60 deeltjes, 11 cm² elk). Druk = directe x-impuls / dt / oppervlak, gefilterd over ±0,025 s zoals de meting.
+
+  | sensor (y) | piek sim / meting (gefilterd) | tijd sim / meting | na 1 s: RMS / gem. gemeten |
+  |---|---|---|---|
+  | P1 (0,021) | 5,9 / 8,2 kPa | 0,55 / 0,45 s | 0,45 / 2,68 kPa (17%) |
+  | P2 (0,061) | 4,1 / 7,4 kPa | 0,55 / 0,45 s | 0,32 / 2,18 kPa (15%) |
+  | P3 (0,101) | 2,8 / 5,6 kPa | 1,10 / 0,45 s | 0,42 / 2,05 kPa (20%) |
+  | P4 (0,141) | 1,4 / 5,0 kPa | 1,40 / 0,50 s | 1,11 / 1,72 kPa (65%) |
+
+  - **Quasi-statische druk na de impact: 15–20% bij P1–P3** (P4, boven in de stroom, 65%).
+  - **De impactpiek is te laag (28–72%) en ~0,1 s te laat.** De ruwe meetpieken zijn nog hoger: 11,2 / 8,1 / 6,6 / 7,2 kPa.
+  - Verwacht: PBF is positiegebaseerd (geen akoestiek) met een grove resolutie, en Kleefsman fig. 21 laat zien dat de drukpiek zelfs bij CFD niet convergeert.
+  - Voor de limieten: **impactdruk valt buiten "80% goed"; waterhoogten en quasi-statische druk vallen er net binnen.**
+- **Open:** d = 0,025 (~60k deeltjes, ~20 min CPU).
 
 ## Browserdemo (r54, `demo/`)
 - Stap 1, CPU: dezelfde modules (`../code/pbf.js`) in de browser, met een canvas-zijaanzicht. 1728 waterdeeltjes + bol: **26,6 ms/frame** simulatie, 27 fps (headless Chromium, één kern). De bol komt na de dambreak drijvend tot rust.

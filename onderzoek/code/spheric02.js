@@ -39,11 +39,19 @@ const FP = 0.05;
 const height = px => { const ys = []; for (let i = 0; i < nw; i++) if (Math.abs(s.x[i] - px) < FP && Math.abs(s.z[i] - 0.5) < FP) ys.push(s.y[i]); ys.sort((a, b) => a - b);
   if (!ys.length || ys[0] > 1.5 * d) return 0; let top = ys[0]; for (const y of ys) { if (y - top > 1.5 * d) break; top = y; } return top + d / 2; };
 const stats = { Jfixed: new Float64Array(3 * n) }, Fx = []; let JxFrame = 0;
+// Lokale druk (r59): sensoren P1–P4 op het voorvlak x = 0,8245, hoogten 0,021/0,061/0,101/0,141,
+// dwars 0,176 vanaf een doosrand (ChatGPT r44). Elk sensorpunt krijgt het dichtstbijzijnde
+// grensdeeltje uit de voorste laag; druk = x-impuls op dat deeltje / dt / (voorvlak / aantal voorste deeltjes).
+const xFront = Math.max(...bnd.map(p => p[0])), front = bnd.map((p, k) => [p, nw + k]).filter(([p]) => p[0] > xFront - 1e-9);
+const aPer = (box.z1 - box.z0) * box.y1 / front.length, sensY = [0.021, 0.061, 0.101, 0.141], sensZ = box.z0 + 0.176;
+const sens = sensY.map(y => front.reduce((b, [p, i]) => { const dd = Math.hypot(p[1] - y, p[2] - sensZ); return dd < b[0] ? [dd, i] : b; }, [Infinity, -1])[1]);
+const Jsens = [0, 0, 0, 0], Psens = [];
 const rows = [], all = [], arrive = {}; let tms = 0, inBox = 0, frames = 0; // frames: expliciete teller (r58: tms/rows/6 was fout)
 for (let f = 0; f * FRAME_DT < T; f++) {
   const t0 = performance.now();
   for (let k = 0; k < sub; k++) {
     pbfStep(s, dt, P, stats); for (let q = nw; q < n; q++) JxFrame += stats.Jfixed[3 * q]; // directe impuls op de doos (x)
+    sens.forEach((q, m) => { Jsens[m] += stats.Jfixed[3 * q]; });
     for (let i = 0; i < nw; i++) { // water uit de doos duwen, naar het dichtstbijzijnde vlak
       const x = s.x[i], y = s.y[i], z = s.z[i];
       if (x <= box.x0 || x >= box.x1 || z <= box.z0 || z >= box.z1 || y >= box.y1) continue;
@@ -56,6 +64,7 @@ for (let f = 0; f * FRAME_DT < T; f++) {
     bnd.forEach(([x, y, z], k) => { const i = nw + k; s.x[i] = x; s.y[i] = y; s.z[i] = z; s.vx[i] = s.vy[i] = s.vz[i] = 0; });
   }
   tms += performance.now() - t0; frames++; Fx.push([(f + 1) * FRAME_DT, JxFrame / FRAME_DT]); JxFrame = 0;
+  Psens.push([(f + 1) * FRAME_DT, Jsens.map(J => -J / FRAME_DT / aPer)]); Jsens.fill(0);
   const t = (f + 1) * FRAME_DT, hs = Object.fromEntries(Object.entries(probes).map(([k, x]) => [k, height(x)]));
   for (const k of ['H1', 'H2', 'H3']) if (arrive[k] === undefined && hs[k] > 0.02) arrive[k] = t;
   all.push([t, hs]); if ((f + 1) % 3 === 0) rows.push([t, hs]);
@@ -88,3 +97,13 @@ const avgWin = (t0, t1) => { const w = Fx.filter(([t]) => t >= t0 && t < t1); re
 console.log(`kracht op de doos: piek ${pk[1].toFixed(0)} N bij ${pk[0].toFixed(3)} s (vlakgemiddelde ${(pk[1] / A / 1000).toFixed(1)} kPa); gemiddeld 0,4–0,6 s ${(avgWin(0.4, 0.6) / A / 1000).toFixed(1)} kPa, 1–2 s ${(avgWin(1, 2) / A / 1000).toFixed(1)} kPa`);
 const P1 = t0 => { const w = EXP.filter(r => r[0] >= t0[0] && r[0] < t0[1]); return w.reduce((a, r) => a + r[1], 0) / w.length / 1000; };
 console.log(`meting P1 (lokaal, 0,05-s-bins): 0,4–0,6 s ${P1([0.4, 0.6]).toFixed(1)} kPa, 1–2 s ${P1([1, 2]).toFixed(1)} kPa (ruwe piek 11,2 kPa bij 0,415 s)`);
+
+// Lokale druk tegen P1–P4 (gefilterd zoals de meting: ±0,025 s). 50-ms-bins vangen de smalle piek NIET (ChatGPT r45).
+const PCOL = [1, 6, 7, 8]; // kolommen in spheric02_exp.csv
+console.log(`lokale druk (sensor = voorste grensdeeltje, ${front.length} voorste deeltjes, ${(aPer * 1e4).toFixed(0)} cm² elk):`);
+for (let m = 0; m < 4; m++) {
+  const filt = t => { const w = Psens.filter(([u]) => Math.abs(u - t) <= 0.025 + 1e-9); return w.reduce((a, [, P]) => a + P[m], 0) / w.length; };
+  let best = [0, -Infinity], bestE = [0, -Infinity], se = 0, me = 0, cnt = 0;
+  for (const r of EXP) { if (r[0] > T || r[0] < 0.05) continue; const v = filt(r[0]), e = r[PCOL[m]]; if (v > best[1]) best = [r[0], v]; if (e > bestE[1]) bestE = [r[0], e]; if (r[0] >= 1) { se += (v - e) ** 2; me += e; cnt++; } }
+  console.log(`P${m + 1} (y ${sensY[m]}): gefilterde piek sim ${(best[1] / 1000).toFixed(1)} kPa bij ${best[0].toFixed(2)} s, meting ${(bestE[1] / 1000).toFixed(1)} kPa bij ${bestE[0].toFixed(2)} s | na 1 s: RMS ${(Math.sqrt(se / cnt) / 1000).toFixed(2)} kPa bij gem. ${(me / cnt / 1000).toFixed(2)} kPa`);
+}
