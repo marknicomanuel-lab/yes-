@@ -162,6 +162,10 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
       - **4×8: −1 tot −2%**, dus convergent.
       - **Het −32% kwam dus van de grensdeeltjes**, niet van het water of de solver.
       - De opwaartse 22,5 N komt volledig van het bodemvlak op de vloer: een toewijzingsartefact (ChatGPT r50). Vloer 669,7 = 647,5 + 22,5. Alleen blootgestelde vlakken zijn zinvol om te boeken.
+    - **r64: SPHERIC 02 met de analytische doos** (`spheric02.js d T ana`, d 0,034375). Sensor = een vast venster van 4 × 4 cm op het voorvlak; elke normale bijdrage telt bij het venster waarin het waterdeeltje ligt.
+      - Gefilterde pieken: **P1 9,1 / 8,2 kPa (111%), P2 10,9 / 7,4 (147%), P3 5,0 / 5,6 (89%), P4 3,5 / 5,0 (70%)**. Met grensdeeltjes was dat 83/77/68/26%. Niet meer systematisch te laag; 2 van 4 binnen 20%.
+      - Na 1 s: RMS/gemiddelde 52/52/51/65% (grensdeeltjes 22/22/28/89%). De analytische druk is ruiziger bij lage druk.
+      - Hoogten over 6 s: 26/17/23/18% (grensdeeltjes 22/17/24/18%). De stroming verandert niet. Krachtpiek 1890 N (klemimpulsen bij de inslag; nog na te gaan).
     - `pbf.js` heeft nieuwe optionele tellers `stats.JwallI` (wandimpuls per deeltje) en `stats.cut` (snedeflux); 40/40 tests OK.
   - **Nog:** impulsbalans op de GPU onafhankelijk van de opgeslagen J; dat vraagt ook de wandimpuls uit clampWalls.
 - **Meetpagina `demo/bench.html` (r63):** voor echte hardware; knop "Start meting", resultaat om te kopiëren.

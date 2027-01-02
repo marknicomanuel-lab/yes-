@@ -287,7 +287,8 @@ export function pbfStep(s, dt, params, stats = {}) {
   const clampSolids = () => { for (const so of solids) for (let i = 0; i < n; i++) { if (!invM[i]) continue;
     const zs = boxDist(so.box, s.x[i], s.y[i], s.z[i]); let f = 0; for (let k = 1; k < 6; k++) if (zs[k] > zs[f]) f = k; if (zs[f] >= 0) continue;
     const dz = -zs[f], N = BOX_N[f]; s.x[i] += dz * N[0]; s.y[i] += dz * N[1]; s.z[i] += dz * N[2];
-    for (let k = 0; k < 3; k++) so.J[3 * f + k] += s.mass[i] * dz * N[k] / dt; } };
+    for (let k = 0; k < 3; k++) so.J[3 * f + k] += s.mass[i] * dz * N[k] / dt; so.probe?.(f, i, s.mass[i] * dz / dt); } };
+  // so.probe(f, i, Jn) (optioneel, r64): normale impuls van vlak f op waterdeeltje i (> 0 = duwt het water weg), voor lokale drukmeting.
   // walls: vlakken {n: [nx,ny,nz] (eenheid, naar het water), o} met n·x ≥ o;
   //   ze tellen mee in de dichtheid (halfruimte) en klemmen de posities.
   // fixed: masker voor vaste (ghost-)deeltjes: inverse massa 0, geen λ, bewegen niet.
@@ -424,7 +425,7 @@ export function pbfStep(s, dt, params, stats = {}) {
     }
     if (wallG) for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const w = invM[i] * dl[i] * wallG[3 * i + k]; dX[3 * i + k] += w; stats.Jwall[k] += s.mass[i] * w / dt; if (JWI) JWI[3 * i + k] += s.mass[i] * w / dt; }
     if (SG) { for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) dX[3 * i + k] += invM[i] * dl[i] * SG[3 * i + k];
-      solids.forEach((so, m) => { for (let i = 0; i < n; i++) { if (!dl[i]) continue; for (let f = 0; f < 6; f++) { const c = SF[6 * (n * m + i) + f]; if (!c) continue; for (let k = 0; k < 3; k++) so.J[3 * f + k] += dl[i] * c * BOX_N[f][k] / dt; } } }); } // m·invM = 1
+      solids.forEach((so, m) => { for (let i = 0; i < n; i++) { if (!dl[i]) continue; for (let f = 0; f < 6; f++) { const c = SF[6 * (n * m + i) + f]; if (!c) continue; for (let k = 0; k < 3; k++) so.J[3 * f + k] += dl[i] * c * BOX_N[f][k] / dt; so.probe?.(f, i, dl[i] * c / dt); } } }); } // m·invM = 1
     for (let i = 0; i < n; i++) { s.x[i] += dX[3 * i]; s.y[i] += dX[3 * i + 1]; s.z[i] += dX[3 * i + 2]; }
     for (const { n: [nx, ny, nz], o } of walls) for (let i = 0; i < n; i++) {
       if (!invM[i]) continue;

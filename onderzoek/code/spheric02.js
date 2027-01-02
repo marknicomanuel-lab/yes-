@@ -18,6 +18,7 @@ import { readFileSync } from 'node:fs';
 const EXP = readFileSync(new URL('./spheric02_exp.csv', import.meta.url), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => l.split(',').map(Number));
 const EXPCOL = { 1.488: 2, 0.992: 3, 0.496: 4, 2.638: 5 }; // kolom in EXP per probe-x
 
+const ANA = process.argv[4] === 'ana'; // r64: doos als analytisch lichaam (pbf.js solids) i.p.v. grensdeeltjes
 const d = +(process.argv[2] ?? 0.05), T = +(process.argv[3] ?? 1.5), H = 2 * d, g = -9.81, RHO = 1000;
 const rhoRel = 315 * (64 + 162 + 96 + 8) / (32768 * Math.PI);
 const LX = 3.22, LY = 1, LZ = 1, box = { x0: 0.6635, x1: 0.8245, z0: 0.295, z1: 0.698, y1: 0.161 };
@@ -29,11 +30,12 @@ for (let i = 0; i < Math.round(1.228 / d); i++) for (let j = 0; j < Math.round(0
 // zodat de hoogte exact klopt; de lengte wijkt dan hoogstens ~2% af. Wordt gemeld.
 const Vwater = water.length * d ** 3, Vtarget = 1.228 * 0.55 * 1;
 const bnd = [];
-for (let x = box.x0 + d / 2; x < box.x1; x += d) for (let y = d / 2; y < box.y1; y += d) for (let z = box.z0 + d / 2; z < box.z1; z += d) bnd.push([x, y, z]);
+if (!ANA) for (let x = box.x0 + d / 2; x < box.x1; x += d) for (let y = d / 2; y < box.y1; y += d) for (let z = box.z0 + d / 2; z < box.z1; z += d) bnd.push([x, y, z]);
 const nw = water.length, n = nw + bnd.length, s = createState(n, 0), fixed = new Uint8Array(n);
-const Vb = (box.x1 - box.x0) * box.y1 * (box.z1 - box.z0) / bnd.length; // volumecorrectie (Akinci)
+const Vb = bnd.length ? (box.x1 - box.x0) * box.y1 * (box.z1 - box.z0) / bnd.length : 0; // volumecorrectie (Akinci)
 [...water, ...bnd].forEach(([x, y, z], i) => { s.x[i] = x; s.y[i] = y; s.z[i] = z; s.volume[i] = i < nw ? d ** 3 : Vb; s.mass[i] = RHO * s.volume[i]; if (i >= nw) fixed[i] = 1; });
-const P = { H, rhoRel, iters: 2, omega: 1, gravity: g, walls, fixed }, sub = 2, dt = FRAME_DT / sub;
+const SOL = ANA ? [{ box: { x0: box.x0, x1: box.x1, y0: 0, y1: box.y1, z0: box.z0, z1: box.z1 }, J: new Float64Array(18) }] : [];
+const P = { H, rhoRel, iters: 2, omega: 1, gravity: g, walls, fixed, solids: SOL }, sub = 2, dt = FRAME_DT / sub;
 const probes = { H1: 0.496, H2: 0.992, H3: 1.488, H4: 2.638 };
 // Waterhoogte bij een probe: VERBONDEN water vanaf de vloer (ChatGPT r44: niet de hoogste spat).
 // Deeltjes in een kolom met straal d rond (x, z = 0,5), van onder naar boven; stop bij een gat > 1,5d.
@@ -45,18 +47,24 @@ const stats = { Jfixed: new Float64Array(3 * n) }, Fx = []; let JxFrame = 0;
 // Lokale druk (r59): sensoren P1–P4 op het voorvlak x = 0,8245, hoogten 0,021/0,061/0,101/0,141,
 // dwars 0,176 vanaf een doosrand (ChatGPT r44). Elk sensorpunt krijgt het dichtstbijzijnde
 // grensdeeltje uit de voorste laag; druk = x-impuls op dat deeltje / dt / (voorvlak / aantal voorste deeltjes).
-const xFront = Math.max(...bnd.map(p => p[0])), front = bnd.map((p, k) => [p, nw + k]).filter(([p]) => p[0] > xFront - 1e-9);
-const aPer = (box.z1 - box.z0) * box.y1 / front.length, sensY = [0.021, 0.061, 0.101, 0.141], sensZ = box.z0 + 0.176;
-const sens = sensY.map(y => front.reduce((b, [p, i]) => { const dd = Math.hypot(p[1] - y, p[2] - sensZ); return dd < b[0] ? [dd, i] : b; }, [Infinity, -1])[1]);
+const xFront = ANA ? 0 : Math.max(...bnd.map(p => p[0])), front = bnd.map((p, k) => [p, nw + k]).filter(([p]) => p[0] > xFront - 1e-9);
+let aPer = ANA ? 0.04 * 0.04 : (box.z1 - box.z0) * box.y1 / front.length;
+const sensY = [0.021, 0.061, 0.101, 0.141], sensZ = box.z0 + 0.176;
+const sens = ANA ? [] : sensY.map(y => front.reduce((b, [p, i]) => { const dd = Math.hypot(p[1] - y, p[2] - sensZ); return dd < b[0] ? [dd, i] : b; }, [Infinity, -1])[1]);
 const Jsens = [0, 0, 0, 0], Psens = [], JobsFrame = [0, 0, 0];
+// Analytisch (r64): sensor = vast venster 4 × 4 cm rond het sensorpunt op het voorvlak (+x), fysiek vast over resoluties.
+// Elke normale bijdrage van het voorvlak telt bij het venster waarin het waterdeeltje ligt (y, z).
+if (ANA) SOL[0].probe = (f, i, Jn) => { if (f !== 1) return; for (let m = 0; m < 4; m++) if (Math.abs(s.y[i] - sensY[m]) < 0.02 && Math.abs(s.z[i] - sensZ) < 0.02) Jsens[m] -= Jn; };
 const nearestFront = (y, z) => front.reduce((b, [p, i]) => { const dd = Math.hypot(p[1] - y, p[2] - z); return dd < b[0] ? [dd, i] : b; }, [Infinity, -1])[1];
 const rows = [], all = [], arrive = {}; let tms = 0, inBox = 0, frames = 0; // frames: expliciete teller (r58: tms/rows/6 was fout)
 for (let f = 0; f * FRAME_DT < T; f++) {
   const t0 = performance.now();
   for (let k = 0; k < sub; k++) {
+    if (ANA) SOL[0].J.fill(0);
     pbfStep(s, dt, P, stats); for (let q = nw; q < n; q++) JxFrame += stats.Jfixed[3 * q]; // directe impuls op de doos (x)
+    if (ANA) for (let f = 0; f < 6; f++) JxFrame -= SOL[0].J[3 * f]; // impuls op de doos = −impuls op het water
     sens.forEach((q, m) => { Jsens[m] += stats.Jfixed[3 * q]; });
-    for (let i = 0; i < nw; i++) { // water uit de doos duwen, naar het dichtstbijzijnde vlak
+    for (let i = 0; i < (ANA ? 0 : nw); i++) { // water uit de doos duwen, naar het dichtstbijzijnde vlak
       const x = s.x[i], y = s.y[i], z = s.z[i];
       if (x <= box.x0 || x >= box.x1 || z <= box.z0 || z >= box.z1 || y >= box.y1) continue;
       inBox++;
@@ -109,7 +117,7 @@ console.log(`meting P1 (lokaal, 0,05-s-bins): 0,4–0,6 s ${P1([0.4, 0.6]).toFix
 
 // Lokale druk tegen P1–P4 (gefilterd zoals de meting: ±0,025 s). 50-ms-bins vangen de smalle piek NIET (ChatGPT r45).
 const PCOL = [1, 6, 7, 8]; // kolommen in spheric02_exp.csv
-console.log(`lokale druk (sensor = voorste grensdeeltje, ${front.length} voorste deeltjes, ${(aPer * 1e4).toFixed(0)} cm² elk):`);
+console.log(ANA ? `lokale druk (analytische doos, sensorvenster 4 × 4 cm op het voorvlak):` : `lokale druk (sensor = voorste grensdeeltje, ${front.length} voorste deeltjes, ${(aPer * 1e4).toFixed(0)} cm² elk):`);
 for (let m = 0; m < 4; m++) {
   const filt = t => { const w = Psens.filter(([u]) => Math.abs(u - t) <= 0.025 + 1e-9); return w.reduce((a, [, P]) => a + P[m], 0) / w.length; };
   let best = [0, -Infinity], bestE = [0, -Infinity], se = 0, me = 0, cnt = 0;
