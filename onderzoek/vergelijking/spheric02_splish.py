@@ -6,37 +6,44 @@ import sys, os, json, time, tempfile, numpy as np, pysplishsplash as sph
 d, T, meth = float(sys.argv[1]), float(sys.argv[2]), sys.argv[3]
 out = sys.argv[4] if len(sys.argv) > 4 else None
 METH = {'WCSPH': 0, 'PCISPH': 1, 'PBF': 2, 'IISPH': 3, 'DFSPH': 4}[meth]
-LX, box = 3.22, dict(x0=0.6635, x1=0.8245, z0=0.295, z1=0.698, y1=0.161)
+# r71: EPS = marge van het vloeistofblok tot de wanden; standaard d/2 (kleiner explodeert bij de start, zie resultaten.md)
+EPS = float(os.environ.get('EPS', d / 2)); LX, box = 3.22, dict(x0=0.6635, x1=0.8245, z0=0.295, z1=0.698, y1=0.161)
 models = os.path.join(os.path.dirname(sph.__file__), '..', 'bin', 'data', 'models')
 models = os.environ.get('SPLISH_MODELS', models)
 scene = {
   'Configuration': {'particleRadius': d / 2, 'simulationMethod': METH, 'gravitation': [0, -9.81, 0], 'cflMethod': 1, 'cflFactor': 0.5,
     'cflMaxTimeStepSize': 0.005, 'boundaryHandlingMethod': 2, 'stopAt': T,
     'DFSPH': {'minIterations': 2, 'maxIterations': 100, 'maxError': 0.05, 'maxIterationsV': 100, 'maxErrorV': 0.1, 'enableDivergenceSolver': True}},
-  'Materials': [{'id': 'Fluid', 'density0': 1000, 'viscosityMethod': 1, 'viscosity': 0.01}],
+  'Materials': [{'id': 'Fluid', 'density0': 1000, 'viscosityMethod': 1, 'Standard viscosity': {'viscosity': 0.01}}],  # r71 (ChatGPT r58): subgroep vereist
   'RigidBodies': [
     {'geometryFile': os.path.join(models, 'UnitBox.obj'), 'translation': [LX / 2, 0.5, 0.5], 'scale': [LX, 1, 1], 'isDynamic': False, 'isWall': True,
      'invertSDF': True, 'mapInvert': True, 'mapThickness': 0.0, 'mapResolution': [60, 20, 20]},
     {'geometryFile': os.path.join(models, 'UnitBox.obj'), 'translation': [(box['x0'] + box['x1']) / 2, box['y1'] / 2, (box['z0'] + box['z1']) / 2],
      'scale': [box['x1'] - box['x0'], box['y1'], box['z1'] - box['z0']], 'isDynamic': False, 'isWall': False, 'mapThickness': 0.0, 'mapResolution': [20, 20, 30]}],
-  'FluidBlocks': [{'denseMode': 0, 'start': [LX - 1.228 + d / 2, d / 2, d / 2], 'end': [LX - d / 2, 0.55, 1.0 - d / 2]}]}  # r70: halve deeltjesafstand van de wanden (anders explodeert de start)
+  'FluidBlocks': [{'denseMode': 0, 'start': [LX - 1.228 + EPS, EPS, EPS], 'end': [LX - EPS, 0.55 + EPS, 1.0 - EPS]}]}  # marge EPS van de wanden
 sf = os.path.join(tempfile.mkdtemp(), 'spheric02.json'); json.dump(scene, open(sf, 'w'))
 base = sph.Exec.SimulatorBase(); base.init(sceneFile=sf, useGui=False, stopAt=T, outputDir=os.path.dirname(sf))
-state = {'rows': [], 'nxt': 1 / 60, 'steps': 0, 'n': None, 't0': None}
+state = {'rows': [], 'nxt': 1 / 60, 'steps': 0, 'n': None, 't0': None, 'plast': [0.0] * 4, 'imp': [0.0] * 4}
 def cb():  # na elke tijdstap (binnen run(), zodat de randsimulator is opgezet)
   sim = sph.Simulation.getCurrent(); fm = sim.getFluidModel(0); tm = sph.TimeManager.getCurrent()
-  if state['n'] is None: state['n'] = fm.numActiveParticles(); state['t0'] = time.time(); print(f'SPlisHSPlasH {meth}: d {d}, {state["n"]} water, threads {os.environ.get("OMP_NUM_THREADS", "alle")}', flush=True)
+  if state['n'] is None:
+    state['n'] = fm.numActiveParticles(); state['t0'] = time.time(); X0 = np.array([fm.getPosition(i) for i in range(state['n'])])
+    print(f'SPlisHSPlasH {meth}: d {d}, {state["n"]} water (Σm/ρ0 = {state["n"] * d ** 3:.4f} m³ tegen 0,6754), x {X0[:, 0].min():.3f}–{X0[:, 0].max():.3f}, y max {X0[:, 1].max():.3f}, threads {os.environ.get("OMP_NUM_THREADS", "alle")}', flush=True)
   state['steps'] += 1
+  if os.environ.get('PRESS'):  # r71 (ChatGPT r58): p = veld·ρ²/(ρ0·Δt²) (warme start ×Δt²; gekalibreerd: 2328 tegen 2337 Pa hydrostatisch); per tijdstap geïntegreerd
+    n = state['n']; f = np.asarray(fm.getFieldBuffer('p / rho^2')); assert f.ndim == 1 and f.shape[0] >= n, f.shape
+    dt = tm.getTimeStepSize(); assert dt > 0
+    X = np.array([fm.getPosition(i) for i in range(n)]); rho = np.array([fm.getDensity(i) for i in range(n)]); p = f[:n] * rho ** 2 / (1000 * dt * dt)
+    R = 2 * d; t = tm.getTime()
+    for m, yy in enumerate([0.021, 0.061, 0.101, 0.141]):
+      q = np.array([box['x1'] + d / 2, yy, box['z0'] + 0.176]); r2 = ((X - q) ** 2).sum(1); w = np.clip(R * R - r2, 0, None) ** 3
+      pm = float((w * p).sum() / w.sum()) if w.sum() > 0 else 0.0; state['plast'][m] = pm
+      if 0.4 < t <= 0.6 + 1e-9: state['imp'][m] += pm * dt
   if tm.getTime() >= state['nxt'] - 1e-9 and os.environ.get('NOREAD'): state['rows'].append((tm.getTime(), {'H1': 0, 'H2': 0, 'H3': 0, 'H4': 0})); state['nxt'] += 1 / 60; return  # r70: overheadmeting zonder uitlezen
   if tm.getTime() >= state['nxt'] - 1e-9:
     X = np.array([fm.getPosition(i) for i in range(state['n'])]); h = heights(X)
-    if os.environ.get('PRESS'):  # r71: druk P1–P4, Shepard-interpolatie (Poly6 over 2d) op 1 d vóór het voorvlak
-      pr = np.array(fm.getFieldBuffer('p / rho^2')) if hasattr(fm, 'getFieldBuffer') else None
-      rho = np.array([fm.getDensity(i) for i in range(state['n'])]); p = pr[:state['n']] * rho ** 2 if pr is not None else np.zeros(state['n'])
-      R = 2 * d
-      for m, yy in enumerate([0.021, 0.061, 0.101, 0.141]):
-        q = np.array([box['x1'] + d, yy, box['z0'] + 0.176]); r2 = ((X - q) ** 2).sum(1); w = np.clip(R * R - r2, 0, None) ** 3
-        h[f'P{m + 1}'] = float((w * p).sum() / w.sum()) if w.sum() > 0 else 0.0
+    if os.environ.get('PRESS'):
+      for m in range(4): h[f'P{m + 1}'] = state['plast'][m]
     state['rows'].append((tm.getTime(), h)); state['nxt'] += 1 / 60
 FP = 0.05
 def heights(X):
@@ -54,6 +61,7 @@ base.setTimeStepCB(cb); base.run()
 rows, steps, t0 = state['rows'], state['steps'], state['t0']
 wall = time.time() - t0
 print(f'klaar: {T} s sim in {wall:.1f} s wandtijd ({1000 * wall / max(1, len(rows)):.0f} ms per frame van 1/60 s, {steps} stappen, gem. dt {T / steps * 1000:.2f} ms)', flush=True)
+if os.environ.get('PRESS'): print('drukimpuls 0,40–0,60 s per tijdstap (Pa·s): ' + ', '.join(f'P{m + 1} {v:.0f}' for m, v in enumerate(state['imp'])) + ' | meting 1285, 1091, 907, 790', flush=True)
 if out:
   with open(out, 'w') as f:
     P = os.environ.get('PRESS'); f.write('t,H1,H2,H3,H4' + (',P1,P2,P3,P4' if P else '') + '\n')

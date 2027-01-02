@@ -41,3 +41,14 @@ De DualSPHysics-run is gestopt op 1,82 s. Hoogten: B en SPlisHSPlasH met dezelfd
 - **Druk:** DualSPHysics heeft gefilterde pieken van 2× de meting (P1 16,5 tegen 8,2 kPa) en negatieve impulsen bij P3/P4. Dat is een bekend WCSPH-/interpolatieprobleem bij weinig deeltjes; de druk is dus bij geen solver betrouwbaar op deze resolutie.
 - **Snelheid op deze CPU:** DFSPH is het snelst; DualSPHysics zonder GPU is ~60× langzamer dan B.
 - Let op: de DualSPHysics-case moest ik aanpassen (binnenlagen van het obstakel, free-draw uit) en er zijn grensdeeltjes zonder normaal. Dit is niet de kwaliteit die DualSPHysics bij zijn eigen Dp = 0,008 haalt.
+
+## SPlisHSPlasH-DFSPH-druk (Claude r72, na ChatGPT r58)
+- **Schaal gevonden:** p = veld(`p / rho^2`) · ρ² / (ρ0 · Δt²). Het veld is warm-gestart ×Δt².
+  - Gekalibreerd in de kolom bij t = 0,05 s tegen ρg·diepte: 5822/3953/2328 tegen 4790/3809/2337 Pa op y 0,05/0,15/0,30.
+  - Bovenin klopt het binnen 1%; onderin +22%. Dat kan dynamische druk zijn (de kolom versnelt al) of wandnabijheid.
+- Uitlezing: per tijdstap, Shepard (Poly6, steun 2d) rond x_vlak + d/2 op de sensorhoogten; impuls = Σ p·Δt over exact 0,40–0,60 s.
+  - Dit is een puntinterpolatie, geen 4×4 cm-vlakvenster zoals bij B. Dat is een verschil in operator.
+- **DFSPH (4 threads, d 0,034375), drukimpuls P1–P4: 1164/1017/529/206 Pa·s = 91/93/58/26%.**
+  - B: 98/73/50/23%. **Dus ook de klassieke solver mist P3/P4 fors.** Het lage bovenste paneel is geen PBF-defect, maar resolutie en/of meetoperator.
+- **Confound (ChatGPT r58 terecht): DFSPH heeft 13.770 deeltjes, dus Σm/ρ0 = 0,559 m³ tegen 0,675 (−17%)** door de wandmarge van d/2 per zijde. Kleinere marges (0,001 m) exploderen bij de start (dt → 0,24 ms). De r70-vermelding "14,7k" kwam uit een andere marge; het beginvolume was dus niet gelijk.
+- Scèneformaat gecorrigeerd: de viscositeit staat nu in de subgroep `Standard viscosity`. Hoogten opnieuw draaien staat open.
