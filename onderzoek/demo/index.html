@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demo: water en drijvende bol</title>
+<style>
+body{margin:0;background:#0b1433;color:#e8eefc;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:16px}
+h1{font-size:28px;margin:8px 0}
+canvas{width:100%;background:#101c44;border-radius:6px}
+button{font:inherit;min-height:44px;padding:0 16px;margin:8px 8px 0 0;border:0;border-radius:6px;background:#4fc1c6;color:#0b1433;cursor:pointer}
+#info{font-variant-numeric:tabular-nums}
+</style></head><body><main>
+<h1>Water en een drijvende bol</h1>
+<p>Koud PBF, 2 substappen × 2 iteraties (optie B uit het onderzoek), in gewone JavaScript op de CPU. Zijaanzicht; kleur = snelheid.</p>
+<canvas id="c" width="1000" height="625"></canvas>
+<div><button id="reset">Opnieuw</button><button id="pause">Pauze</button></div>
+<p id="info">Laden…</p>
+</main>
+<script type="module">
+import { makeScene, stepFrame } from './sim.js';
+{
+  const cv = document.getElementById('c'), cx = cv.getContext('2d'), info = document.getElementById('info');
+  let sc = makeScene(), run = true, frames = 0, simMs = 0, t0 = performance.now();
+  document.getElementById('reset').onclick = () => { sc = makeScene(); frames = 0; simMs = 0; t0 = performance.now(); };
+  document.getElementById('pause').onclick = e => { run = !run; e.target.textContent = run ? 'Pauze' : 'Verder'; };
+  const draw = () => {
+    const k = cv.width / sc.Lx, h = cv.height, { s, b, nw, d } = sc;
+    cx.fillStyle = '#101c44'; cx.fillRect(0, 0, cv.width, h);
+    const rp = Math.max(2, 0.6 * d * k);
+    for (let i = 0; i < nw; i++) {
+      const v = Math.min(Math.hypot(s.vx[i], s.vy[i], s.vz[i]) / 2, 1);
+      cx.fillStyle = `hsl(${200 - 160 * v} 80% ${50 + 20 * v}%)`;
+      cx.beginPath(); cx.arc(s.x[i] * k, h - s.y[i] * k, rp, 0, 7); cx.fill();
+    }
+    cx.fillStyle = '#f7e463'; cx.beginPath(); cx.arc(b.x * k, h - b.y * k, b.R * k, 0, 7); cx.fill();
+  };
+  const loop = () => {
+    if (run) { const a = performance.now(); stepFrame(sc); simMs += performance.now() - a; frames++; }
+    draw();
+    const sec = (performance.now() - t0) / 1000;
+    info.textContent = `${sc.nw} waterdeeltjes + bol · simulatie ${(simMs / Math.max(frames, 1)).toFixed(1)} ms/frame · ${(frames / sec).toFixed(1)} fps · simulatietijd ${(frames / 60).toFixed(1)} s`;
+    window.demoStats = { nw: sc.nw, msPerFrame: simMs / Math.max(frames, 1), fps: frames / sec, frames, ballY: sc.b.y };
+    requestAnimationFrame(loop);
+  };
+  loop();
+}
+</script></body></html>

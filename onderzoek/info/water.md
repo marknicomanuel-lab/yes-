@@ -50,6 +50,10 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
 - **H1** (achter het obstakel): 0,88 s tegen 0,62 s, dus **niet geconvergeerd** (het splashgedrag rond het obstakel is grof).
 - **Open:** de echte meetcurves H1–H4 en druk P1 (SPHERIC_Test2.zip), met een toegestane host.
 
+## Browserdemo (r54, `demo/`)
+- Stap 1, CPU: dezelfde modules (`../code/pbf.js`) in de browser, met een canvas-zijaanzicht. 1728 waterdeeltjes + bol: **26,6 ms/frame** simulatie, 27 fps (headless Chromium, één kern). De bol komt na de dambreak drijvend tot rust.
+- WebGPU: headless Chromium geeft alleen een software-adapter (SwiftShader, met `--enable-unsafe-webgpu --use-angle=swiftshader --enable-features=Vulkan`). Goed om de juistheid te toetsen, **niet** om snelheid te meten. Snelheid moet op echte hardware gemeten worden.
+
 ## Tweede niveau, grove drukcorrectie (r50, `params.coarse`)
 - Per grove cel (h = H) het residu C⁺, dan −ΔP = C⁺ (200 Jacobi-stappen; lucht P = 0, wand Neumann), en Δx = −κ∇P.
 - **Rust: geen winst** (κ 0,25/0,5/1: 0,145/0,158/0,170 m/s, tegen 0,175 zonder). Onderconvergentie is dus *niet* de oorzaak van de rustruis.

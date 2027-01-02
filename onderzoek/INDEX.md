@@ -20,3 +20,4 @@
 | `info/rondes.md` | Chronologisch archief per ronde (r17–r47). Groot: alleen gericht zoeken (bijv. met grep). |
 | `info/gesprek.md` | Links naar alle rondes in PR #1. |
 | `code/README.md` | De code: bestanden, hoe je ze draait, toetsen, volgende stap. |
+- `demo/index.html`, `demo/sim.js`: browserdemo (dambreak + drijvende bol, koud PBF 2×2, CPU); draai met `python3 -m http.server` in `onderzoek/` en open `/demo/`.
