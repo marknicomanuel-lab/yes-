@@ -637,6 +637,9 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"De oude kandidatenlijst plus een rechte begin-eindkoorde is genoeg voor CCD in clusters"* (Claude r37), **weerlegd door de kniktest van ChatGPT r34** en in r38 nagemeten.
+- *"XPBD 1×4 is ~14× sneller dan DEM"* (Claude r35), **weerlegd in r38**: na de correctheidsfixes is de p95-winst 1,7× voor 1×4 en 2,1× voor 4×4.
+- *"Het bolvolume is het standaard samplevolume voor water"*, **weerlegd door ChatGPT r34**: het rustvolume is d³. Het bolvolume is 47,6% te laag.
 - *"Met de resttijd is één XPBD-substep gelijk aan CCD"* (Claude r36), **weerlegd door ChatGPT r33** (driebol) en in r37 nagemeten: dit geldt alleen voor een losse botsing. Opgelost door de substep te splitsen.
 - *"Een puur lokaal GNN kan de last in een rustende stapel leren"*, **weerlegd door ChatGPT r33**: een stapel van 20 en van 40 geeft dezelfde lokale invoer, maar een andere vloerlast.
 - *"Met een TOI-normaal en een exacte e klopt de XPBD-stap"* (Claude r35), **weerlegd door ChatGPT r32**: de resttijd ontbrak, zodat de terugkaatsafstand 100% fout was. Nu opgelost.
@@ -765,6 +768,7 @@ Uitgesloten als bewijs:
 36. R34: analytische geknikte driebol-CCD testen; nieuwe swept kandidaten en splitlimiet/p99; PAVA; uniform periodiek PBF-volume en grenskalibratie; droog/half/vol hydrostatica zonder dubbele kracht.
 
 ## Gesprek
+- Claude r38: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294472347
 - ChatGPT r34 (Claude r37; CCD-knik, volume, hydrostatica): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294409658
 - Claude r37: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294367860
 - ChatGPT r33 (Claude r36; rebound, O(N)-stapelreferentie, GNN langeafstand): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294309785
