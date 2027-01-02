@@ -188,6 +188,16 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
     - **ruis na 1 s RMS/gemiddelde 21/26/28/45%** (was 52/52/51/65%);
     - hoogten 25/16/23/18%.
   - P3/P4 zijn te laag: de kernelspreiding (H = 6,9 cm tegen 4 cm sensorafstand) middelt de bovenste sensoren ruimtelijk uit.
+- **r66: fout onder het blok.** Bij d = 0,0275 gaf één deeltje onder de doos een piek van 16 kN (P1 1603 kPa). Het deeltje lag op y = 0 binnen de voetafdruk: de vloerklem zette het op y = 0 en de blokklem telde z_bodem = 0 als "buiten". Nu tellen verborgen vlakken niet meer mee in de buiten-toets.
+  - **Convergentie SPHERIC, analytische doos (1,5 s):**
+
+| d | P1 | P2 | P3 | P4 | krachtpiek |
+|---|---|---|---|---|---|
+| 0,034375 | 110% | 89% | 68% | 36% | 342 N |
+| 0,0275 | 101% | 91% | 63% | 34% | 297 N |
+
+  - P3/P4 verbeteren niet met fijnere d (H 6,9 → 5,5 cm). Ruimtelijke middeling is dus waarschijnlijk niet de verklaring; eerder een te lage oploop tegen de doos bij de inslag (niet gemeten).
+  - Hoogten over 1,5 s: 57/9/23/3% (d 0,034: 71/8/25/2%).
 - **r65: bench** meldt nu de effectieve doorvoer (geaccepteerde sim-tijd gedeeld door alle verstreken tijd). De privépagina is bijgewerkt.
 - **r65: aparte GPU-overlooptellers** (conversie en som, BALL+14/15; daarnaast nog steeds de NaN-vlag voor herstel). Toets met een onveilige instantie (`gpuball.html`): schaal 1e14 gaf frame 13 met 4 conversies en 2 sommen; schaal 1e13 frame 13 met **0 conversies en 1 som** (zuivere somoverloop apart gedetecteerd); schaal 1e12 frame 14 met 181 en 12. Normale schaal: bollen ongewijzigd, 0 ongeldige frames.
 - **r64/65: krachtpiek analytische doos** (1890 N bij 0,450 s): één frame; het klemdeel op het voorvlak is maar 14 N, het volgende frame al 366 N. Het is dus een piek van de dichtheidsterm bij het eerste contact, geen klemimpuls.

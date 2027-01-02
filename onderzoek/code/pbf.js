@@ -288,7 +288,7 @@ export function pbfStep(s, dt, params, stats = {}) {
   const solids = params.solids ?? [];
   const clampSolids = () => { for (const so of solids) for (let i = 0; i < n; i++) { if (!invM[i]) continue;
     // r65 (ChatGPT r52): alleen naar BLOOTGESTELDE vlakken klemmen (so.hidden: vlakken tegen vloer/wand, bv. [2] voor de bodem).
-    const zs = boxDist(so.box, s.x[i], s.y[i], s.z[i]); if (Math.max(...zs) >= 0) continue; let f = -1; for (let k = 0; k < 6; k++) if (!so.hidden?.includes(k) && (f < 0 || zs[k] > zs[f])) f = k;
+    const zs = boxDist(so.box, s.x[i], s.y[i], s.z[i]); if (zs.some((v, k) => v >= 0 && !so.hidden?.includes(k))) continue; /* r65: een verborgen vlak telt niet als 'buiten' (deeltje op y = 0 onder het blok) */ let f = -1; for (let k = 0; k < 6; k++) if (!so.hidden?.includes(k) && (f < 0 || zs[k] > zs[f])) f = k;
     const dz = -zs[f], N = BOX_N[f]; s.x[i] += dz * N[0]; s.y[i] += dz * N[1]; s.z[i] += dz * N[2];
     for (let k = 0; k < 3; k++) so.J[3 * f + k] += s.mass[i] * dz * N[k] / dt; so.probe?.(f, i, s.mass[i] * dz / dt); if (so.Jc) so.Jc[f] += s.mass[i] * dz / dt; } }; // so.Jc (optioneel, r64): alleen het klemdeel, normaal per vlak
   // so.probe(f, i, Jn) (optioneel, r64): normale impuls van vlak f op waterdeeltje i (> 0 = duwt het water weg), voor lokale drukmeting.
