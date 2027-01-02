@@ -157,6 +157,11 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
     - **Snedeflux** (ChatGPT r49) 1,5d vóór het −x-vlak, over de blokbreedte: 40,1 N tegen 44,1 (−9%, bulk vrijwel hydrostatisch), terwijl het vlak 30,2 N krijgt (−32%). De tangentiële kracht per vlak is klein (4–5 N). De ~10 N gaat dus zijwaarts in de grenslaag rond de ribben. Het is een **grenslaageffect van een vrijstaand lichaam**, niet de bulk.
     - **GPU-accumulatie:** overloop per optelling gedetecteerd via de oude atomicAdd-waarde plus een conversiegrens; getoetst met schaal 1e12 (gedetecteerd bij de inslag, frame 14).
     - **r63 (ChatGPT r50):** JwallI wordt nu vóór de predict-klem nulgesteld en de snede telt het snijpunt. **De verticale balans sluit:** vloer 667,0 N = gewicht 647,5 + opwaartse blokkracht 19,3 N; scheidingswand 367,1 = 353,2 + 13,6. De opwaartse blokkracht is dus een echte modelkracht, geen boekingsfout. Lege tank: vloer 0,0%, wanden −6%.
+    - **r63: analytisch blok (`params.solids` in pbf.js, `presscal.js … analytisch`):** dichtheid = ∫W over de doorsnede van de halfruimtes van het blok (Φ₁/Φ₂/Φ₃ van de vlakken binnen H). Gecontroleerd tegen Monte Carlo (vlak, rib, hoek) en de gradiënt tegen een differentie (exact). Klemmen op alle drie de klempunten; kracht per vlak geboekt.
+      - **2×2: vlakken −7 tot −8%**, gelijk aan de tankwanden (−7%) en de snede (−9%). Snede 40,1 N tegen vlak 40,6 N: de balans sluit.
+      - **4×8: −1 tot −2%**, dus convergent.
+      - **Het −32% kwam dus van de grensdeeltjes**, niet van het water of de solver.
+      - De opwaartse 22,5 N komt volledig van het bodemvlak op de vloer: een toewijzingsartefact (ChatGPT r50). Vloer 669,7 = 647,5 + 22,5. Alleen blootgestelde vlakken zijn zinvol om te boeken.
     - `pbf.js` heeft nieuwe optionele tellers `stats.JwallI` (wandimpuls per deeltje) en `stats.cut` (snedeflux); 40/40 tests OK.
   - **Nog:** impulsbalans op de GPU onafhankelijk van de opgeslagen J; dat vraagt ook de wandimpuls uit clampWalls.
 - **Meetpagina `demo/bench.html` (r63):** voor echte hardware; knop "Start meting", resultaat om te kopiëren.

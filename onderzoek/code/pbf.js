@@ -187,6 +187,25 @@ export function wallDensity(x, y, z, walls, H) {
 }
 
 // ---------------------------------------------------------------------------
+// Analytisch massief blok (Claude r63, ChatGPT r50): dichtheid = ∫ W over de DOORSNEDE van de zes
+// halfruimtes van het blok. Vlak i heeft een normaal naar buiten (het water in) en afstand z_i
+// (> 0 in het water). Alleen vlakken met z_i > −H tellen; bij een blok ≥ 2H breed zijn dat er hoogstens
+// drie, onderling loodrecht: Φ = Φ₁(z), Φ₂(a, b) of Φ₃(a, b, c) (de gebied-achter-de-wand-integralen
+// hierboven). Gradiënt ∂Φ/∂x = Σ ∂Φ/∂z_i · n_i; per vlak apart teruggegeven voor de krachtboeking.
+// Een blok op de vloer: de bodem (z = −y) telt mee in de doorsnede; vloer ∪ blok overlappen niet.
+export const BOX_N = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]];
+export const boxDist = (b, x, y, z) => [b.x0 - x, x - b.x1, b.y0 - y, y - b.y1, b.z0 - z, z - b.z1];
+export function boxDensity(b, x, y, z, H) {
+  const zs = boxDist(b, x, y, z); if (zs.some(v => v >= H)) return null;
+  const rel = []; zs.forEach((v, i) => { if (v > -H) rel.push(i); });
+  if (rel.length === 0) return { v: 1, d: [] };
+  if (rel.length === 1) { const [i] = rel; return { v: wallPhi(zs[i], H), d: [[i, wallPhiDeriv(zs[i], H)]] }; }
+  if (rel.length === 2) { const [i, j] = rel, A = zs[i], B = zs[j]; return { v: wallPhi2(A, B, H), d: [[i, wallPhi2da(A, B, H)], [j, wallPhi2da(B, A, H)]] }; }
+  if (rel.length === 3) { const [i, j, k] = rel, A = zs[i], B = zs[j], C = zs[k]; return { v: wallPhi3(A, B, C, H), d: [[i, wallPhi3da(A, B, C, H)], [j, wallPhi3da(B, A, C, H)], [k, wallPhi3da(C, A, B, H)]] }; }
+  return { v: NaN, d: [] }; // blok te dun voor H: niet ondersteund
+}
+
+// ---------------------------------------------------------------------------
 // Tweede niveau (Claude r50): grove drukcorrectie tegen onderconvergentie.
 // Jacobi met 2 iteraties brengt een correctie maar 2 buurlagen ver; een kolom
 // van 16 lagen blijft samengedrukt. Hier: het dichtheidsresidu C⁺ per grove cel
@@ -262,6 +281,13 @@ function coarseCorrection(s, rho, invM, params, walls, H, stats) {
 // 1% uit elkaar), iters, gravity, L (periodiek), floor (y-vloer), eps.
 export function pbfStep(s, dt, params, stats = {}) {
   const { H, iters = 4, gravity = 0, L = 0, floor, eps = 1e-6, omega = 1, walls = [], fixed = null, sep = 0.05 } = params;
+  // r63: params.solids = [{ box: {x0,x1,y0,y1,z0,z1}, J: Float64Array(18) }]: J = impuls (N·s) van het blok OP HET WATER per vlak
+  // (−x,+x,−y,+y,−z,+z) × 3 componenten, opgeteld over de aanroep (aanroeper zet op nul). Kracht op het blok = −J/tijd.
+  const solids = params.solids ?? [];
+  const clampSolids = () => { for (const so of solids) for (let i = 0; i < n; i++) { if (!invM[i]) continue;
+    const zs = boxDist(so.box, s.x[i], s.y[i], s.z[i]); let f = 0; for (let k = 1; k < 6; k++) if (zs[k] > zs[f]) f = k; if (zs[f] >= 0) continue;
+    const dz = -zs[f], N = BOX_N[f]; s.x[i] += dz * N[0]; s.y[i] += dz * N[1]; s.z[i] += dz * N[2];
+    for (let k = 0; k < 3; k++) so.J[3 * f + k] += s.mass[i] * dz * N[k] / dt; } };
   // walls: vlakken {n: [nx,ny,nz] (eenheid, naar het water), o} met n·x ≥ o;
   //   ze tellen mee in de dichtheid (halfruimte) en klemmen de posities.
   // fixed: masker voor vaste (ghost-)deeltjes: inverse massa 0, geen λ, bewegen niet.
@@ -299,6 +325,7 @@ export function pbfStep(s, dt, params, stats = {}) {
     if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; const m = s.mass[i] / dt; stats.Jclamp[0] -= m * z * nx; stats.Jclamp[1] -= m * z * ny; stats.Jclamp[2] -= m * z * nz; if (JWI) { JWI[3 * i] -= m * z * nx; JWI[3 * i + 1] -= m * z * ny; JWI[3 * i + 2] -= m * z * nz; } }
   }
   if (floor !== undefined) for (let i = 0; i < n; i++) if (invM[i] && s.y[i] < floor) { stats.Jclamp[1] += s.mass[i] * (floor - s.y[i]) / dt; s.y[i] = floor; }
+  clampSolids();
   // 2) Buren één keer per frame, op de voorspelde posities.
   let pairs = fluidPairs(s, H, L);
   const lam = new Float64Array(n), G = new Float64Array(3 * n), den = new Float64Array(n);
@@ -355,7 +382,15 @@ export function pbfStep(s, dt, params, stats = {}) {
       rho[i] += params.rhoRel * v;
       for (let k = 0; k < 3; k++) { const d = params.rhoRel * g[k]; G[3 * i + k] += d; wallG[3 * i + k] += d; }
     }
-    return { rho, gij, wallG, r2s };
+    // Analytische blokken (r63): aparte gradiënt SG (3n) en per vlak SF (6 per deeltje per blok) voor de boeking.
+    const SG = solids.length ? new Float64Array(3 * n) : null, SF = solids.length ? new Float64Array(6 * n * solids.length) : null;
+    solids.forEach((so, m) => { for (let i = 0; i < n; i++) {
+      if (!invM[i]) continue; const r = boxDensity(so.box, s.x[i], s.y[i], s.z[i], H); if (!r) continue;
+      if (!Number.isFinite(r.v)) throw new Error('analytisch blok te dun voor H (meer dan 3 vlakken binnen H)');
+      rho[i] += params.rhoRel * r.v;
+      for (const [f, dd] of r.d) { const c = params.rhoRel * dd; SF[6 * (n * m + i) + f] += c; for (let k = 0; k < 3; k++) { G[3 * i + k] += c * BOX_N[f][k]; SG[3 * i + k] += c * BOX_N[f][k]; } }
+    } });
+    return { rho, gij, wallG, r2s, SG, SF };
   };
   // Verplaatsing uit een multiplier-VERANDERING dl (paren: twee termen; wand: één,
   // want de wand heeft geen eigen λ). Daarna meteen klemmen (ChatGPT r41: een
@@ -363,7 +398,7 @@ export function pbfStep(s, dt, params, stats = {}) {
   const sc = params.scorr ? { k: params.scorr.k ?? 0.1, n: params.scorr.n ?? 4, d: params.scorr.d ?? H / 2, W0: poly6(((params.scorr.dq ?? 0.2) * H) ** 2, H) } : null;
   const CUT = stats.cut ?? null;
   const JF = stats.Jfixed ? (stats.Jfixed.fill(0), stats.Jfixed) : null; // Float64Array(3n), door de aanroeper gegeven
-  const apply = (dl, gij, wallG, r2s) => {
+  const apply = (dl, gij, wallG, r2s, SG, SF) => {
     dX.fill(0);
     for (let p = 0; p < pairs.length; p += 2) {
       const a = pairs[p], b = pairs[p + 1], q = 3 * (p / 2);
@@ -388,12 +423,15 @@ export function pbfStep(s, dt, params, stats = {}) {
       }
     }
     if (wallG) for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const w = invM[i] * dl[i] * wallG[3 * i + k]; dX[3 * i + k] += w; stats.Jwall[k] += s.mass[i] * w / dt; if (JWI) JWI[3 * i + k] += s.mass[i] * w / dt; }
+    if (SG) { for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) dX[3 * i + k] += invM[i] * dl[i] * SG[3 * i + k];
+      solids.forEach((so, m) => { for (let i = 0; i < n; i++) { if (!dl[i]) continue; for (let f = 0; f < 6; f++) { const c = SF[6 * (n * m + i) + f]; if (!c) continue; for (let k = 0; k < 3; k++) so.J[3 * f + k] += dl[i] * c * BOX_N[f][k] / dt; } } }); } // m·invM = 1
     for (let i = 0; i < n; i++) { s.x[i] += dX[3 * i]; s.y[i] += dX[3 * i + 1]; s.z[i] += dX[3 * i + 2]; }
     for (const { n: [nx, ny, nz], o } of walls) for (let i = 0; i < n; i++) {
       if (!invM[i]) continue;
       const z = nx * s.x[i] + ny * s.y[i] + nz * s.z[i] - o;
       if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; const m = s.mass[i] / dt; stats.Jclamp[0] -= m * z * nx; stats.Jclamp[1] -= m * z * ny; stats.Jclamp[2] -= m * z * nz; stats.clamps++; if (JWI) { JWI[3 * i] -= m * z * nx; JWI[3 * i + 1] -= m * z * ny; JWI[3 * i + 2] -= m * z * nz; } }
     }
+    clampSolids();
   };
   // Totale multiplier Λ_i ≤ 0 (ChatGPT r41: λ is een increment, geen druk).
   // Warme start: Λ uit de vorige stap, × (dt/dt_oud)² × β (β = params.warm, 0 = koud).
@@ -405,13 +443,13 @@ export function pbfStep(s, dt, params, stats = {}) {
   if (beta > 0 && s._pbfLam && s._pbfLam.length === n) {
     const sc = beta * (dt / s._pbfDt) ** 2;
     for (let i = 0; i < n; i++) Lam[i] = invM[i] ? sc * s._pbfLam[i] : 0;
-    const { gij, wallG, r2s } = gather(); stats.warmGathers = 1; // extra gather: telt mee in de kosten
-    apply(Lam, gij, wallG, r2s);
+    const { gij, wallG, r2s, SG, SF } = gather(); stats.warmGathers = 1; // extra gather: telt mee in de kosten
+    apply(Lam, gij, wallG, r2s, SG, SF);
   }
   const dl = new Float64Array(n);
   for (let it = 0; it < iters; it++) {
     if (have && it > 0) stats.missedPerEval.push(countMissed());
-    const { rho, gij, wallG, r2s } = gather();
+    const { rho, gij, wallG, r2s, SG, SF } = gather();
     let maxC = 0;
     for (let i = 0; i < n; i++) {
       if (!invM[i]) { dl[i] = 0; continue; }
@@ -424,7 +462,7 @@ export function pbfStep(s, dt, params, stats = {}) {
       dl[i] = nl - Lam[i]; Lam[i] = nl;
     }
     stats.maxC.push(maxC);
-    apply(dl, gij, wallG, r2s);
+    apply(dl, gij, wallG, r2s, SG, SF);
     if (params.coarse) coarseCorrection(s, rho, invM, params, walls, H, stats);
   }
   s._pbfLam = Lam; s._pbfDt = dt;
@@ -436,6 +474,7 @@ export function pbfStep(s, dt, params, stats = {}) {
     const z = nx * s.x[i] + ny * s.y[i] + nz * s.z[i] - o;
     if (z < 0) { s.x[i] -= z * nx; s.y[i] -= z * ny; s.z[i] -= z * nz; const m = s.mass[i] / dt; stats.Jclamp[0] -= m * z * nx; stats.Jclamp[1] -= m * z * ny; stats.Jclamp[2] -= m * z * nz; if (JWI) { JWI[3 * i] -= m * z * nx; JWI[3 * i + 1] -= m * z * ny; JWI[3 * i + 2] -= m * z * nz; } }
   }
+  clampSolids();
   // Eindtelling gemiste paren, NA de klemming (ChatGPT r39).
   if (have) stats.missed = (stats.missed ?? 0) + countMissed();
   // 5) Snelheid uit de verplaatsing (minimum-image bij een periodieke doos).

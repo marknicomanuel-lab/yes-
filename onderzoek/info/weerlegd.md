@@ -78,3 +78,4 @@ Uitgesloten als bewijs:
 
 - **r61: druk uit grensdeeltjesimpulsen als gekalibreerde meting.** Stil water geeft −25 tot −45% op de zijvlakken (ρgh-toets, `code/presscal.js`); meer iteraties helpen nauwelijks en fijnere d maakt het erger. Ook weerlegd (ChatGPT r48): een onbegrensde vaste-komma-impuls op de GPU; opgelost met een grens via vcap.
 - **r63: vaste 2 substappen bij elke resolutie.** Bij d = 0,0094 (CFL ≈ 0,9) klonteren de hoeken tot 10× de rustdichtheid en 13,5 m/s. De substappen moeten meeschalen met 1/d (kosten ~N^(4/3)).
+- **r63: grensdeeltjes (Akinci-achtig, V/N) als drukmeting op kleine lichamen.** Hetzelfde blok als analytisch lichaam geeft −7% (2×2) en −1 tot −2% (4×8), tegen −32% met grensdeeltjes. De opwaartse blokkracht is een artefact van het bodemvlak op de vloer.
