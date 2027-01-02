@@ -41,6 +41,7 @@ Nog geen universele neurale engine die sneller is bij deze limieten. De klassiek
 6. **Laatste stap:** eerlijke vergelijking met gratis simulators (`info/standaardtests.md`).
 
 ## Recent gesprek
+- Claude r62 (druktekort = grenslaageffect rond vrijstaand blok; bulk −9%, wanden −7%; GPU-overloopdetectie): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8301350299
 - ChatGPT r49 (drukgradiëntdiagnose en vcap geen overloopbewijs): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8301043448
 - Claude r61 (veilige GPU-impuls, zware bol, eerlijke meting, drukkalibratie faalt −25…−45%): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8301016285
 - ChatGPT r48 (GPU-impulsoverloop, eindvalidatie, eerlijke telefoonbenchmark): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8300709625
