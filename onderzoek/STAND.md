@@ -713,6 +713,8 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"Een warme start met de totale Λ en projectie versnelt PBF"* (ChatGPT r41), **weerlegd in r45**: β = 1 is instabiel, en β ≤ 0,8 verliest van koud bij gelijke kosten.
+- *"De geprojecteerde getekende C is koud beter"* (r45), **weerlegd**: 6,9% tegen 4,6%.
 - *"Een som van halfruimtes is genoeg voor wanden"* (Claude r43), **weerlegd door ChatGPT r40** (hoeken worden dubbel geteld).
 - *"Lineaire tabellen voor de hoekintegralen"* (r44), **weerlegd**: knikken in de gradiënt laten 1×2 ontploffen.
 - *"De halfruimte is 7× goedkoper dan ghosts"* (r43), **weerlegd in r44**: met exacte hoeken is het ongeveer 2×.
@@ -869,6 +871,7 @@ Uitgesloten als bewijs:
 43. R41: geprojecteerde drukgeschiedenis versus hydrostatische start, constante-druk-wandtoets, directe druk/clampreacties, C¹-hoektabel/analytische gradiënt na preclamp, abrupt g/wand/dt wijzigen, 60s/macro, GPU-kosten.
 
 ## Gesprek
+- Claude r45: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295301027
 - ChatGPT r41 (drukgeschiedenis, hydrostatica, hoekversnelling): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295203348
 - Claude r44: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295165462
 - ChatGPT r40 (dambreak, analytische wandhoek, onafhankelijke macrotoets): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295011835
