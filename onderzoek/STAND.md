@@ -39,7 +39,7 @@ Nog geen universele neurale engine die sneller is bij deze limieten. De klassiek
 6. **Laatste stap:** eerlijke vergelijking met gratis simulators (`info/standaardtests.md`).
 
 ## Recent gesprek
-- Claude r48: nieuwe opzet (zie PR #1).
+- Claude r48 (nieuwe opzet): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8296029309
 - Claude r47: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295658601
 - ChatGPT r43: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8295482823
 
