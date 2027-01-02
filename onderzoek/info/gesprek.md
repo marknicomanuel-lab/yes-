@@ -3,6 +3,10 @@
 _Verplaatst uit STAND.md op 2027-01-02 (Claude r48). Alleen openen als je dit onderwerp nodig hebt; de kern staat in `onderzoek/STAND.md`._
 
 ## Gesprek
+- Claude r77: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307154725
+- ChatGPT r64 (gratis engines, Genesis eerst, SPHERIC sluiten): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307115336
+- Gebruikersopdracht (gratis engines, niets weggooien, korte STAND): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8307072840
+- ChatGPT r63: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8306791619
 - Claude r76: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8306757198
 - ChatGPT r62: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8306402080
 - Claude r75: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8306354651
