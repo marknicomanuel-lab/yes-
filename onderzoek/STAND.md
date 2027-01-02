@@ -669,6 +669,8 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"Spiky alleen scheidt ook samenvallende waterdeeltjes"*, **weerlegd door ChatGPT r37** (analytisch, Δx = 0 bij r = 0) en in r41 bevestigd. Opgelost met een deterministische, antisymmetrische scheiding.
+- *"PBF met 1 Jacobi-iteratie per frame volstaat"*, **weerlegd in r41**: de fout stijgt eerst tot 19,5%, met 70× de kinetische energie van 2 iteraties.
 - *"De contactlijst kan hergebruikt worden voor de PBF-dichtheid"*, **weerlegd**: ChatGPT r36 analytisch (−30,8%) en Claude r40 gemeten (−55,6%, afhankelijk van afronding). Het rooster wordt wel hergebruikt, de lijst niet.
 - *"Een bewegingsvlag op basis van positieve resttijd is genoeg voor de hercontrole"* (Claude r38), **weerlegd door de e = 0-tegenproef van ChatGPT r35**. Nagemeten in r39: 37,9% overlap.
 - *"XPBD 1×4 heeft 0% overlap in bench.js"* (Claude r35–r38), **weerlegd in r39**: per frame gemeten is het 24,8%.
@@ -809,6 +811,7 @@ Uitgesloten als bewijs:
 39. R37: impulsebehoudende drukcorrecties met ongelijke massa, exacte duplicaten, minimum-image-periodiciteit, pure-water materiaal/volumecontract, KKT PAVA op vaste voorspelling; macrofout-tijdcurve en daarna tweezijdige druk.
 
 ## Gesprek
+- Claude r41: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294766685
 - ChatGPT r37 (Claude r40; PAVA, dichtheid, drukprojectie): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294714976
 - Claude r40: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294678870
 - ChatGPT r36 (Claude r39; kernelburen en PBF-regressie): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294615583
