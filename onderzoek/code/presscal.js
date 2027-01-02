@@ -28,14 +28,16 @@ const faces = [{ k: '−x', n: [-1, 0, 0], w: SCHEID ? LZ : blk.z1 - blk.z0, dis
 const faceOf = SCHEID ? bnd.map(() => 0) : bnd.map(p => faces.reduce((b, f, m) => f.dist(p) < faces[b].dist(p) ? m : b, 0));
 const BAND = 0.05, nb = Math.ceil(h0 / BAND) + 1;
 const Jacc = new Float64Array(3 * bnd.length); let Tacc = 0, pushed = 0;
-const stats = { Jfixed: new Float64Array(3 * n), JwallI: new Float64Array(3 * n) };
+// Snedeflux (r62): verticaal vlak 1,5d vóór het −x-vlak van het blok, over de breedte van het blok; en een referentiesnede ver weg.
+const cutNear = { x: blk.x0 - 1.5 * d, z0: blk.z0, z1: blk.z1, band: 0.05, acc: new Float64Array(8) };
+const stats = { Jfixed: new Float64Array(3 * n), JwallI: new Float64Array(3 * n), cut: null };
 // Analytische wanden (r62): x = 0 (links) en z = 0 (voor): deeltjes in die helft; y: vloer (alle deeltjes).
 let WL = 0, WF = 0, WY = 0;
 const TSETTLE = 2, TMEAS = 1.5;
 for (let f = 0; f * FRAME_DT < TSETTLE + TMEAS; f++) {
   const meas = f * FRAME_DT >= TSETTLE;
   for (let k = 0; k < sub; k++) {
-    pbfStep(s, dt, P, stats);
+    stats.cut = meas && !EMPTY && !SCHEID ? cutNear : null; pbfStep(s, dt, P, stats);
     if (meas) for (let i = 0; i < nw; i++) { if (s.x[i] < LX / 2) WL += stats.JwallI[3 * i]; if (s.z[i] < LZ / 2) WF += stats.JwallI[3 * i + 2]; WY += stats.JwallI[3 * i + 1]; }
     if (meas) for (let q = 0; q < bnd.length; q++) for (let c = 0; c < 3; c++) Jacc[3 * q + c] += stats.Jfixed[3 * (nw + q) + c];
     for (let i = 0; i < nw; i++) { // uitduwen naar het dichtstbijzijnde zijvlak (of de bovenkant), impuls +m·v_voor naar dat vlak
@@ -56,6 +58,7 @@ const hEff = SCHEID ? nw * d ** 3 / (blk.x0 * LZ) : nw * d ** 3 / (LX * LZ - (EM
 console.log(`Drukkalibratie stil water: d = ${d} m, ${SUB}×${ITERS}, grensafstand ${(BS / d).toFixed(2)} d, ${nw} water + ${bnd.length} grensdeeltjes, h (volume) = ${(1000 * hEff).toFixed(1)} mm, gemiddeld over ${Tacc.toFixed(2)} s na ${TSETTLE} s rust, uitduw-gevallen ${pushed}`);
 const e = (F, E) => `${F.toFixed(1)} N tegen ${E.toFixed(1)} (${(100 * (F / E - 1)).toFixed(0)}%)`;
 console.log(`analytische wanden: links (x=0) ${e(WL / Tacc, 0.5 * RHO * 9.81 * hEff ** 2 * LZ)}, voor (z=0) ${e(WF / Tacc, 0.5 * RHO * 9.81 * hEff ** 2 * LX)}, vloer verticaal ${e(WY / Tacc, nw * d ** 3 * RHO * 9.81)} (gewicht; minus wat het blok draagt)`);
+if (!EMPTY && !SCHEID) { const w = cutNear.z1 - cutNear.z0; console.log(`snedeflux x = ${cutNear.x.toFixed(4)} (1,5d vóór −x-vlak), per band gemeten/ρg(h−y): ${[...cutNear.acc].slice(0, 6).map((F, b) => { const y0 = b * 0.05, y1 = Math.min(y0 + 0.05, hEff); return `${(F / Tacc / (0.05 * w)).toFixed(0)}/${(RHO * 9.81 * (hEff - (y0 + y1) / 2)).toFixed(0)}`; }).join('; ')} Pa; totaal ${( [...cutNear.acc].reduce((t, v) => t + v, 0) / Tacc).toFixed(1)} N tegen ${(0.5 * RHO * 9.81 * hEff ** 2 * w).toFixed(1)}`); }
 let Ftot = [0, 0, 0];
 for (let m = 0; m < (EMPTY ? 0 : 4); m++) {
   const F = faces[m], band = new Float64Array(nb); let Fn = 0, Ft = 0, Fedge = 0, nEdge = 0; // r62 (ChatGPT r49): tangentieel (verticaal) en ribdeeltjes apart

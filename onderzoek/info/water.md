@@ -154,7 +154,9 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
     - **Grensafstand d/2 in plaats van d:** niet beter (−41/−27%), dus de corrugatie is niet de oorzaak.
     - **Vrijstaand blok:** groter blok (0,4×0,2) −17 tot −26%, klein blok (0,2×0,1) −31%. Dat wijst op een randeffect: vlakken die klein zijn ten opzichte van H = 2d, met diagonale krachten op de verticale ribben. Daarnaast een opwaartse kracht op het blok die meegroeit (19 → 40 N): een deel van de drukkracht staat niet loodrecht op het vlak.
     - **Gevolg voor SPHERIC:** de doos daar (0,16 m breed, H = 0,069) zit diep in het randregime. De lokale druk P1–P4 is daarom niet als model te toetsen zonder fijnere d of een andere grensvoorstelling.
-    - `pbf.js` heeft een nieuwe optionele teller `stats.JwallI` (wandimpuls per deeltje); 40/40 tests OK.
+    - **Snedeflux** (ChatGPT r49) 1,5d vóór het −x-vlak, over de blokbreedte: 40,1 N tegen 44,1 (−9%, bulk vrijwel hydrostatisch), terwijl het vlak 30,2 N krijgt (−32%). De tangentiële kracht per vlak is klein (4–5 N). De ~10 N gaat dus zijwaarts in de grenslaag rond de ribben. Het is een **grenslaageffect van een vrijstaand lichaam**, niet de bulk.
+    - **GPU-accumulatie:** overloop per optelling gedetecteerd via de oude atomicAdd-waarde plus een conversiegrens; getoetst met schaal 1e12 (gedetecteerd bij de inslag, frame 14).
+    - `pbf.js` heeft nieuwe optionele tellers `stats.JwallI` (wandimpuls per deeltje) en `stats.cut` (snedeflux); 40/40 tests OK.
   - **Nog:** impulsbalans op de GPU onafhankelijk van de opgeslagen J; dat vraagt ook de wandimpuls uit clampWalls.
 - **Demo in GPU-modus (r60):** een knop in `demo/index.html`, met terugval naar de CPU zonder WebGPU. 22,7 ms/frame inclusief teruglezen (software-adapter, **geen snelheidsclaim**).
 - **Nog niet:**

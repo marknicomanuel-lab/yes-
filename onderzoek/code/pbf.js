@@ -360,6 +360,7 @@ export function pbfStep(s, dt, params, stats = {}) {
   const sc = params.scorr ? { k: params.scorr.k ?? 0.1, n: params.scorr.n ?? 4, d: params.scorr.d ?? H / 2, W0: poly6(((params.scorr.dq ?? 0.2) * H) ** 2, H) } : null;
   // r62: optioneel stats.JwallI (Float64Array(3n)): impuls van de analytische wanden per deeltje (dichtheid + klemmen), voor de drukkalibratie.
   const JWI = stats.JwallI ? (stats.JwallI.fill(0), stats.JwallI) : null;
+  const CUT = stats.cut ?? null;
   const JF = stats.Jfixed ? (stats.Jfixed.fill(0), stats.Jfixed) : null; // Float64Array(3n), door de aanroeper gegeven
   const apply = (dl, gij, wallG, r2s) => {
     dX.fill(0);
@@ -369,6 +370,10 @@ export function pbfStep(s, dt, params, stats = {}) {
       for (let k = 0; k < 3; k++) { dX[3 * a + k] += f * gij[q + k] * invM[a]; dX[3 * b + k] -= f * gij[q + k] * invM[b]; }
       // Directe impuls op vaste deeltjes (ChatGPT r44/r45): de tegenkracht van elk paar
       // water–vast, per vast deeltje (N·s). De aanroeper somt per object en neemt r × J voor het koppel.
+      // r62 (ChatGPT r49): optionele snedeflux. stats.cut = { x, z0, z1, band, acc: Float64Array }: kracht (x) die water RECHTS
+      // van het vlak x = cut.x via kruisende water–waterparen op water LINKS uitoefent, per hoogteband (middelpunt van het paar).
+      if (CUT && invM[a] && invM[b] && (s.x[a] < CUT.x) !== (s.x[b] < CUT.x)) { const zm = 0.5 * (s.z[a] + s.z[b]);
+        if (zm > CUT.z0 && zm < CUT.z1) { const L = s.x[a] < CUT.x ? 1 : -1, bi = Math.min(CUT.acc.length - 1, Math.floor(0.5 * (s.y[a] + s.y[b]) / CUT.band)); CUT.acc[bi] += L * f * gij[q] / dt; } }
       if (JF && (invM[a] === 0) !== (invM[b] === 0)) { const sg = invM[a] === 0 ? 1 : -1, t = invM[a] === 0 ? a : b;
         for (let k = 0; k < 3; k++) JF[3 * t + k] += sg * f * gij[q + k] / dt; }
       // s_corr (PBF 2013, §4, tegen klonteren/trekinstabiliteit; Claude r48):
