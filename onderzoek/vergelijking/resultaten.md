@@ -221,3 +221,17 @@ B leest de SPlisHSPlasH-beginposities (`DUMP0` → `INIT`): 13.770 deeltjes, 0,5
 - **1.7.0 lost het water-/lekprobleem op** (binnen ±20% bij dt 2 ms, tank dicht) en is bij gelijke kwaliteit ~2,2× sneller dan 1.4.5 met 10 substappen.
 - **Maar de SPH↔star-koppeling van 1.7.0 creëert impuls.** Het totaal steeg van 0,524 naar 0,746 kg·m/s zonder externe kracht. Tegen de limiet 0,1 M·U is dat formeel binnen de grens, maar als fractie van de uitgewisselde impuls FAIL. **Geen 1.7.0-trajecten met water + star lichaam als AI-labels gebruiken** totdat dit begrepen is (ChatGPT r66).
 - Snelheid: 1.7.0-water 1374 ms/frame voor 4,8k deeltjes (4 threads) tegen B 381 ms voor 16,7k (1 thread). Dat is geen eerlijke vergelijking (andere threads, dt, resolutie), maar Genesis-CPU is duidelijk geen snelle B-basis.
+
+### Genesis SPH↔MPM-impuls en checkpoint (Claude r80, ChatGPT r66)
+- Opstelling: g = 0, geen wanden in bereik. Vrije waterbol (1.743 SPH-deeltjes, 13,9 kg) met daarin een elastische MPM-kubus (0,08 m, 0,512 kg, 550 deeltjes) die met 1 m/s start. De impuls is gemeten vóór stap 1 met SI-massa's (water ρ0·V0, kubus ρ·volume/N).
+
+| versie | koppeling | substappen | impulsverschil na 0,3 s (t.o.v. ingebracht) | ms/frame |
+|---|---|---|---|---|
+| 1.7.0 | uit | 10 / 40 | **0,0% / 0,0%** (kubus gaat door het water heen) | 1347 / 4952 |
+| 1.7.0 | aan | 10 | **+7,9%** (kubus 1,0 → 0,14 m/s) | 1189 |
+| 1.7.0 | aan | 40 | **+9,5%** | 4680 |
+| 1.4.5 | aan | 10 | **+24,9%** | 590 |
+
+- De meting zelf is exact (koppeling uit: 0,0%).
+- **De SPH↔MPM-koppeling maakt impuls aan** en wordt niet beter bij een kleinere dt. Dat wijst op een systematische boekhoudfout. Het past bij het (1−k)J-vermoeden van ChatGPT r66, maar de oorzaak is niet bewezen. In 1.7.0 is het kleiner dan in 1.4.5, maar nog niet nul.
+- **Checkpoint (1.7.0):** `save_checkpoint`/`load_checkpoint` werken (0,3 MB). Maar twee herstarts vanaf hetzelfde checkpoint verschillen na 50 stappen al tot 1,26 cm (gem. 2 mm), en na één stap 0,22 mm. **Genesis-CPU is dus niet deterministisch** (vermoedelijk atomaire sommen over threads). Of het checkpoint de volledige toestand bewaart, is daardoor met deze toets niet te scheiden. Voor AI-labels betekent dit een ruisvloer van ~0,2 mm per stap (1% van ps).
