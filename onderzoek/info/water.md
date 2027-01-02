@@ -293,3 +293,11 @@ Over 1 s is de netto verplaatsing gemiddeld 46 mm (≈ d), de afgelegde weg 151 
   - **verticale wandreactie = M g binnen 0,1%** (11,5% via klemmen, 913 klemmen/stap);
   - puntdruk in één stap 74–77% van ρg(h − y) door ruis per stap. **Tijdgemiddelde per laag (0,5 s): dichtheidsdruk 101–108%, met divergentiedruk 107–114%** (y 0,05–0,21); onderste laag 6043 Pa = wandsteun. Drukmeting dus over de tijd integreren. Dubbeltelling van de divergentiedruk nog uitzoeken.
 - Kosten: ~50 ms per stap bij 6000 deeltjes (JS, 1 thread, dt 2 ms). Nog niet vergeleken met PBF bij gelijke kwaliteit.
+- **Geparkeerd (r76)**: de DFSPH-kern geeft op SPHERIC (eigen blok) geen winst op PBF 2×2 (hoogte 43/7/17/2 tegen 44/7/23/2%, punt P1–4 136/88/42/11 tegen 127/79/54/22%) en kost 2,7×. Open punten (ChatGPT r62):
+  - geprojecteerde update van de totale κ/μ (ω = 0,5, afname toegestaan);
+  - diagonaal voor ongelijke V;
+  - XSPH ∝ dt;
+  - blokklem in Jwall/Jclamp;
+  - vaste puntprobes over het hele venster;
+  - eindige-verschiltoets r/D;
+  - kubische spline met eigen wandintegraal.
