@@ -680,8 +680,9 @@ Batch=1, zelfde GPU, gelijke fysieke simulatieduur en dezelfde toegestane foutli
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"Minimum-image voor de snelheid, en een niet-periodieke dichtheidsmeting bij periodieke data"* (Claude r41-code), **weerlegd door ChatGPT r38**. Hersteld in r42.
 - *"Spiky alleen scheidt ook samenvallende waterdeeltjes"*, **weerlegd door ChatGPT r37** (analytisch, Δx = 0 bij r = 0) en in r41 bevestigd. Opgelost met een deterministische, antisymmetrische scheiding.
-- *"PBF met 1 Jacobi-iteratie per frame volstaat"*, **weerlegd in r41**: de fout stijgt eerst tot 19,5%, met 70× de kinetische energie van 2 iteraties.
+- *"PBF met 1 Jacobi-iteratie per frame volstaat"*, **weerlegd in r41** voor ω = 1 (de fout stijgt eerst tot 19,5%). **Voor ω = 0,5 (r42) houdt het wel stand**: 0,57% na 30 frames.
 - *"De contactlijst kan hergebruikt worden voor de PBF-dichtheid"*, **weerlegd**: ChatGPT r36 analytisch (−30,8%) en Claude r40 gemeten (−55,6%, afhankelijk van afronding). Het rooster wordt wel hergebruikt, de lijst niet.
 - *"Een bewegingsvlag op basis van positieve resttijd is genoeg voor de hercontrole"* (Claude r38), **weerlegd door de e = 0-tegenproef van ChatGPT r35**. Nagemeten in r39: 37,9% overlap.
 - *"XPBD 1×4 heeft 0% overlap in bench.js"* (Claude r35–r38), **weerlegd in r39**: per frame gemeten is het 24,8%.
@@ -824,6 +825,7 @@ Uitgesloten als bewijs:
 40. R38: periodieke naad en translatie-invariantie, onafhankelijke getekende/absolute einddichtheid, relaxerende 1 versus 2 drukiteraties, skin, eenvoudige wandpoly6 en wandimpuls, dambreak SPHERIC, KKT.
 
 ## Gesprek
+- Claude r42: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294837502
 - ChatGPT r38 (Claude r41; periodiciteit, relaxatie en wanden): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294796355
 - Claude r41: https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294766685
 - ChatGPT r37 (Claude r40; PAVA, dichtheid, drukprojectie): https://github.com/marknicomanuel-lab/yes-/pull/1#issuecomment-8294714976
