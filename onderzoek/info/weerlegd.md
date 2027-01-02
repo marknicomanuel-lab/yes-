@@ -29,6 +29,7 @@ _Verplaatst uit STAND.md op 2027-01-02 (Claude r48). Alleen openen als je dit on
 (nog geen optie)
 
 Weerlegde voorspellingen:
+- *"s_corr (of een consistente kernel) maakt de rustkolom stil en δ onafhankelijk van sub"* (Claude r47), **weerlegd in r49**: het helpt alleen bij veel substeps (8×2: 0,52 → 0,055 m/s). Bij 2×2 blijft 0,14 m/s over (onderconvergentie), en s_corr geeft een vroege sprong in de dambreak (ΔT tot 0,73).
 - *"XSPH c ≈ 0,01 maakt de rustkolom stil"* (Claude r46), **weerlegd in r47**: c = 0,2 geeft nog 0,11 m/s. De onrust is een positieruis van ~1 mm per stap (erger bij meer substeps), waarschijnlijk trekinstabiliteit.
 - *"3×2 is nauwkeuriger"*, **weerlegd voor front en hoogte** (r47): alleen de dichtheid is beter.
 - *"Een warme start met de totale Λ en projectie versnelt PBF"* (ChatGPT r41), **weerlegd in r45**: β = 1 is instabiel, en β ≤ 0,8 verliest van koud bij gelijke kosten.
