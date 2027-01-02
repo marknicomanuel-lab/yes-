@@ -255,11 +255,11 @@ export function pbfStep(s, dt, params, stats = {}) {
   const gather = () => {
     const rho = new Float64Array(n); G.fill(0); den.fill(0);
     for (let i = 0; i < n; i++) rho[i] = s.volume[i] * W0;
-    const gij = new Float64Array(pairs.length * 1.5);
+    const gij = new Float64Array(pairs.length * 1.5), r2s = new Float64Array(pairs.length / 2);
     for (let p = 0; p < pairs.length; p += 2) {
       const a = pairs[p], b = pairs[p + 1], q = 3 * (p / 2);
       let dx = wrap(s.x[a] - s.x[b], L), dy = wrap(s.y[a] - s.y[b], L), dz = wrap(s.z[a] - s.z[b], L);
-      const r2 = dx * dx + dy * dy + dz * dz, r = Math.sqrt(r2);
+      const r2 = dx * dx + dy * dy + dz * dz, r = Math.sqrt(r2); r2s[p / 2] = r2;
       const w = poly6(r2, H);
       rho[a] += s.volume[b] * w; rho[b] += s.volume[a] * w;
       let ux, uy, uz, g;
@@ -282,17 +282,26 @@ export function pbfStep(s, dt, params, stats = {}) {
       rho[i] += params.rhoRel * v;
       for (let k = 0; k < 3; k++) { const d = params.rhoRel * g[k]; G[3 * i + k] += d; wallG[3 * i + k] += d; }
     }
-    return { rho, gij, wallG };
+    return { rho, gij, wallG, r2s };
   };
   // Verplaatsing uit een multiplier-VERANDERING dl (paren: twee termen; wand: één,
   // want de wand heeft geen eigen λ). Daarna meteen klemmen (ChatGPT r41: een
   // correctie kan weer achter de wand belanden vóór de volgende gather).
-  const apply = (dl, gij, wallG) => {
+  const sc = params.scorr ? { k: params.scorr.k ?? 0.1, n: params.scorr.n ?? 4, d: params.scorr.d ?? H / 2, W0: poly6(((params.scorr.dq ?? 0.2) * H) ** 2, H) } : null;
+  const apply = (dl, gij, wallG, r2s) => {
     dX.fill(0);
     for (let p = 0; p < pairs.length; p += 2) {
       const a = pairs[p], b = pairs[p + 1], q = 3 * (p / 2);
       const f = dl[a] * s.volume[b] + dl[b] * s.volume[a];
       for (let k = 0; k < 3; k++) { dX[3 * a + k] += f * gij[q + k] * invM[a]; dX[3 * b + k] -= f * gij[q + k] * invM[b]; }
+      // s_corr (PBF 2013, §4, tegen klonteren/trekinstabiliteit; Claude r48):
+      // een kleine afstoting −k·d·(W/W(Δq))^n langs de verbindingslijn, massagewogen
+      // en antisymmetrisch (impuls exact). Sterk bij dichte paren, ~0 op afstand d.
+      if (sc) {
+        const gx = gij[q], gy = gij[q + 1], gz = gij[q + 2], gm = Math.hypot(gx, gy, gz); if (gm === 0) continue;
+        const w = poly6(r2s[p / 2], H) / sc.W0, mag = sc.k * sc.d * w ** sc.n, tw = invM[a] + invM[b]; if (!tw || mag === 0) continue;
+        for (let k = 0; k < 3; k++) { const u = gij[q + k] / gm; dX[3 * a + k] -= mag * u * invM[a] / tw * 2; dX[3 * b + k] += mag * u * invM[b] / tw * 2; }
+      }
     }
     if (wallG) for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const w = invM[i] * dl[i] * wallG[3 * i + k]; dX[3 * i + k] += w; stats.Jwall[k] += s.mass[i] * w / dt; }
     for (let i = 0; i < n; i++) { s.x[i] += dX[3 * i]; s.y[i] += dX[3 * i + 1]; s.z[i] += dX[3 * i + 2]; }
@@ -312,13 +321,13 @@ export function pbfStep(s, dt, params, stats = {}) {
   if (beta > 0 && s._pbfLam && s._pbfLam.length === n) {
     const sc = beta * (dt / s._pbfDt) ** 2;
     for (let i = 0; i < n; i++) Lam[i] = invM[i] ? sc * s._pbfLam[i] : 0;
-    const { gij, wallG } = gather(); stats.warmGathers = 1; // extra gather: telt mee in de kosten
-    apply(Lam, gij, wallG);
+    const { gij, wallG, r2s } = gather(); stats.warmGathers = 1; // extra gather: telt mee in de kosten
+    apply(Lam, gij, wallG, r2s);
   }
   const dl = new Float64Array(n);
   for (let it = 0; it < iters; it++) {
     if (have && it > 0) stats.missedPerEval.push(countMissed());
-    const { rho, gij, wallG } = gather();
+    const { rho, gij, wallG, r2s } = gather();
     let maxC = 0;
     for (let i = 0; i < n; i++) {
       if (!invM[i]) { dl[i] = 0; continue; }
@@ -331,7 +340,7 @@ export function pbfStep(s, dt, params, stats = {}) {
       dl[i] = nl - Lam[i]; Lam[i] = nl;
     }
     stats.maxC.push(maxC);
-    apply(dl, gij, wallG);
+    apply(dl, gij, wallG, r2s);
   }
   s._pbfLam = Lam; s._pbfDt = dt;
   // 4) Vloer (een rand: breekt de impuls bewust, de vloer duwt terug).

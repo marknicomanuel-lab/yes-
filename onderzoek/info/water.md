@@ -20,10 +20,15 @@ _Samenvatting van de code en de metingen r38–r47. Details per ronde: `info/ron
 | Dambreak, overcompressie p95 (512 deeltjes) | 4,7% | 1,6% | r44–r45 |
 | M&M-front, RMS op Z (a/d = 8/12/16) | 6,4 / 7,3 / 7,1% | 7,9 / 8,8 / 9,2% | r47 |
 | M&M-front, RMS op Z − 1 (max) | 16% (43%) | 20% (52%) | r47 |
-| M&M-hoogte, absoluut | 0,02–0,04 | 0,03–0,07 | r47 |
+| M&M-hoogte, absoluut (verbonden component) | 0,02–0,03 | 0,03–0,07 | r47–r49 |
+| **M&M Z − 1, genormaliseerd zoals M&M** (ΔT ≈ 0,25) | **RMS 11,9%, max 16,2%** | 12,7% / 18,1% | r49 |
+| s_corr k = 0,03: rust \|v\| / M&M genorm. Z − 1 | 0,14 m/s / 7,6% (ΔT 0,26) | 0,09 m/s / 8,0% (ΔT 0,35) | r49 |
 | Rust 60 s: \|v\| gemiddeld | 0,15 m/s | 0,16 m/s | r46 |
 
 ## Open
-- **Rustruis:** ~1 mm positieruis per stap, erger bij meer substeps, in de bulk en horizontaal. Vermoedelijk trekinstabiliteit. Volgende toets: s_corr (PBF 2013) of één consistente kernel.
-- **Het front loopt systematisch voor** (convergeert niet met de resolutie). Nog te scheiden: de tijdnul van M&M, wandwrijving.
+- **Rustruis (r47–r49):** twee bronnen.
+  - (1) Een substep-afhankelijke herschikking (trekinstabiliteit). **s_corr lost die op:** 8×2 gaat van 0,52 naar 0,055 m/s.
+  - (2) Bij 2×2 een rest van ~0,14 m/s ≈ g·dt² per substep. Dat is onderconvergentie in een kolom van 16 lagen.
+  - s_corr geeft een vroege sprong (ΔT groter) maar een betere frontvorm.
+- **Het front loopt voor** (convergeert niet met de resolutie). **Grotendeels de tijdnul:** M&M normaliseerden zelf op Z = 1,44 bij T = 1,19. Met dezelfde normalisatie blijft 2×2 binnen 20% op elk punt (r49). Wandwrijving is nog niet getoetst.
 - Een C¹-hoektabel (de exacte kwadratuur is traag, ~80 µs per hoekdeeltje).

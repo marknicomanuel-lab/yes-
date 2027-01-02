@@ -24,15 +24,15 @@ Details: `info/opties.md`, `info/antwoord.md`.
 - **Contact:** XPBD 4×4 met TOI-normaal en splitsen (`info/contact.md`).
 - **Water:** **koud PBF 2×2**, halfruimtewanden met inclusie-exclusie, voorspelling klemmen (`info/water.md`).
 - Laatste metingen:
-  - M&M-front RMS 6,4% op Z, 16% op Z − 1 (max 43%, vroeg), systematisch voor;
-  - rust stabiel over 60 s, maar ~0,15 m/s onrust (positieruis ~1 mm per stap).
+  - M&M-front RMS 6,4% op Z, 16% op Z − 1 (max 43%, vroeg). **Genormaliseerd zoals M&M zelf** (Z = 1,44 bij T = 1,19): RMS 11,9%, max 16,2%, dus **binnen 20% op elk punt** (r49);
+  - rust stabiel over 60 s, maar ~0,15 m/s onrust. s_corr haalt het substep-afhankelijke deel weg; de rest bij 2×2 is onderconvergentie (r49).
 
 ## Voorlopig antwoord (één zin)
-Nog geen universele neurale engine die sneller is bij deze limieten. De klassieke B-basis haalt de eerste standaardtest (M&M) binnen 20% op Z, maar nog niet op ieder punt van Z − 1.
+Nog geen universele neurale engine die sneller is bij deze limieten. De klassieke B-basis (koud PBF 2×2) haalt de eerste standaardtest (M&M-front en -hoogte) binnen 20%, met de tijdnormalisatie van M&M.
 
 ## Open punten, in volgorde
-1. **Rustruis:** s_corr (PBF 2013) of een consistente kernel; meten hoe δ afhangt van de substeps.
-2. **M&M:** de hoogte via de verbonden component; de tijdnul van M&M en wandwrijving scheiden.
+1. **Rustruis bij 2×2** (onderconvergentie): een goedkope hiërarchische/multigrid-drukcorrectie? Dat raakt ook A\* (globale component).
+2. **M&M:** wandwrijving; waarom s_corr de start versnelt.
 3. Een C¹-hoektabel (snellere wanden).
 4. Water met bollen: Archimedes, dan een drijvend blok, dan SPHERIC 02.
 5. Een WebGPU-demo voor de telefoon.
